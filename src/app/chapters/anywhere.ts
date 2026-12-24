@@ -77,7 +77,7 @@ export function anywhereChapter(app: App): Chapter {
   const found = h('ul', { class: 'found', id: 'found', role: 'listbox', 'aria-label': 'Towns found', hidden: true });
   const field = h('input', { type: 'search', id: 'town', placeholder: 'Town, country or latitude, longitude', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'found' });
   const status = h('div', { role: 'status' }), bar = h('i'), progress = h('div', { class: 'run', hidden: true }, bar), below = h('div', {}), foot = h('div', { class: 'slot' });
-  let hits: Place[] = [], on = 0;
+  let hits: Place[] = [], on = 0, turn = 0, waiting = false, early = false; // early: Enter came before the list of towns did
   const showHits = () => {
     found.hidden = !hits.length;
     field.setAttribute('aria-expanded', String(!found.hidden));
@@ -88,10 +88,16 @@ export function anywhereChapter(app: App): Chapter {
   const hint = h('p', { class: 'small', role: 'status', hidden: true });
   field.addEventListener('input', async () => {
     let all: Place[] = [], lost = false;
+    const mine = ++turn;
+    waiting = true;
     try { all = await loadPlaces(); } catch { lost = true; }
+    if (mine !== turn) return; // more has been typed since
+    waiting = false;
     if (document.activeElement !== field) return; // the visitor has moved on while the list came in
     hits = search(all, field.value);
     on = 0;
+    if (early && hits.length) { early = false; void build(hits[0]); return; }
+    early = false;
     showHits();
     hint.hidden = hits.length > 0 || field.value.trim().length < 2;
     hint.textContent = lost ? 'The list of towns did not download. A latitude and longitude still work.' : 'No town found. Try a latitude and longitude, below 60 degrees north or south.';
@@ -99,7 +105,7 @@ export function anywhereChapter(app: App): Chapter {
   field.addEventListener('blur', () => { hits = []; showHits(); });
   field.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (hits.length) { e.preventDefault(); on = (on + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; showHits(); } }
-    if (e.key === 'Enter' && hits[on]) void build(hits[on]);
+    if (e.key === 'Enter') { if (hits[on] && !waiting) void build(hits[on]); else early = waiting; } else early = false;
     if (e.key === 'Escape') { hits = []; showHits(); }
   });
 
@@ -127,7 +133,7 @@ export function anywhereChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'Ellicott City got about 150 mm in two hours in 2016.'),
       ],
     });
-    below.replaceChildren(h('p', { class: 'note' }, 'A first look, not a flood map. Nothing here has been checked against a real flood in this town. Do not use it for safety decisions.'), h('p', { class: 'small' }, `A 5 km square around ${G.place.name}, ${G.place.where}, in 10 m cells.`), ...B.parts);
+    below.replaceChildren(h('p', { class: 'note' }, 'A first look, not a flood map. Nothing here has been checked against a real flood in this town. Do not use it for safety decisions.'), h('p', { class: 'small' }, `A 5 km square around ${G.place.name}, ${G.place.where}, in 10\u00a0m cells.`), ...B.parts);
     foot.replaceChildren(B.go);
   };
 
