@@ -89,7 +89,15 @@ the county should have done.
 
 ## What we learned
 
-⟨LEARNED⟩
+- **An early plan looked brilliant and was nonsense.** The program had put its dams inside road culverts, because that
+  is where a valley is narrowest. We only saw it by flying up to each dam in 3D. Now every dam needs a natural slope at
+  both ends, away from roads and houses, and there are fewer places to choose from.
+- **A price is not a promise.** The backward run gives the cost of the *next* bucket. Adding up those prices for a whole
+  dam promised about one and a half times what the dam really saved. So prices only decide where to look, and every
+  number we quote comes from running the whole storm again.
+- **Cell size matters more than we expected.** The same storm does $16.6 million of damage on 8 m cells and $25.2 million
+  on 4 m cells. We search on the coarse grid and check on the fine one, and we say which is which.
+⟨RULES⟩
 
 ## Built with
 
@@ -102,4 +110,7 @@ The flood solver, its backward run, the dam finder, the 3D app and the data pipe
 Not ours: the PlayCanvas engine that draws the 3D view, the libraries listed in `package.json` and
 `data-pipeline/requirements.txt`, the Overpass typeface, and the open data above. Every source is in `docs/SOURCES.md`.
 
-**Use of AI.** ⟨AI⟩
+**Use of AI.** This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions. It
+wrote most of the code and the text, looked up the sources and ran the checks. The voice in the video is a computer voice
+(Kokoro, an open model). The numbers do not come from a language model: they come from the flood model and the sources
+listed, and anyone can run the checks again with the commands in `README.md`.
