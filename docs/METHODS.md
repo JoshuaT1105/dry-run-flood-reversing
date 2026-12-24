@@ -18,8 +18,8 @@ price: the dollars of extra damage caused by one more bucket (10 litres) of rain
 **Equations.** Full two-dimensional shallow-water equations on a square grid. Water depth sits in the cells and
 flow on the faces between them (Bates et al. 2010, de Almeida et al. 2012), with an upwind advection term capped
 at 5 m/s² (after SFINCS, Leijnse et al. 2021) and friction taken half-implicitly. Flow is limited to Froude
-number 2. The step length follows the fastest wave: 0.5 of the grid limit for the results on the 4 m grid, 0.7
-for the search on the 8 m grid.
+number 2. The step length follows the fastest wave: 0.5 of the grid limit for every result shown and for the live
+model, 0.7 for the search on the 8 m grid.
 
 **Rain.** Weather radar gives where and when. The town's rain gauge gives how much. The storm is stored as two
 maps with one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step.
@@ -66,9 +66,10 @@ and every plan is then checked by running the whole storm again.
 ## 4. Finding the dams
 
 1. **Where one fits.** At 40 m steps along every stream that drains 15 hectares or more, the program tries dams 3 to 7 m
-   high in four directions. A site is dropped if the dam or its pool would touch a building, if the dam would
-   cross a road, or if it would be more than 200 m long.
-2. **What it costs.** $330 per m³ of storage, from Howard County's two finished ponds, plus $75 per m³ of earth
+   high in four directions. Both ends must run into a natural slope. A site is dropped if the dam would stand in
+   a culvert, on or against a road bank, or beside a building, if water would stand more than 15 cm deep against a
+   building, or if the dam would be more than 200 m long. Each dam must also fit the finer 4 m ground.
+2. **What it costs.** $330 per m³ of storage, from two of Howard County's finished ponds, plus $75 per m³ of earth
    in the dam.
 3. **What it might save.** The backward run records the price of water at each site at every moment. The flow
    recorded there is routed through the pond and its pipe; flow held back is credited at the price of that
@@ -91,7 +92,7 @@ from it.
 | Rain on a slope against the kinematic wave | error below 3% of the peak | same |
 | Steady flow settles at the Manning depth | within 2% | same |
 | Flood wave over dry ground (Hunter et al. 2005) | exact behind the front, and the front converges | same |
-| Dam break (Ritter) | error below 4% of the starting depth | same |
+| Dam break onto shallow water (Stoker 1957) | error below 4% of the starting depth | same |
 | Backward run against re-running, single cells | within 0.2% | `tests/adjoint.test.ts` |
 | Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
 | C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |

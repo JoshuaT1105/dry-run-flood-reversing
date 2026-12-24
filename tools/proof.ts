@@ -70,7 +70,7 @@ const off = (f: { model: number; seen: number }) => f.model / f.seen - 1, by = f
 const err = depths.reduce((a, q) => a + Math.abs(q.model - q.seen), 0) / depths.length, bias = depths.reduce((a, q) => a + q.model - q.seen, 0) / depths.length;
 const list = by.map((f) => `${f.name} ${Math.abs(Math.round(100 * off(f)))}% ${off(f) < 0 ? 'low' : 'high'}`).join(', ');
 const out = {
-  flows, depths, timing, tests,
+  flows, depths, timing, tests, totals: { fine: v[2016].J / 1e6, coarse: base.J / 1e6 },
   verdict2018: `In 2018 the model carries ${low === by.length ? 'too little water on every branch' : low ? `too little water on ${low} of ${by.length} branches` : 'flows inside the uncertainty of the records'}: ${list}. The highest water comes at ${timing[2].model}; the gauge says ${timing[2].seen}.`,
   verdictDepths: `On average the model is ${err.toFixed(1)} m off at these doors, and ${Math.abs(bias) < 0.05 ? 'neither high nor low overall' : `${Math.abs(bias).toFixed(1)} m too ${bias > 0 ? 'deep' : 'shallow'} overall`}. The records are measured from shop floors, the model from the street outside.`,
 };

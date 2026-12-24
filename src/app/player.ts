@@ -81,7 +81,7 @@ export class Player {
       const a = p.i < 0 ? this.blank(H.cols * H.rows) : f.peek(p.i), b = f.peek(p.j);
       if (!a || !b) {
         // Not unpacked yet: show it as soon as it is.
-        void Promise.all([p.i < 0 ? null : f.frame(p.i), f.frame(p.j)].filter(Boolean)).then(() => { if (!this.speed) this.show(); });
+        void Promise.all([p.i < 0 ? null : f.frame(p.i), f.frame(p.j)].filter(Boolean)).then(() => { if (!this.speed) this.show(); }, () => {});
         continue;
       }
       if (kind === 'flood') {

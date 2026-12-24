@@ -1,6 +1,7 @@
 /** Chapter 2: the backward run. Dye leaves the damaged buildings, climbs the streams and stains the ground. */
+import type { Film } from '../data.ts';
 import { type App, type Chapter, REWIND_SPEED, VIEWS } from '../app.ts';
-import { h, perBucket } from '../ui/dom.ts';
+import { h } from '../ui/dom.ts';
 
 /** Bytes shown as palest and darkest dye: about 1 cent and about $3 a bucket. */
 export const DYE = { lo: 56, hi: 222 };
@@ -36,7 +37,8 @@ export function rewindChapter(app: App): Chapter {
       h('h3', {}, 'Now every patch of ground has a price.'),
       h('p', {}, 'It is the damage caused by one more 10-litre bucket of rain landing there during this storm. Point at the model to read it.'),
       dyeLegend(),
-      h('p', {}, `The darkest tenth of the land carries ${tenth}% of the harm. Rain on the palest ground hardly matters: it soaks in, or it reaches the town after the water has peaked.`),
+      h('p', {}, `If this storm had been a little heavier, about ${tenth}% of the extra damage would have come from the darkest tenth of the land. More rain on the palest ground hardly matters: it soaks in, or it reaches the town after the water has peaked.`),
+      h('p', { class: 'small' }, 'This is the price of the next bucket. It does not share out the blame for the whole flood.'),
     );
     after.hidden = false;
     status.hidden = true;
@@ -44,13 +46,24 @@ export function rewindChapter(app: App): Chapter {
   };
 
   void (async () => {
-    status.replaceChildren(h('p', { class: 'small', role: 'status' }, 'Fetching the backward run.'));
-    const [back, wave] = await Promise.all([app.film('back-2016.film'), app.film('wave-2016.film')]);
+    if (app.slow) { await finish(); return; } // no moving pictures: straight to the result
+    const say = (text: string, cls = 'small') => status.replaceChildren(h('p', { class: cls, role: 'status' }, text));
+    say('Fetching the backward run.');
+    let back: Film, wave: Film;
+    try {
+      [back, wave] = await Promise.all([app.film('back-2016.film'), app.film('wave-2016.film')]);
+      // Films arrive from the front, and this one plays from the end, so all of it has to be here.
+      const bar = h('i'), share = [0, 0, 0], films = [back, wave, app.flood];
+      if (films.some((f) => f.loaded < f.length)) status.append(h('div', { class: 'run back' }, bar));
+      await Promise.all(films.map((f, i) => f.whole((v) => { share[i] = v; bar.style.width = `${(100 * (share[0] + share[1] + share[2])) / 3}%`; })));
+    } catch {
+      if (!alive) return;
+      say('The backward run did not download. Check the connection, then press "Watch again".', 'note');
+      await finish().catch(() => {});
+      return;
+    }
     if (!alive) return;
-    status.replaceChildren(h('p', { class: 'small' }, 'Watch the dye leave the buildings and climb the streams.'));
-    // Films arrive from the front, and this one plays from the end.
-    while (alive && (back.loaded < back.length || wave.loaded < wave.length || app.flood.loaded < app.flood.length)) await new Promise((r) => setTimeout(r, 80));
-    if (!alive) return;
+    say('Watch the dye leave the buildings and climb the streams.');
     player.flood = app.flood;
     player.stain = back;
     player.wave = wave;
@@ -60,7 +73,6 @@ export function rewindChapter(app: App): Chapter {
     stage.showWave(1, 40, 235);
     player.onTime = (m) => { app.timeline.at(m); app.showHurt(app.flood.head, m); };
     player.onEnd = () => { app.timeline.setPlaying(false); if (player.minute < 1) void finish(); };
-    if (app.slow) { void finish(); return; }
     player.seek(player.length);
     void stage.rig.fly(VIEWS.street, 1.5);
     app.playing(-REWIND_SPEED);
@@ -76,7 +88,7 @@ export function rewindChapter(app: App): Chapter {
       status, after,
       h('details', {}, h('summary', {}, 'How this works'),
         h('p', { class: 'small' }, `The flood model is a long chain of arithmetic. Dry Run differentiates that chain exactly, from the last step to the first (the discrete adjoint method). One backward run gives the price of rain on every patch of ground at once. Testing patches one by one would need one full flood run for each of them.`),
-        h('p', { class: 'small' }, `The price is for a small extra amount of rain. It says what the next bucket does, not what all the rain did. ${perBucket(0.5)[0].toUpperCase()}${perBucket(0.5).slice(1)} is left unstained.`)),
+        h('p', { class: 'small' }, `The price is for a small extra amount of rain. It says what the next bucket does, not what all the rain did. Ground where a bucket does less than 1 cent of damage is left unstained.`)),
     ],
     foot: [app.next('catch', 'Catch that water'), h('button', { type: 'button', class: 'btn plain', onclick: () => void app.go('rewind') }, 'Watch again')],
     leave: () => {

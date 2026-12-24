@@ -102,8 +102,9 @@ export class Live {
     return new Promise((ok) => { this.onSuggest = ok; this.send({ kind: 'suggest', budget, have }); });
   }
 
-  probe(x: number, y: number, height: number): Promise<PondBrief | null> {
-    return new Promise((ok) => { this.asks.set(++this.n, ok); this.send({ kind: 'probe', ask: this.n, x, y, height }); });
+  /** The dam that would stand nearest to a point, clear of the dams already set. */
+  probe(x: number, y: number, height: number, have: string[]): Promise<PondBrief | null> {
+    return new Promise((ok) => { this.asks.set(++this.n, ok); this.send({ kind: 'probe', ask: this.n, x, y, height, have }); });
   }
 
   simulate(storm: string | StormRecord, scale: number, ponds: PondWish[], backwards: boolean, watch: RunWatch): void {

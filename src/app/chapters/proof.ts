@@ -1,7 +1,7 @@
-/** Chapter 5: model against record, checks of the backward run, limits, credits. */
+/** Chapter 6: model against record, checks of the backward run, limits, credits. */
 import { type App, type Chapter, VIEWS } from '../app.ts';
 import { pairs } from '../ui/charts.ts';
-import { h, usd } from '../ui/dom.ts';
+import { h } from '../ui/dom.ts';
 
 const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 
@@ -22,13 +22,14 @@ export function proofChapter(app: App): Chapter {
 
   const flows = (year: number) => (P?.flows ?? []).filter((f) => f.year === year).map((f) => ({
     name: f.name, model: Math.round(f.model), seen: Math.round(f.seen), low: f.seen * 0.75, high: f.seen * 1.25,
-    more: 'Grey band: the uncertainty of 25% that the USGS gives for its estimate.',
+    more: year === 2016 ? 'Grey band: 25%, the uncertainty the USGS gives for its estimate.' : 'Grey band: 25%, the uncertainty given for the 2016 estimates.',
   }));
 
   return {
     body: [
       h('h2', {}, 'Where it is right, and where it is not.'),
       h('p', {}, 'The model was tuned on the 2016 flood only. The 2018 flood is the test: same settings, and nothing was changed to make it fit.'),
+      h('p', { class: 'small' }, 'Two settings were tuned: how fast open ground soaks up rain (three times the rate in the soil table) and the width of the lower stream. The width was set after one early 2018 run had been seen, so 2018 is not a fully blind test.'),
       ...(P ? [
         h('h3', {}, 'Peak flow, July 2016'),
         pairs(flows(2016), 'm³/s', 'Peak flow in 2016, model and record', 200, [0, 50, 100, 150, 200]),
@@ -47,12 +48,15 @@ export function proofChapter(app: App): Chapter {
               ...P.depths.map((f) => h('tr', {}, h('td', {}, `${f.place}, 2016, m`), h('td', { class: 'n' }, f.model.toFixed(2)), h('td', { class: 'n' }, f.seen.toFixed(2)))),
               ...P.timing.map((f) => h('tr', {}, h('td', {}, f.what), h('td', { class: 'n' }, f.model), h('td', { class: 'n' }, f.seen)))))),
       ] : [h('p', { class: 'note' }, 'The table of checks did not load. Reload the page to try again.')]),
+      ...(P?.totals ? [h('h3', {}, 'Is the dollar total right?'),
+        h('p', {}, `The model's total for 2016 is $${P.totals.fine.toFixed(1)} million on 4 m cells and $${P.totals.coarse.toFixed(1)} million on 8 m cells. The National Weather Service recorded $22.4 million of property damage.`),
+        h('p', { class: 'small' }, 'These are not the same measure. Ours is rebuilding cost plus contents in 2026 dollars. Trust the comparison between two plans more than the total.')] : []),
       h('h3', {}, 'What it leaves out'),
       h('ul', {},
-        h('li', {}, 'Storm drains under the streets. Culverts are cut open to their measured or assumed width, and they never clog.'),
+        h('li', {}, 'Storm drains under the streets.'),
+        h('li', {}, 'Real culverts. Their sizes were not in any open data we found, so each one is an open cut one grid cell wide (4 or 8 m), and wider on the lower stream. It has no roof to hold water back and never clogs. Most real culverts carry less.'),
         h('li', {}, 'Cars, debris and moving soil, which blocked bridges and dug holes in both floods.'),
-        h('li', {}, 'One setting, the width of the lower stream, was corrected to fit 2016 after an early 2018 run had been seen. No other setting was.'),
-        h('li', {}, `The ground was surveyed in December 2018, after both floods. Some of it had changed.`),
+        h('li', {}, 'What was built since. The ground is as surveyed in December 2018, after both floods. The county has since finished three storm ponds in this valley, and they are not in the model.'),
         h('li', {}, 'Dollar damage comes from building size and standard depth curves, not from claims. It is good for comparing plans, not for pricing one shop.'),
         h('li', {}, 'Building a dam also needs land, soil tests, a safety review and the consent of the people who live there.')),
       h('p', {}, 'Dry Run is a student project for exploring ideas. Do not use it for safety decisions.'),
@@ -60,7 +64,6 @@ export function proofChapter(app: App): Chapter {
       h('p', { class: 'small' }, 'Howard County has its own flood plan for Ellicott City, with five ponds, wider culverts and a tunnel, and parts of it are already built. Nothing here says what the county should have done.'),
       h('h3', {}, 'Data and tools'),
       h('p', { class: 'small' }, 'Elevation and lidar courtesy of the U.S. Geological Survey. Buildings, roads and streams © OpenStreetMap contributors and Overture Maps Foundation. Land cover © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Rain from the NOAA NEXRAD radar at Sterling, Virginia, matched to the Ellicott City gauge. 3D drawing by the ', link('https://playcanvas.com', 'PlayCanvas'), ' engine. Lettering: Overpass.'),
-      h('p', { class: 'small' }, `Model total for 2016: ${usd(app.flood.head.damage)}. The National Weather Service recorded $22.4 million of property damage.`),
     ],
     foot: [app.next('flood', 'Start again')],
     leave: () => app.playing(0),

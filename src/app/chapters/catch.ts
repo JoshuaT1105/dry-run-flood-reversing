@@ -5,7 +5,7 @@ import { bars } from '../ui/charts.ts';
 import { feet, h, usd } from '../ui/dom.ts';
 import { DYE } from './rewind.ts';
 
-const million = (v: number) => `$${(v / 1e6).toFixed(v < 9.95e6 ? 1 : 0)}M`;
+const million = (v: number) => `$${(v / 1e6).toFixed(1)}M`, words = (v: number) => `$${(v / 1e6).toFixed(1)} million`;
 
 export function catchChapter(app: App): Chapter {
   const { stage, player } = app, P = app.plans;
@@ -18,7 +18,7 @@ export function catchChapter(app: App): Chapter {
   player.stain = player.wave = null;
   app.timeline.root.hidden = true;
   const base = P.steps[0], ground = stage.groundFor(P.grid);
-  let at = P.best, mode: 'peak' | 'map' = 'peak';
+  let at = P.best, filming = 0;
 
   const dams = h('dd', {}), left = h('dd', {}), deep = h('dd', {}), cost = h('output', {});
   const slider = h('input', { type: 'range', min: 0, max: P.steps.length - 1, step: 1, value: at, id: 'budget', 'aria-describedby': 'budget-now' });
@@ -33,50 +33,67 @@ export function catchChapter(app: App): Chapter {
     cost.textContent = step.count ? usd(step.cost) : 'nothing built';
     slider.setAttribute('aria-valuetext', `${usd(step.cost)}, ${step.count} dams, ${cut}% less damage`);
     dams.replaceChildren(String(step.count), h('small', {}, `holding ${Math.round(step.storage / 1000).toLocaleString('en-US')} million litres`));
-    left.replaceChildren(usd(step.damage), h('small', {}, n ? `${cut}% less than ${usd(base.damage)}` : 'with no dams'));
+    left.replaceChildren(words(step.damage), h('small', {}, n ? `${cut}% less than ${words(base.damage)}` : 'with no dams'));
     deep.replaceChildren(`${step.depth.toFixed(1)} m`, h('small', {}, `${feet(step.depth)}${n ? `, was ${feet(base.depth)}` : ''}`));
     stage.setDams(P.ponds.slice(0, step.count).map((p) => ({ line: p.line, crest: p.crest })));
     const share = new Float32Array(app.town.buildings.length);
     for (const b in step.hurt) share[+b] = step.hurt[b] / 100;
     app.showShares(share, 1);
     const peak = await getBytes(step.peak);
-    if (!alive || at !== n) return;
-    if (mode === 'peak') {
-      player.flood = null;
-      player.reset();
-      stage.setBed(P.grid, bedWith(step.count));
-      stage.setWater(P.grid, peak, peak, -100 - n, -100 - n, 0);
-      stage.showWater(1);
-    }
+    if (!alive || at !== n || player.flood) return; // a film may have started meanwhile
+    stage.setBed(P.grid, bedWith(step.count));
+    stage.setWater(P.grid, peak, peak, -100 - n, -100 - n, 0);
+    stage.showWater(1);
   };
   slider.addEventListener('input', () => { at = Number(slider.value); stopFilm(); void show(); });
 
-  const stopFilm = () => { app.playing(0); app.timeline.root.hidden = true; mode = 'peak'; watch.textContent = WATCH; };
+  const stopFilm = () => {
+    filming++;
+    app.playing(0);
+    player.flood = null;
+    player.reset();
+    app.timeline.root.hidden = true;
+    watch.disabled = false;
+    watch.textContent = WATCH;
+  };
   const WATCH = 'Play the storm with these dams';
-  const watch = h('button', { type: 'button', class: 'btn', onclick: () => void playFilm() }, WATCH);
+  const watch = h('button', { type: 'button', class: 'btn', onclick: () => void playFilm() }, WATCH), note = h('div', { role: 'status' });
   const playFilm = async () => {
-    if (!app.timeline.root.hidden) { stopFilm(); void show(); return; }
+    if (player.flood) { stopFilm(); void show(); return; }
+    const me = ++filming;
     at = P.best;
     slider.value = String(at);
-    await show();
     watch.disabled = true;
-    const film = await app.film(P.film);
-    watch.disabled = false;
-    if (!alive) return;
-    watch.textContent = 'Back to the deepest water';
-    player.flood = film;
-    player.bed = bedWith(P.steps[at].count);
-    player.reset();
-    app.timeline.root.hidden = false;
-    app.timeline.set(app.timelineOf(app.flood, film));
-    player.onTime = (m) => { app.timeline.at(m); app.showHurt(film.head, m); };
-    player.seek(20);
-    app.playing(app.slow ? 0 : PLAY_SPEED);
+    note.replaceChildren();
+    try {
+      await show();
+      const film = await app.film(P.film);
+      if (!alive || me !== filming) return; // the visitor moved on while it loaded
+      watch.textContent = 'Back to the deepest water';
+      player.flood = film;
+      player.bed = bedWith(P.steps[at].count);
+      player.reset();
+      app.timeline.root.hidden = false;
+      app.timeline.set(app.timelineOf(app.flood, film));
+      player.onTime = (m) => { app.timeline.at(m); app.showHurt(film.head, m); };
+      player.seek(20);
+      app.playing(app.slow ? 0 : PLAY_SPEED);
+    } catch {
+      note.replaceChildren(h('p', { class: 'note' }, 'The recording did not download. Check the connection and press the button again.'));
+    } finally {
+      if (me === filming) watch.disabled = false;
+    }
   };
 
-  const T = P.test, spent = P.steps[P.best];
-  const rows = [{ name: 'Dry Run', value: base.damage - spent.damage, cost: spent.cost, storage: spent.storage, strong: true, note: 'Chosen from the backward run, then checked by re-running the storm.' },
-    ...P.others.map((o) => ({ name: o.name, value: base.damage - o.damage, cost: o.cost, storage: o.storage, strong: false, note: o.note }))].sort((a, b) => b.value - a.value);
+  const T = P.test, spent = P.steps[P.best], saved = base.damage - spent.damage;
+  const extra = (o: { cost: number; storage: number; count: number; worse: number }) => `${o.count} dams, ${million(o.cost)}, ${Math.round(o.storage / 1000)} million litres. ${o.worse > 10000 ? `Makes ${usd(o.worse)} of new damage somewhere else.` : 'Makes no new damage elsewhere.'}`;
+  const rows = [{ name: 'Dry Run', value: saved, strong: true, more: `Found by search: ${P.floods} trial floods. ${extra(spent)}` },
+    ...P.others.map((o) => ({ name: o.name, value: base.damage - o.damage, strong: false, more: `${o.note} ${extra(o)}` }))].sort((a, b) => b.value - a.value);
+  const next = rows.filter((q) => !q.strong)[0], lead = saved - next.value;
+  const verdict = lead > 5e4 ? `Dry Run avoids ${words(lead)} more than the next best way of spending the same money.` : lead < -5e4 ? `Here a simpler rule did better: "${next.name}" avoids ${words(-lead)} more for the same money.` : `"${next.name}" does about as well as Dry Run here.`;
+  const change = Math.round(100 * (1 - T.after / T.before));
+  const test = change >= 1 ? `cut the model's damage by ${change}%, from ${words(T.before)} to ${words(T.after)}` : change <= -1 ? `made the model's damage ${-change}% worse` : 'made almost no difference';
+  const thin = app.proof?.flows.filter((f) => f.year === 2018 && f.model < 0.75 * f.seen).length;
 
   void show();
   if (!app.touched) void stage.rig.fly(VIEWS.all, 3);
@@ -85,21 +102,26 @@ export function catchChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Catch the water that does the harm.'),
-      h('p', {}, `A dry dam holds storm water back and lets it out slowly through a pipe. Dry Run found ${P.sites.toLocaleString('en-US')} places on these streams where one would fit, priced them all from the one backward run, then re-ran the whole storm to check each choice.`),
+      h('p', {}, 'A dry dam stays empty until a storm. Then it holds water back and lets it out slowly through a pipe.'),
+      h('p', {}, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. One backward run prices them all. It then built the promising ones in the model and ran the whole storm again to check each change: ${P.floods} full floods.`),
       h('div', { class: 'field' }, h('label', { for: 'budget' }, 'Budget', h('span', { id: 'budget-now' }, cost)), slider),
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), left), h('div', {}, h('dt', {}, 'Dams'), dams), h('div', {}, h('dt', {}, 'Lower Main Street'), deep)),
-      watch,
+      watch, note,
       h('h3', {}, 'Would a simpler rule do as well?'),
-      h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent by each rule.`),
-      bars(rows.map((r) => ({ name: r.name, value: Math.max(0, r.value), text: million(Math.max(0, r.value)), strong: r.strong, more: `${r.note} ${million(r.cost)}, ${Math.round(r.storage / 1000)} million litres.` })), 'Damage avoided by each way of spending the money'),
+      h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. Every plan gets pipes sized by the backward run.`),
+      bars(rows.map((q) => ({ name: q.name, value: Math.max(0, q.value), text: q.value < 0 ? 'none' : million(q.value), strong: q.strong, more: q.more })), 'Damage avoided by each way of spending the money'),
+      h('p', {}, verdict),
       h('h3', {}, 'Does it work on a storm it never saw?'),
-      h('p', {}, `The dams were chosen using the 2016 storm only. In the storm of 27 May 2018 they cut damage from ${usd(T.before)} to ${usd(T.after)}.`),
-      h('p', { class: 'small' }, 'This is a screening study by a student, not an engineering design. Land ownership, soils, dam safety and what the town wants are not in it.'),
+      h('p', {}, `The dams were chosen on the 2016 storm only. In the storm of 27 May 2018 they ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''}`),
+      h('h3', {}, 'Is it worth the money?'),
+      h('p', {}, `In this one storm the dams avoid ${words(saved)} of damage and cost ${words(spent.cost)}. They would still be there for the next one, and lives are not in this sum.`),
+      h('p', { class: 'small' }, 'This is a screening study by a student, not an engineering design. Land ownership, soils, dam safety and what the town wants are not in it. The ground is as surveyed in December 2018. Since then the county has finished three storm ponds in this valley, and they are not in the model.'),
     ],
     foot: [app.next('build', 'Build your own')],
     leave: () => {
       alive = false;
       app.playing(0);
+      filming++;
       player.bed = null;
       app.timeline.root.hidden = false;
       stage.setDams([]);

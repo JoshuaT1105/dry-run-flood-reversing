@@ -193,7 +193,7 @@ async function make(m: ToMaker): Promise<void> {
     const into = ['ocean', 'sea', 'bay', 'strait', 'fjord'].includes(c) || ['ocean', 'sea'].includes(String(w.props.subtype)) ? sea : lake;
     cellsIn(w.rings, (k) => { into[k] = 1; });
   }
-  for (let k = 0; k < m2; k++) if (sea[k]) z[k] = Math.min(z[k], 0);
+  for (let k = 0; k < m2; k++) if (sea[k]) z[k] = 0;
 
   const surface = new Uint8Array(m2).fill(6);
   for (const s of L.land_cover) { const v = COVER[String(s.props.subtype ?? s.props.class)]; if (v && s.type === 3) cellsIn(s.rings, (k) => { surface[k] = v; }); }

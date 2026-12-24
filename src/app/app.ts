@@ -10,7 +10,7 @@ import { catchChapter } from './chapters/catch.ts';
 import { floodChapter } from './chapters/flood.ts';
 import { proofChapter } from './chapters/proof.ts';
 import { rewindChapter } from './chapters/rewind.ts';
-import { h, perBucket } from './ui/dom.ts';
+import { h, perBucket, s } from './ui/dom.ts';
 import { Timeline, type TimelineData } from './ui/timeline.ts';
 import { type GridFrame, Stage, type StageData } from './view/stage.ts';
 import type { View } from './view/rig.ts';
@@ -24,6 +24,8 @@ export interface PlanPond {
 export interface PlanStep {
   /** how many of the ponds, in building order, are in this plan */
   count: number; cost: number; storage: number; damage: number;
+  /** new damage where water ends up deeper than without dams, already inside `damage` */
+  worse: number;
   /** deepest water on lower Main Street, m */
   depth: number;
   /** percent of its value each damaged building loses */
@@ -31,16 +33,21 @@ export interface PlanStep {
   peak: string;
 }
 export interface PlansFile {
-  /** size of the live model's 8 m cells is used to search; these results are on this grid */
+  /** the dams were searched for on 8 m cells; the results here are full runs on this grid */
   grid: GridFrame;
-  sites: number;
+  /** dams tried in the search: how many, and at how many places on the streams */
+  dams: number;
+  places: number;
+  /** full floods and backward runs the search took */
+  floods: number;
+  backs: number;
   ponds: PlanPond[];
   steps: PlanStep[];
   /** the step shown first, and the one with a film */
   best: number;
   film: string;
   /** the same money spent by simpler rules */
-  others: { name: string; note: string; cost: number; storage: number; damage: number; depth: number }[];
+  others: { name: string; note: string; count: number; cost: number; storage: number; damage: number; depth: number; worse: number }[];
   /** the chosen plan on the storm it never saw */
   test: { storm: string; before: number; after: number; depthBefore: number; depthAfter: number };
 }
@@ -51,6 +58,8 @@ export interface ProofFile {
   tests: { name: string; result: string }[];
   verdict2018: string;
   verdictDepths: string;
+  /** damage of the 2016 storm on both grids, million dollars */
+  totals?: { fine: number; coarse: number };
 }
 export interface BucketFacts { damage: number; volume: number; shareOfHarmByShareOfLand: number[] }
 
@@ -73,6 +82,7 @@ export const VIEWS: Record<'all' | 'street' | 'valley' | 'above', Partial<View>>
 };
 
 const HOME = 'Ellicott City, Maryland';
+export const KEYS = 'Drag to turn it. With the keyboard: arrows turn, Shift and arrows move, plus and minus zoom, Enter picks the middle.';
 
 const LABELS: { text: string; x: number; y: number; lift: number; water?: boolean; near?: number }[] = [
   { text: 'Lower Main Street', x: 3215, y: 3300, lift: 34 },
@@ -127,14 +137,19 @@ export class App {
     }
     this.body.append(
       h('h2', {}, 'Rehearse the flood before the rain does.'),
-      h('p', {}, 'Ellicott City, Maryland, flooded twice in 22 months. Dry Run replays the storm on the real ground, then runs it backwards to find where the damage came from and where a few small dams would do the most good.'),
+      h('p', {}, 'Ellicott City, Maryland, flooded twice in 22 months. Dry Run replays the storm on the real ground, then runs it backwards to find where extra rain does the most damage, and which small dams would help.'),
     );
     this.panel.replaceChildren(h('header', { class: 'top' }, h('h1', { class: 'mark' }, 'Dry Run'), this.where), steps, this.body, this.foot);
   }
 
   film(name: string): Promise<Film> {
     let f = this.films.get(name);
-    if (!f) this.films.set(name, (f = Film.open(name)));
+    if (!f) {
+      this.films.set(name, (f = Film.open(name)));
+      // A film that failed is fetched afresh the next time it is asked for.
+      f.catch(() => this.films.delete(name));
+      f.then((v) => v.whole()).catch(() => this.films.delete(name));
+    }
     return f;
   }
 
@@ -147,7 +162,17 @@ export class App {
     this.live = new Live({ file: town.file });
     this.flood = await this.film('flood-2016.film');
     this.home = { stage, canvas: this.box.querySelector('canvas')! };
+    const act = (label: string, path: string, f: () => void) => {
+      const b = h('button', { type: 'button', class: 'icon', 'aria-label': label, title: label, onclick: () => { this.touched = true; f(); } });
+      b.append(s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: path })));
+      return b;
+    };
+    const rig = () => this.stage.rig, near = (k: number) => void rig().fly({ dist: Math.min(Math.max(rig().view.dist * k, 200), 13000) }, 0.5), turn = (a: number) => void rig().fly({ yaw: rig().view.yaw + a }, 0.6);
     const views = h('div', { class: 'views' },
+      act('Turn left', 'M4 12a8 8 0 1 1 2.6 5.900M4 12l-2.500-3.500M4 12l4-1.800', () => turn(-30)),
+      act('Turn right', 'M20 12a8 8 0 1 0-2.600 5.900M20 12l2.500-3.500M20 12l-4-1.800', () => turn(30)),
+      act('Closer', 'M12 5v14M5 12h14', () => near(0.7)),
+      act('Further away', 'M5 12h14', () => near(1.4)),
       h('button', { type: 'button', onclick: () => void this.stage.rig.fly(this.stage === stage ? VIEWS.all : { x: 2560, y: 2560, dist: 9200, pitch: 42 }) }, 'Whole model'),
       h('button', { type: 'button', onclick: () => void this.stage.rig.fly(this.stage === stage ? VIEWS.street : { x: 2560, y: 2560, dist: 1400, pitch: 30 }) }, 'Town centre'));
     this.box.append(h('div', { class: 'labels', 'aria-hidden': 'true' }, ...this.labels), this.hover, views, this.timeline.root);
@@ -160,7 +185,7 @@ export class App {
     new ResizeObserver(() => this.fit()).observe(this.box);
     for (const b of this.nav.values()) b.disabled = false;
     await stage.rig.fly(VIEWS.all, 0);
-    await this.go('flood');
+    await this.go('flood', false);
   }
 
   // ---------------------------------------------------------------- damage so far
@@ -203,6 +228,7 @@ export class App {
   private wire(t: { stage: Stage; canvas: HTMLCanvasElement }): void {
     const { stage } = t;
     stage.rig.slow = this.slow;
+    stage.flowing = !this.slow;
     stage.rig.onGrab = () => { this.touched = true; };
     stage.onFrame = (dt) => {
       if (this.stage !== stage) return;
@@ -221,6 +247,8 @@ export class App {
   private show(t: { stage: Stage; canvas: HTMLCanvasElement; name?: string }): void {
     this.where.textContent = t.name ?? HOME;
     for (const o of [this.home, this.guest]) if (o) { o.canvas.hidden = o !== t; o.stage.run(o === t); }
+    this.bucket = null;
+    this.hover.hidden = true;
     this.stage = t.stage;
     this.hurtKey = '';
     this.fit();
@@ -229,11 +257,12 @@ export class App {
   /** Puts another town on the table. */
   async enter(data: StageData, name: string): Promise<void> {
     if (this.guest) { this.show(this.home); this.guest.stage.destroy(); this.guest.canvas.remove(); this.guest = null; }
-    const canvas = h('canvas', { 'aria-label': 'Three-dimensional model of the town. Drag to turn it.' });
+    const canvas = h('canvas', { 'aria-label': `Three-dimensional model of ${name}. ${KEYS}` });
     canvas.width = this.box.clientWidth;
     canvas.height = this.box.clientHeight;
     this.home.canvas.after(canvas);
-    const stage = await Stage.create(canvas, data);
+    let stage: Stage;
+    try { stage = await Stage.create(canvas, data); } catch (e) { canvas.remove(); throw e; }
     this.guest = { stage, canvas, name };
     this.wire(this.guest);
     this.show(this.guest);
@@ -273,13 +302,14 @@ export class App {
     };
   }
 
-  async go(id: StepId): Promise<void> {
+  async go(id: StepId, focus = true): Promise<void> {
     this.chapter?.leave?.();
     this.chapter = null;
     this.step = id;
     this.touched = false;
     this.onPick = this.onPoint = null;
     this.hover.hidden = true;
+    this.stage.setCursor(0, 0, 0, 0);
     this.box.classList.remove('placing');
     for (const [k, b] of this.nav) if (k === id) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     const make = { flood: floodChapter, rewind: rewindChapter, catch: catchChapter, build: buildChapter, anywhere: anywhereChapter, proof: proofChapter }[id];
@@ -288,6 +318,9 @@ export class App {
     this.body.replaceChildren(...c.body);
     this.foot.replaceChildren(...c.foot);
     this.body.scrollTop = 0;
+    // The button that led here may be gone, so the reader's place moves to the new heading.
+    const title = this.body.querySelector('h2');
+    if (focus && title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
   }
 
   /** Minute at which lower Main Street is deepest. */
@@ -314,7 +347,10 @@ export class App {
 
   private listen(c: HTMLCanvasElement): void {
     let down = { x: 0, y: 0, t: 0 };
-    c.addEventListener('pointerdown', (e) => { down = { x: e.offsetX, y: e.offsetY, t: performance.now() }; });
+    c.addEventListener('pointerdown', (e) => {
+      down = { x: e.offsetX, y: e.offsetY, t: performance.now() };
+      if (e.pointerType !== 'mouse') this.point(0, 0, null);
+    });
     c.addEventListener('pointerup', (e) => {
       if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > 6 || performance.now() - down.t > 500) return;
       const p = this.stage.pick(e.offsetX, e.offsetY);
@@ -324,7 +360,22 @@ export class App {
       if (e.buttons || e.pointerType !== 'mouse') return;
       this.point(e.offsetX, e.offsetY, this.bucket || this.onPoint ? this.stage.pick(e.offsetX, e.offsetY) : null);
     });
-    c.addEventListener('pointerleave', () => this.point(0, 0, null));
+    // A finger 'leaves' as it lifts, just after the tap that asked for the price.
+    c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.point(0, 0, null); });
+    // From the keyboard the middle of the picture is the pointer.
+    c.tabIndex = 0;
+    c.addEventListener('keydown', (e) => {
+      const rig = this.stage.rig, k = e.key, side = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, up = k === 'ArrowUp' ? 1 : k === 'ArrowDown' ? -1 : 0;
+      const x = c.clientWidth / 2, y = (c.clientHeight * (1 - rig.cover)) / 2;
+      if (side || up) { if (e.shiftKey) rig.pan(-side * 40, up * 40); else rig.turn(side * 5, up * 3); }
+      else if (k === '+' || k === '=') rig.zoom(0.85);
+      else if (k === '-' || k === '_') rig.zoom(1 / 0.85);
+      else if (k === 'Enter') { const p = this.stage.pick(x, y); if (p) this.onPick?.(p.x, p.y); }
+      else return;
+      e.preventDefault();
+      this.touched = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => this.point(x, y, this.bucket || this.onPoint ? this.stage.pick(x, y) : null)));
+    });
   }
 
   private point(px: number, py: number, p: { x: number; y: number } | null): void {
@@ -333,7 +384,7 @@ export class App {
     if (!b) { this.hover.hidden = true; return; }
     if (!p) { this.hover.hidden = true; this.stage.setCursor(0, 0, 0, 0); return; }
     const v = harmOfByte(this.sample(b.grid, b.map, p.x, p.y));
-    this.hover.replaceChildren(h('b', {}, `${perBucket(v)} of damage`), 'for each 10-litre bucket of rain here');
+    this.hover.replaceChildren(h('b', {}, `${perBucket(v)} more damage`), 'for one more 10-litre bucket of rain here');
     this.tip(px, py);
     this.stage.setCursor(p.x, p.y, Math.max(12, this.stage.rig.view.dist * 0.008), 1);
   }

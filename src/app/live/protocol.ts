@@ -27,7 +27,7 @@ export type ToWorker =
   | { kind: 'initMade'; town: MadeTown }
   | { kind: 'suggest'; budget: number; have: string[] }
   | { kind: 'sites' }
-  | { kind: 'probe'; ask: number; x: number; y: number; height: number }
+  | { kind: 'probe'; ask: number; x: number; y: number; height: number; have: string[] }
   | { kind: 'run'; run: number; storm: string | StormRecord; scale: number; ponds: PondWish[]; backwards: boolean }
   | { kind: 'stop' };
 

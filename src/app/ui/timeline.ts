@@ -26,7 +26,7 @@ export class Timeline {
   private minute = 0;
 
   constructor() {
-    this.svg = s('svg', { role: 'img', 'aria-label': 'Rain and water level through the storm' });
+    this.svg = s('svg', { role: 'slider', 'aria-label': 'Time in the storm', 'aria-valuemin': 0 });
     this.play = h('button', { class: 'play', type: 'button', onclick: () => this.onPlay?.() });
     this.now = h('div', { class: 'now', 'aria-live': 'off' });
     this.root = h('div', { class: 'timeline', role: 'group', 'aria-label': 'Storm timeline' }, this.play, this.now, h('div', { class: 'plot' }, this.svg));
@@ -54,6 +54,7 @@ export class Timeline {
 
   set(data: TimelineData): void {
     this.data = data;
+    this.svg.setAttribute('aria-valuemax', String(Math.round(data.minutes)));
     this.draw();
   }
 
@@ -107,6 +108,8 @@ export class Timeline {
     const v = this.levelAt(d.other ?? d.level, minute), r = d.rain[Math.min(Math.floor(minute), d.rain.length - 1)] ?? 0;
     this.head.setAttribute('transform', `translate(${this.x0 + (minute / d.minutes) * (this.x1 - this.x0)} 0)`);
     this.head.lastElementChild!.setAttribute('cy', String(this.y(v)));
+    this.svg.setAttribute('aria-valuenow', String(Math.round(minute)));
+    this.svg.setAttribute('aria-valuetext', `${clock(d.startMinute + minute)}, rain ${Math.round(r)} millimetres an hour, water on Main Street ${metres(v)}`);
     this.now.replaceChildren(
       h('strong', {}, clock(d.startMinute + minute)),
       h('span', {}, h('i', { class: 'key rain' }), 'Rain ', h('b', {}, `${Math.round(r)} mm/h`)),

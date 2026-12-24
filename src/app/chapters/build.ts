@@ -58,7 +58,7 @@ export function buildChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Your turn. Where would you put them?'),
-      h('p', {}, 'Point at a stream to see the dam that fits, click to build it, then run the storm. Nothing here is recorded: the full flood model runs on your own graphics card.'),
+      h('p', {}, 'Point at a stream to see the dam that fits, click to build it, then run the storm. Nothing here is recorded: the flood model runs on your own graphics card, on 8 m cells. The recorded runs use 4 m cells, so the totals differ. Compare runs here with each other.'),
       ...b.parts,
     ],
     foot: [b.go, app.next('anywhere', 'Try another town', 'btn plain')],

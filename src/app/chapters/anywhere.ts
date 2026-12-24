@@ -80,8 +80,17 @@ export function anywhereChapter(app: App): Chapter {
     found.replaceChildren(...hits.map((p, i) => h('li', { role: 'option', id: `hit-${i}`, 'aria-selected': i === on ? 'true' : 'false', onpointerdown: (e: Event) => { e.preventDefault(); void build(p); } }, h('b', {}, p.name), ` ${p.where}`)));
     if (hits.length) field.setAttribute('aria-activedescendant', `hit-${on}`); else field.removeAttribute('aria-activedescendant');
   };
-  field.addEventListener('focus', () => void loadPlaces());
-  field.addEventListener('input', async () => { const all = await loadPlaces(); hits = search(all, field.value); on = 0; showHits(); });
+  field.addEventListener('focus', () => { loadPlaces().catch(() => {}); });
+  const hint = h('p', { class: 'small', role: 'status', hidden: true });
+  field.addEventListener('input', async () => {
+    let all: Place[] = [], lost = false;
+    try { all = await loadPlaces(); } catch { lost = true; }
+    hits = search(all, field.value);
+    on = 0;
+    showHits();
+    hint.hidden = hits.length > 0 || field.value.trim().length < 2;
+    hint.textContent = lost ? 'The list of towns did not download. A latitude and longitude still work.' : 'No town found. Try a latitude and longitude, below 60 degrees north or south.';
+  });
   field.addEventListener('blur', () => { hits = []; showHits(); });
   field.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (hits.length) { e.preventDefault(); on = (on + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; showHits(); } }
@@ -113,7 +122,7 @@ export function anywhereChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'Ellicott City got about 150 mm in two hours in 2016.'),
       ],
     });
-    below.replaceChildren(h('p', { class: 'small' }, `A 5 km square around ${G.place.name}, ${G.place.where}, in 10 m cells.`), ...B.parts);
+    below.replaceChildren(h('p', { class: 'note' }, 'A first look, not a flood map. Nothing here has been checked against a real flood in this town. Do not use it for safety decisions.'), h('p', { class: 'small' }, `A 5 km square around ${G.place.name}, ${G.place.where}, in 10 m cells.`), ...B.parts);
     foot.replaceChildren(B.go);
   };
 
@@ -143,8 +152,8 @@ export function anywhereChapter(app: App): Chapter {
         terrain: { cols: L.cols, rows: L.rows, res: L.res, x0: 0, y1: SIDE, z: L.z }, edge: outline(),
         base: { frame: { file: '', x0: 0, y0: 0, x1: SIDE, y1: SIDE, px: 4 }, image: m.picture }, detail: null, buildings: m.buildings, sun: SUN,
       };
+      try { await app.enter(data, p.name); } catch (err) { guest = null; app.goHome(); fail(err instanceof Error ? err.message : String(err)); return; }
       guest?.live.close();
-      await app.enter(data, p.name);
       if (!alive) return;
       const view = { x: SIDE / 2, y: SIDE / 2, dist: 9200, yaw: 335, pitch: 42 };
       guest = {
@@ -166,11 +175,11 @@ export function anywhereChapter(app: App): Chapter {
     body: [
       h('h2', {}, 'Now try your own town.'),
       h('p', {}, 'Dry Run can build a model of almost any town from open maps, in this browser, and run a storm over it forwards and backwards.'),
-      h('div', { class: 'field' }, h('label', { for: 'town' }, 'Where'), h('div', { class: 'combo' }, field, found)),
+      h('div', { class: 'field' }, h('label', { for: 'town' }, 'Where'), h('div', { class: 'combo' }, field, found), hint),
       h('p', { class: 'small' }, 'Or try ', ...TRY.flatMap((p, i) => [i ? (i === TRY.length - 1 ? ' or ' : ', ') : '', h('button', { type: 'button', class: 'link', onclick: () => void build(p) }, p.name)]), '.'),
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
-        h('p', { class: 'small' }, 'This is a first look, not a flood map. Outside Ellicott City nothing has been checked against a real flood. The ground can be a metre or more off, coarse in some countries, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
+        h('p', { class: 'small' }, 'This is a first look, not a flood map. Outside Ellicott City nothing has been checked against a real flood. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
         h('p', { class: 'small' }, 'Your search stays on this computer. Only the map tiles for the square are requested, from Overture Maps and the AWS open data archive.')),
     ],
     foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],

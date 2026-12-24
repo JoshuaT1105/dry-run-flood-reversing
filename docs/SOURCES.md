@@ -1,6 +1,6 @@
 # Sources
 
-Every number from outside the project that Dry Run uses, and where it came from.
+The numbers from outside the project that Dry Run uses, and where they came from.
 
 How to read the last column: **opened** means the file itself was downloaded and read. **extract** means the
 number was read in a search engine's extract of that page, because the site could not be reached from the
@@ -49,8 +49,17 @@ machine the project was built on. Extracts were cross-checked against a second s
 | Share of a home lost at each depth, building plus contents | two storeys, no basement | US Army Corps of Engineers EGM 01-03, from [go-consequences](https://github.com/USACE/go-consequences) (MIT) | opened |
 | The same for shops | US Army Corps of Engineers Galveston District average retail curve, building plus contents | [go-consequences](https://github.com/USACE/go-consequences) (MIT) | opened |
 | Replacement cost per square metre | Hazus 6.1 | FEMA Hazus Inventory Technical Manual | opened |
-| Dry pond storage | $330 per m³ | from the two finished county ponds: $339 and about $286 per m³ | extract |
+| Building costs from 2022 to 2026 | times 1.10 | ENR Construction Cost Index: 13,006.84 (2022), 14,303.10 (2026) | extract |
+| Dry pond storage | $330 per m³ | from two finished county ponds, H-7 ($339 per m³) and Quaker Mill (about $286). The third, H-4, works out between $223 and $473 per m³, because its reported cost runs from $4.3 to $9.1 million | extract |
 | Earth in the dam | $75 per m³ | [Maryland State Highway Administration price index 2025 and 2026](https://roads.maryland.gov/ohd/MDOT_SHA_PriceIndex_January2026.pdf), $52 to $77 per m³ | extract |
+
+## Ground and weather settings
+
+| Fact | Value used | Source | Read as |
+|---|---|---|---|
+| How fast soil takes in water | 2.5 to 5.5 mm/h by land cover, then times 3 (tuned on 2016) | [USDA TR-55, appendix A](https://kula.geol.wwu.edu/rjmitch/hydro_soil_groups.pdf), with the soil mix in the [2014 McCormick Taylor study](https://www.howardcountymd.gov/sites/default/files/media/2015-12/Ellicott%20City%20Flood%20Study-4-3-14.pdf). Which rate goes with which cover is judgement | extract |
+| Roughness of each kind of ground | Manning n, listed in `data-pipeline/sources.json` | [HEC-RAS land cover table](https://www.hec.usace.army.mil/confluence/rasdocs/rmum/6.6/land-classification-layers); several values are judgement, and the file says which | extract |
+| More rain in warmer air | about 7% for each degree Celsius | [Fowler et al. 2021, Nature Reviews Earth & Environment](https://doi.org/10.1038/s43017-020-00128-6) | extract |
 
 ## Methods
 
@@ -60,7 +69,7 @@ machine the project was built on. Extracts were cross-checked against a second s
 - Leijnse et al. 2021, *Coastal Engineering* (SFINCS): capped upwind advection term. [doi](https://doi.org/10.1016/j.coastaleng.2020.103796)
 - Barnes, Lehman and Mulla 2014, *Computers & Geosciences*: priority flood, for finding which way water drains.
 - Lindsay and Dhun 2015, *Int. J. Geographical Information Science*: breaching false dams at least cost.
-- Hunter et al. 2005, *Advances in Water Resources*, and the Ritter dam break: exact solutions used as tests.
+- Hunter et al. 2005, *Advances in Water Resources*, and Stoker 1957 (dam break onto shallow water): exact solutions used as tests.
 
 ## Work this builds on
 

@@ -65,8 +65,11 @@ export class Film {
   private parts: (Uint8Array | null)[];
   private kept = new Map<number, Uint8Array<ArrayBuffer>>();
   private busy = new Map<number, Promise<Uint8Array<ArrayBuffer>>>();
+  private waiting = new Map<number, { ok: () => void; no: (e: Error) => void }[]>();
   /** frames downloaded so far, counted from the end that arrives first */
   loaded = 0;
+  /** why the download broke off, if it did */
+  failed: Error | null = null;
 
   private constructor(head: FilmHead) {
     this.head = head;
@@ -79,38 +82,80 @@ export class Film {
 
   /** Resolves once the header and first frames are in; the rest keeps arriving behind it. */
   static async open(name: string, need = 2): Promise<Film> {
-    const body = (await get(name)).body!.getReader();
-    const chunks: Uint8Array[] = [];
-    let have = 0, film: Film | null = null, at = 0, i = 0;
-    const take = (n: number): Uint8Array => {
-      const o = new Uint8Array(n);
-      let q = 0;
-      while (q < n) {
-        const c = chunks[0], m = Math.min(c.length, n - q);
-        o.set(c.subarray(0, m), q);
-        q += m;
-        if (m === c.length) chunks.shift(); else chunks[0] = c.subarray(m);
+    let film: Film | null = null, tell = () => {}, no: (e: Error) => void = () => {};
+    const enough = new Promise<Film>((ok, fail) => { tell = () => { if (film && film.loaded >= Math.min(need, film.length)) ok(film); }; no = fail; });
+    const once = async () => {
+      const body = (await get(name)).body!.getReader();
+      const chunks: Uint8Array[] = [];
+      let have = 0, at = 0, i = -1;
+      const take = (n: number): Uint8Array => {
+        const o = new Uint8Array(n);
+        let q = 0;
+        while (q < n) {
+          const c = chunks[0], m = Math.min(c.length, n - q);
+          o.set(c.subarray(0, m), q);
+          q += m;
+          if (m === c.length) chunks.shift(); else chunks[0] = c.subarray(m);
+        }
+        have -= n;
+        return o;
+      };
+      for (;;) {
+        const { done, value } = await body.read();
+        if (done) break;
+        chunks.push(value);
+        have += value.length;
+        if (!at && have >= 4) at = new DataView(take(4).buffer).getUint32(0, true);
+        if (at && i < 0 && have >= at) { const head = JSON.parse(new TextDecoder().decode(take(at))) as FilmHead; film ??= new Film(head); i = 0; }
+        while (film && i >= 0 && i < film.length && have >= film.head.sizes[i]) {
+          const part = take(film.head.sizes[i]);
+          if (i === film.loaded) { // a second try skips what the first one brought
+            film.parts[i] = part;
+            film.loaded++;
+            film.waiting.get(i)?.forEach((w) => w.ok());
+            film.waiting.delete(i);
+          }
+          i++;
+        }
+        tell();
       }
-      have -= n;
-      return o;
+      if (!film || film.loaded < film.length) throw new Error('The download broke off.');
     };
-    const pull = async (): Promise<boolean> => {
-      const { done, value } = await body.read();
-      if (done) return false;
-      chunks.push(value);
-      have += value.length;
-      if (!film && !at && have >= 4) at = new DataView(take(4).buffer).getUint32(0, true);
-      if (!film && at && have >= at) film = new Film(JSON.parse(new TextDecoder().decode(take(at))));
-      while (film && i < film.length && have >= film.head.sizes[i]) {
-        film.parts[i] = take(film.head.sizes[i]);
-        film.loaded = ++i;
+    void (async () => {
+      for (let tries = 0; ; tries++) {
+        try { await once(); return; } catch (e) {
+          if (tries < 3) { await new Promise((r) => setTimeout(r, 1000 * 2 ** tries)); continue; }
+          const why = e instanceof Error ? e : new Error(String(e));
+          const f = film as Film | null;
+          no(why);
+          if (!f) return;
+          f.failed = why;
+          for (const l of f.waiting.values()) for (const w of l) w.no(why);
+          f.waiting.clear();
+          return;
+        }
       }
-      return true;
-    };
-    while (!film || (film as Film).loaded < Math.min(need, (film as Film).length)) if (!(await pull())) break;
-    if (!film) throw new Error(`${name} is damaged.`);
-    void (async () => { while (await pull()); })();
-    return film;
+    })();
+    return enough;
+  }
+
+  /** Resolves when frame i has been downloaded. */
+  private arrived(i: number): Promise<void> {
+    if (this.ready(i)) return Promise.resolve();
+    if (this.failed) return Promise.reject(this.failed);
+    return new Promise((ok, no) => {
+      const l = this.waiting.get(i) ?? [];
+      l.push({ ok, no });
+      this.waiting.set(i, l);
+    });
+  }
+
+  /** Resolves when the whole film is in; `progress` hears the share downloaded. */
+  async whole(progress?: (share: number) => void): Promise<void> {
+    for (let i = Math.max(0, this.loaded - 1); i < this.length; i++) {
+      await this.arrived(i);
+      progress?.((i + 1) / this.length);
+    }
   }
 
   ready(i: number): boolean {
@@ -121,7 +166,7 @@ export class Film {
   peek(i: number): Uint8Array<ArrayBuffer> | null {
     const k = this.kept.get(i);
     if (k) return k;
-    if (this.ready(i)) void this.frame(i);
+    if (this.ready(i)) this.frame(i).catch(() => {});
     return null;
   }
 
@@ -130,15 +175,14 @@ export class Film {
     if (k) return Promise.resolve(k);
     let b = this.busy.get(i);
     if (!b) {
-      b = gunzip(this.parts[i]!).then((f) => {
-        this.busy.delete(i);
+      b = this.arrived(i).then(() => gunzip(this.parts[i]!)).then((f) => {
         this.kept.set(i, f);
         for (const old of this.kept.keys()) {
           if (this.kept.size <= 10) break;
           if (Math.abs(old - i) > 4) this.kept.delete(old);
         }
         return f;
-      });
+      }).finally(() => this.busy.delete(i));
       this.busy.set(i, b);
     }
     return b;

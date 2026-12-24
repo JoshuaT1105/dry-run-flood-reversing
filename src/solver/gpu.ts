@@ -300,6 +300,7 @@ export class FloodGpu {
     });
     const o = new Float32Array(4);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, o);
+    this.alive();
     return [o[0], o[1]];
   }
 
@@ -350,96 +351,100 @@ export class FloodGpu {
     const fbX = this.multi(X.map((t) => t.t)), fbY = this.multi(Y.map((t) => t.t));
     const fbGather = [0, 1].map((i) => this.multi([A[i].t, B[i].t, acc[i].t]));
 
-    this.begin();
-    const sp = this.use('seed', SEED_FS);
-    this.common(sp, 1);
-    this.bind(sp, 'tH', 1, this.H[this.cur].t);
-    this.bind(sp, 'tW', 2, this.W);
-    const cv = new Float32Array(2 * CURVE_N);
-    for (let i = 0; i < CURVE_N; i++) {
-      cv[2 * i] = curves.home[i];
-      cv[2 * i + 1] = curves.business[i];
-    }
-    gl.uniform2fv(sp.u['uCurve[0]'], cv);
-    gl.uniform1f(sp.u.uCurveStep, curves.step);
-    this.draw(seed.fb);
-    for (const t of [A[0], B[0], acc[0]]) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
-      gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-    }
-
-    const pm = this.use('mu', ADJ_MU_FS);
-    const pX = this.use('partX', adjPartFs(true)), pY = this.use('partY', adjPartFs(false));
-    const pg = this.use('gather', ADJ_GATHER_FS);
-    let x = 0, doneSteps = 0;
-
-    for (let b = Math.ceil(total / BLOCK) - 1; b >= 0; b--) {
-      const s0 = b * BLOCK, s1 = Math.min(total, s0 + BLOCK);
-      // replay the block, saving every RING steps
-      let from = this.blocks[b];
-      const starts: Slot[] = [from];
-      for (let s = s0; s < s1; s++) {
-        const next = (s + 1 - s0) % RING === 0 ? mid[(s + 1 - s0) / RING - 1] : tmp[s & 1];
-        this.slim(from, next, s);
-        from = next;
-        if ((s + 1 - s0) % RING === 0) starts.push(next);
+    let raw: Float32Array;
+    try {
+      this.begin();
+      const sp = this.use('seed', SEED_FS);
+      this.common(sp, 1);
+      this.bind(sp, 'tH', 1, this.H[this.cur].t);
+      this.bind(sp, 'tW', 2, this.W);
+      const cv = new Float32Array(2 * CURVE_N);
+      for (let i = 0; i < CURVE_N; i++) {
+        cv[2 * i] = curves.home[i];
+        cv[2 * i + 1] = curves.business[i];
       }
-      for (let r = Math.ceil((s1 - s0) / RING) - 1; r >= 0; r--) {
-        const r0 = s0 + r * RING, r1 = Math.min(s1, r0 + RING);
-        const st: Slot[] = [starts[r]];
-        for (let s = r0; s < r1; s++) {
-          this.slim(st[s - r0], ring[s - r0], s);
-          st.push(ring[s - r0]);
-        }
-        for (let s = r1 - 1; s >= r0; s--) {
-          const dt = this.dts[Math.floor(s / CHUNK)], before = st[s - r0], after = st[s - r0 + 1];
-          this.common(pm, dt);
-          this.bind(pm, 'tA', 1, A[x].t);
-          this.bind(pm, 'tB', 4, B[x].t);
-          this.bind(pm, 'tHn', 2, after.h);
-          this.bind(pm, 'tSeed', 3, seed.t);
-          gl.uniform1f(pm.u.uStep, s + 1);
-          this.draw(M.fb);
+      gl.uniform2fv(sp.u['uCurve[0]'], cv);
+      gl.uniform1f(sp.u.uCurveStep, curves.step);
+      this.draw(seed.fb);
+      for (const t of [A[0], B[0], acc[0]]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+        gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+      }
 
-          for (const [pp, fb] of [[pX, fbX], [pY, fbY]] as const) {
-            this.common(pp, dt);
-            this.bind(pp, 'tM', 1, M.t);
-            this.bind(pp, 'tH', 2, before.h);
-            this.bind(pp, 'tQ', 3, before.q);
-            this.bind(pp, 'tB', 4, B[x].t);
-            this.draw(fb);
-          }
+      const pm = this.use('mu', ADJ_MU_FS);
+      const pX = this.use('partX', adjPartFs(true)), pY = this.use('partY', adjPartFs(false));
+      const pg = this.use('gather', ADJ_GATHER_FS);
+      let x = 0, doneSteps = 0;
 
-          this.common(pg, dt);
-          this.bind(pg, 'tM', 1, M.t);
-          for (let i = 0; i < 3; i++) {
-            this.bind(pg, `tX${i}`, 2 + i, X[i].t);
-            this.bind(pg, `tY${i}`, 5 + i, Y[i].t);
-          }
-          this.bind(pg, 'tH', 8, before.h);
-          this.bind(pg, 'tAcc', 9, acc[x].t);
-          this.bind(pg, 'tL', 10, this.L);
-          this.bind(pg, 'tW', 11, this.W);
-          this.setRain(pg, this.midTime(s));
-          this.draw(fbGather[1 - x]);
-          x = 1 - x;
+      for (let b = Math.ceil(total / BLOCK) - 1; b >= 0; b--) {
+        const s0 = b * BLOCK, s1 = Math.min(total, s0 + BLOCK);
+        // replay the block, saving every RING steps
+        let from = this.blocks[b];
+        const starts: Slot[] = [from];
+        for (let s = s0; s < s1; s++) {
+          const next = (s + 1 - s0) % RING === 0 ? mid[(s + 1 - s0) / RING - 1] : tmp[s & 1];
+          this.slim(from, next, s);
+          from = next;
+          if ((s + 1 - s0) % RING === 0) starts.push(next);
         }
-        doneSteps += r1 - r0;
-        if (r % 2 === 0) {
-          gl.flush();
-          this.end();
-          yield doneSteps / total;
-          this.begin();
+        for (let r = Math.ceil((s1 - s0) / RING) - 1; r >= 0; r--) {
+          const r0 = s0 + r * RING, r1 = Math.min(s1, r0 + RING);
+          const st: Slot[] = [starts[r]];
+          for (let s = r0; s < r1; s++) {
+            this.slim(st[s - r0], ring[s - r0], s);
+            st.push(ring[s - r0]);
+          }
+          for (let s = r1 - 1; s >= r0; s--) {
+            const dt = this.dts[Math.floor(s / CHUNK)], before = st[s - r0], after = st[s - r0 + 1];
+            this.common(pm, dt);
+            this.bind(pm, 'tA', 1, A[x].t);
+            this.bind(pm, 'tB', 4, B[x].t);
+            this.bind(pm, 'tHn', 2, after.h);
+            this.bind(pm, 'tSeed', 3, seed.t);
+            gl.uniform1f(pm.u.uStep, s + 1);
+            this.draw(M.fb);
+
+            for (const [pp, fb] of [[pX, fbX], [pY, fbY]] as const) {
+              this.common(pp, dt);
+              this.bind(pp, 'tM', 1, M.t);
+              this.bind(pp, 'tH', 2, before.h);
+              this.bind(pp, 'tQ', 3, before.q);
+              this.bind(pp, 'tB', 4, B[x].t);
+              this.draw(fb);
+            }
+
+            this.common(pg, dt);
+            this.bind(pg, 'tM', 1, M.t);
+            for (let i = 0; i < 3; i++) {
+              this.bind(pg, `tX${i}`, 2 + i, X[i].t);
+              this.bind(pg, `tY${i}`, 5 + i, Y[i].t);
+            }
+            this.bind(pg, 'tH', 8, before.h);
+            this.bind(pg, 'tAcc', 9, acc[x].t);
+            this.bind(pg, 'tL', 10, this.L);
+            this.bind(pg, 'tW', 11, this.W);
+            this.setRain(pg, this.midTime(s));
+            this.draw(fbGather[1 - x]);
+            x = 1 - x;
+          }
+          doneSteps += r1 - r0;
+          if (r % 2 === 0) {
+            gl.flush();
+            this.end();
+            yield doneSteps / total;
+            this.begin();
+          }
         }
       }
+      raw = this.read(acc[x].fb, gl.RGBA, 4);
+    } finally { // also when the visitor stops the sweep
+      this.end();
+      for (const t of own) {
+        gl.deleteTexture(t.t);
+        gl.deleteFramebuffer(t.fb);
+      }
+      for (const f of [fbX, fbY, ...fbGather]) gl.deleteFramebuffer(f);
     }
-    const raw = this.read(acc[x].fb, gl.RGBA, 4);
-    this.end();
-    for (const t of own) {
-      gl.deleteTexture(t.t);
-      gl.deleteFramebuffer(t.fb);
-    }
-    for (const f of [fbX, fbY, ...fbGather]) gl.deleteFramebuffer(f);
     const m = nx * ny;
     const o: GradientMaps = {
       source: new Float32Array(m), rain: new Float32Array(m), drain: new Float32Array(m), peak: new Float32Array(m),
@@ -670,6 +675,12 @@ export class FloodGpu {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     gl.readPixels(0, 0, this.nx, this.ny, format, gl.FLOAT, o);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.alive();
     return o;
+  }
+
+  /** After a reset the card reads back zeros, which would pass for a dry town. */
+  private alive(): void {
+    if (this.gl.isContextLost()) throw new Error('The graphics card was reset. Run it again.');
   }
 }
