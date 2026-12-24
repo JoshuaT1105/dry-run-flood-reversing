@@ -19,7 +19,7 @@ from common import OUT
 
 W, H = 4096, 6144
 SUN_AZ, SUN_EL = math.radians(205), math.radians(42)
-PLASTER, ROOF, WOODS = (0.840, 0.853, 0.840), (0.950, 0.955, 0.945), (0.690, 0.742, 0.712)
+PLASTER, WOODS = (0.840, 0.853, 0.840), (0.690, 0.742, 0.712)
 ROAD, PARKING, STREAM = (0.700, 0.725, 0.728), (0.775, 0.795, 0.793), (0.560, 0.640, 0.645)
 
 
@@ -151,11 +151,12 @@ def paint(name, x0, y0, x1, y1, px, quality):
     over(rail * 0.7, ROAD)
     over(road, ROAD)
     over(np.clip(creek, 0, 1), STREAM)
-    over(roof, ROOF)
 
     warm, cool = np.array([1.03, 1.0, 0.955]), np.array([0.93, 0.985, 1.045])
     lit = (0.46 * lam * sun)[..., None] * warm + (0.55 * sky ** 1.15)[..., None] * cool
     img = np.clip(col * lit, 0, 1.0)
+    # Under a building the picture carries on with the ground beside it, so no light or dark rim shows along the walls.
+    img = img[tuple(ndi.distance_transform_edt((roof > 0.01) | (top > 0), return_distances=False, return_indices=True))]
     img = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
     (OUT / "web").mkdir(exist_ok=True)
     Image.fromarray(img).save(OUT / "web" / f"{name}.webp", quality=quality, method=6)

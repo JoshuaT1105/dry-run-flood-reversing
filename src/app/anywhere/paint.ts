@@ -73,7 +73,7 @@ export async function paint(
   }));
   const sunRay = Array.from({ length: 36 }, (_, i) => ({ o: Math.round(-Math.cos(AZ) * (i + 1)) * W + Math.round(Math.sin(AZ) * (i + 1)), d: (i + 1) * PX }));
   const tan = Math.tan(EL), edge = 30;
-  const PLASTER = [0.840, 0.853, 0.840], ROOF = [0.950, 0.955, 0.945], WOODS = [0.690, 0.742, 0.712], ROAD = [0.700, 0.725, 0.728], STREAM = [0.560, 0.640, 0.645];
+  const PLASTER = [0.840, 0.853, 0.840], WOODS = [0.690, 0.742, 0.712], ROAD = [0.700, 0.725, 0.728], STREAM = [0.560, 0.640, 0.645];
   for (let r = 0; r < W; r++) {
     if (r % 64 === 63) { step(0.85 / (W / 64)); await new Promise((ok) => setTimeout(ok, 0)); }
     for (let c = 0; c < W; c++) {
@@ -93,8 +93,7 @@ export async function paint(
       }
       const R = Math.min(r + 1, W - 1), C = Math.min(c + 1, W - 1), gx = (z[r * W + C] - z[r * W + Math.max(c - 1, 0)]) / (2 * PX), gy = -(z[R * W + c] - z[Math.max(r - 1, 0) * W + c]) / (2 * PX);
       const ln = Math.sqrt((gx * gx + gy * gy) * 1.5625 + 1);
-      let lam = Math.min(Math.max((-gx * 1.25 * SUN[0] - gy * 1.25 * SUN[1] + SUN[2]) / ln, 0), 1) / SUN[2];
-      if (roof[k] > 0.5) lam = 1;
+      const lam = Math.min(Math.max((-gx * 1.25 * SUN[0] - gy * 1.25 * SUN[1] + SUN[2]) / ln, 0), 1) / SUN[2];
       let a = PLASTER[0], b = PLASTER[1], g = PLASTER[2];
       const over = (m: number, q: number[]) => { a += (q[0] - a) * m; b += (q[1] - b) * m; g += (q[2] - g) * m; };
       over(trees[k] * (1 - road[k]), WOODS);
@@ -107,13 +106,29 @@ export async function paint(
       }
       over(road[k], ROAD);
       over(Math.max(pool[k], 0.7 * creek[k]), STREAM);
-      over(roof[k], ROOF);
       const S = 0.46 * lam * sun, K = 0.55 * sky ** 1.15;
       px[4 * k] = 255 * a * (S * 1.03 + K * 0.93);
       px[4 * k + 1] = 255 * b * (S + K * 0.985);
       px[4 * k + 2] = 255 * g * (S * 0.955 + K * 1.045);
       px[4 * k + 3] = 255;
     }
+  }
+  // Under a building the picture carries on with the ground beside it, so no light or dark rim shows along the walls.
+  const known = Uint8Array.from(roof, (v) => (v < 0.02 ? 1 : 0));
+  let gaps: number[] = [];
+  for (let k = W; k < known.length - W; k++) if (!known[k]) gaps.push(k);
+  while (gaps.length) {
+    const left: number[] = [], done: number[] = [];
+    for (const k of gaps) {
+      let n = 0, a = 0, b = 0, g = 0;
+      for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) if (known[k + o]) { n++; a += px[4 * (k + o)]; b += px[4 * (k + o) + 1]; g += px[4 * (k + o) + 2]; }
+      if (!n) { left.push(k); continue; }
+      px[4 * k] = a / n; px[4 * k + 1] = b / n; px[4 * k + 2] = g / n;
+      done.push(k);
+    }
+    if (!done.length) break;
+    for (const k of done) known[k] = 1;
+    gaps = left;
   }
   return createImageBitmap(im, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }

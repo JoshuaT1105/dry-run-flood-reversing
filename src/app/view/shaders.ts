@@ -40,7 +40,7 @@ void main(void) {
   gl_Position = matrix_viewProjection * vec4(w, 1.0);
 }`;
 
-/** Picture of the ground (or a roof), with the sharper one near Main Street. */
+/** Picture of the ground, with the sharper one near Main Street. */
 const PICTURE = /* glsl */ `
 uniform sampler2D tBase;
 uniform sampler2D tDetail;
@@ -131,11 +131,9 @@ attribute vec2 aUv1;          // building number
 ${WORLD}
 uniform float uTall;          // how much buildings are stretched
 uniform sampler2D tHouse;     // damage share per building
-varying vec2 vMap;
 varying vec3 vInfo;
 varying float vHurt;
 void main(void) {
-  vMap = aPosition.xy;
   vInfo = vec3(aUv0, aPosition.z);
   int id = int(aUv1.x + 0.5);
   vHurt = texelFetch(tHouse, ivec2(id % 128, id / 128), 0).r;
@@ -146,14 +144,13 @@ void main(void) {
 
 export const HOUSE_FS = /* glsl */ `
 precision highp float;
-varying vec2 vMap;
 varying vec3 vInfo;
 varying float vHurt;
 uniform float uHurt;          // strength of the damage colour
-${PICTURE}${DYE}
+${DYE}
 void main(void) {
   vec3 c;
-  if (vInfo.y > 1.5) c = max(picture(vMap), vec3(0.70, 0.72, 0.71)) * 1.02;
+  if (vInfo.y > 1.5) c = vec3(0.945, 0.955, 0.948);
   else c = vec3(0.925, 0.935, 0.920) * vInfo.y * (0.70 + 0.30 * smoothstep(-0.5, 5.0, vInfo.x));
   float k = uHurt * smoothstep(0.02, 0.10, vHurt);
   if (k > 0.0) c = mix(c, dye(clamp(0.22 + vHurt * 0.75, 0.0, 1.0)) * (vInfo.y > 1.5 ? 1.0 : 0.45 + 0.6 * vInfo.y), k * 0.95);
