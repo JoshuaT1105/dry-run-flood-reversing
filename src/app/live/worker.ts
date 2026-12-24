@@ -1,6 +1,6 @@
 /**
  * The flood model, running on the visitor's own graphics card, off the main thread.
- * Messages in: init, sites, probe, run, stop. Messages out: ready, progress, frame, done, failed.
+ * Messages in: init, sites, put, probe, run, stop. Messages out: ready, progress, frame, done, failed.
  */
 import { build, drainage, findSites, pipeFor, siteAt, type Pond, type Site } from '../../plan/ponds.ts';
 import { FloodGpu, type GridInput } from '../../solver/gpu.ts';
@@ -8,6 +8,7 @@ import { damage } from '../../town/damage.ts';
 import { buildScene, CURVES, setRain, type Building, type Layers, type Scene } from '../../town/scene.ts';
 import { evenStorm, rainOf, readStorms, type StormRecord } from '../../town/storms.ts';
 import { getBuildings, getBytes, type TownFile } from '../data.ts';
+import type { Spot } from '../link.ts';
 import { FULL_DEPTH, HARM_HI, HARM_LO } from '../scales.ts';
 import type { FromWorker, PondBrief, ToWorker } from './protocol.ts';
 
@@ -28,7 +29,7 @@ const brief = (p: Pond): PondBrief => {
   let a = p.dam[0], b = p.dam[0], far = -1;
   for (const i of p.dam) for (const j of p.dam) { const d = Math.hypot(x(i) - x(j), y(i) - y(j)); if (d > far) { far = d; a = i; b = j; } }
   return {
-    id: p.id, x: x(p.cell), y: y(p.cell), height: p.height, crest: p.crest, volume: p.volume, cost: p.cost, hectares: p.hectares,
+    id: p.id, x: x(p.cell), y: y(p.cell), height: p.height, crest: p.crest, volume: p.volume, cost: p.cost, hectares: p.hectares, cda: p.cda,
     line: [[x(a), y(a)], [x(b), y(b)]], area: p.pool.length * scene.dx * scene.dx,
   };
 };
@@ -122,6 +123,21 @@ function probe(x: number, y: number, height: number, have: string[]): PondBrief 
     }
   }
   return null;
+}
+
+/** Dams from a link or from the finished plan, each at its own cell. Those that do not fit are left out. */
+function put(list: Spot[]): PondBrief[] {
+  const out: Pond[] = [];
+  for (const [x, y, height, cda] of list) {
+    const c = Math.floor(x / scene.dx) - scene.col0, r = rowsTotal - 1 - Math.floor(y / scene.dx) - scene.row0, k = r * scene.nx + c;
+    if (c < 1 || r < 1 || c >= scene.nx - 1 || r >= scene.ny - 1 || !scene.active[k]) continue;
+    const s = siteAt(scene, scene.drain, k, height, roads);
+    if (!s || out.some((p) => clash(p, s))) continue;
+    const p: Pond = { ...s, cda: cda > 0 ? cda : pipeFor(s, 0.25 * peakFlowGuess(s)) };
+    ponds.set(p.id, p);
+    out.push(p);
+  }
+  return out.map(brief);
 }
 
 /** Every site the terrain allows, for drawing. */
@@ -255,6 +271,7 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
     }
     if (m.kind === 'suggest') post({ kind: 'suggested', list: suggest(m.budget, m.have) });
     if (m.kind === 'probe') post({ kind: 'probed', ask: m.ask, pond: probe(m.x, m.y, m.height, m.have) });
+    if (m.kind === 'put') post({ kind: 'put', list: put(m.list) });
     if (m.kind === 'sites') post({ kind: 'sites', list: sites() });
     if (m.kind === 'run') simulate(m).catch(fail);
     if (m.kind === 'stop') { run++; quit(); }

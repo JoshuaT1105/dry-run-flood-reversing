@@ -2,6 +2,7 @@
 import type { Building, Layers, SurfaceClass } from '../../town/scene.ts';
 import type { StormRecord } from '../../town/storms.ts';
 import type { TownFile } from '../data.ts';
+import type { Spot } from '../link.ts';
 
 export interface PondBrief {
   id: string;
@@ -12,6 +13,8 @@ export interface PondBrief {
   volume: number;
   cost: number;
   hectares: number;
+  /** pipe opening, m2 */
+  cda: number;
   /** water surface when full, m2 */
   area: number;
   line: [number, number][];
@@ -27,6 +30,7 @@ export type ToWorker =
   | { kind: 'initMade'; town: MadeTown }
   | { kind: 'suggest'; budget: number; have: string[] }
   | { kind: 'sites' }
+  | { kind: 'put'; list: Spot[] }
   | { kind: 'probe'; ask: number; x: number; y: number; height: number; have: string[] }
   | { kind: 'run'; run: number; storm: string | StormRecord; scale: number; ponds: PondWish[]; backwards: boolean }
   | { kind: 'stop' };
@@ -35,6 +39,7 @@ export type FromWorker =
   | { kind: 'ready'; problem: string | null; msPerChunk: number; grid: { cols: number; rows: number; res: number; x0: number; y1: number }; ground: Float32Array; streams: Uint8Array }
   | { kind: 'sites'; list: PondBrief[] }
   | { kind: 'suggested'; list: PondBrief[] }
+  | { kind: 'put'; list: PondBrief[] }
   | { kind: 'probed'; ask: number; pond: PondBrief | null }
   | { kind: 'bed'; run: number; bed: Float32Array }
   | { kind: 'frame'; run: number; minute: number; share: number; depth: Uint8Array; seconds: number }

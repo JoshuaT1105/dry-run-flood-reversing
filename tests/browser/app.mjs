@@ -1,6 +1,6 @@
 /**
  * Clicks through the app in a real browser, with downloads that fail on purpose.
- *   node tests/browser/app.mjs [part] [address]     part: films, catch, bench or all
+ *   node tests/browser/app.mjs [part] [address]     part: films, catch, bench, links or all
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -18,12 +18,12 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` ${more}`}`); };
 
-async function open(options = {}, before = async () => {}) {
+async function open(options = {}, before = async () => {}, hash = '') {
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 }, ...options }), page = await context.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   await before(page);
-  await page.goto(url);
+  await page.goto(url + hash);
   await page.waitForFunction('window.ready === true', null, { timeout: 90000 });
   page.text = () => page.evaluate(() => document.querySelector('.body').innerText);
   page.go = (id) => page.evaluate(async (id) => { await dryrun.go(id); }, id);
@@ -143,7 +143,38 @@ async function bench() {
   await p.context().close();
 }
 
-const parts = { films, catch: budget, bench };
+async function links() {
+  let p = await open({}, undefined, '#proof');
+  check('an address opens its chapter', (await p.evaluate(() => dryrun.step)) === 'proof');
+  await p.go('build');
+  check('the address follows the chapter', p.url().endsWith('#build'), p.url());
+  await p.goBack();
+  check('Back returns to the last chapter', await p.until('dryrun.step === "proof"'));
+  await p.go('build');
+  await p.until(says('Ready.'), 90000);
+  const at = await p.evaluate(async () => { const d = (await dryrun.live.sites()).filter((q) => q.height === 3)[5]; return `${d.x}-${d.y}-30-55`; });
+  const plan = await p.evaluate(() => dryrun.plans.live?.length ?? 0);
+  if (plan) {
+    await p.click('text=Set Dry Run’s own plan');
+    check('the finished plan can be set', await p.until(`dryrun.body.querySelectorAll('.picks li').length === ${plan}`), String(plan));
+  } else console.log('     (no finished plan to set)');
+  check('no errors on the page', p.errors.length === 0, p.errors.join('; '));
+  await p.context().close();
+
+  p = await open({ permissions: ['clipboard-read', 'clipboard-write'] }, undefined, `#build/2018/120/${at}_1-1-30-0`);
+  check('a link sets its dams', await p.until(says('1 dam set. 1 dam did not fit this ground and was left out.'), 90000));
+  check('and its storm', (await p.text()).includes('20% more') && await p.evaluate(() => document.querySelector('input[value="2018"]').checked));
+  await p.click('text=Copy a link');
+  await p.until(says('Link copied.'));
+  const link = await p.evaluate(() => navigator.clipboard.readText());
+  check('the copied link is the same plan', link.endsWith(`#build/2018/120/${at}`), link);
+  await p.click('text=Remove');
+  check('no dams, no plan in the address', await p.until('location.hash === "#build"'), p.url());
+  check('no errors on the page', p.errors.length === 0, p.errors.join('; '));
+  await p.context().close();
+}
+
+const parts = { films, catch: budget, bench, links };
 for (const [name, f] of Object.entries(parts)) if (part === 'all' || part === name) { console.log(name); await f(); }
 await browser.close();
 await server?.close();

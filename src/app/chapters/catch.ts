@@ -150,6 +150,7 @@ export function catchChapter(app: App): Chapter {
       ] : []),
       h('h3', {}, 'Does it work on a storm it never saw?'),
       h('p', {}, `The dams were chosen on the 2016 storm only. In the storm of 27 May 2018 they ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''}`),
+      ...(P.live ? [h('p', {}, h('button', { type: 'button', class: 'link', onclick: () => { app.ask = { storm: '2018', scale: 1, dams: P.live! }; void app.go('build'); } }, 'Set these dams in Build'), ' and try them yourself in either storm, with more rain or less.')] : []),
       h('p', {}, `Holding water back can make it deeper somewhere else. Counting every place that ends up more than 5 cm deeper, the new damage is ${moved(spent.worse)} in the 2016 storm and ${moved(T.worse)} in the 2018 storm. The totals above already include it.`),
       h('h3', {}, 'What if a dam overflows?'),
       h('p', {}, `${tops(2016) || tops(2018) ? `In the model, water runs over the top of ${tops(2016)} of the ${count(P.ponds.length, 'dam')} in the 2016 storm and ${tops(2018)} in the 2018 storm.` : 'In the model, no dam is topped in either storm.'} The model lets that water pass and the dam holds. A real bank of earth can wash out, and that could be worse than having no dam. A real design needs a safe way over or around each one.`),

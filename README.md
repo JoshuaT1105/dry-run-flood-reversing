@@ -37,7 +37,7 @@ Then open the address it prints. You need Node 22.18 or newer and a browser with
 | Flood | The 2016 storm, replayed in 3D, minute by minute |
 | Rewind | The backward run, and the map of what each bucket of rain costs |
 | Catch | Dams for a budget you set, against simpler ways of spending the same money, and against the 2018 storm |
-| Build | Place your own dams, change the storm and run the model yourself |
+| Build | Place your own dams or start from Dry Run's plan, change the storm, run the model yourself, and send the result as a link |
 | Anywhere | Name another town and build a rough model of it from open maps |
 | Proof | The model next to what was measured, including where it is wrong |
 
@@ -62,10 +62,11 @@ npx vitest run
 
 runs the tests of the model against exact solutions, of the backward run against re-running, and of the C version against
 the plain one. Without the first line the test of the C version is skipped. (Apple's own `gcc` has no OpenMP: use one from
-Homebrew.) The graphics card version is tested in a real browser. That needs Playwright:
+Homebrew.) The graphics card version and the page itself are tested in a real browser. That needs Playwright:
 
 ```
-PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs
+PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs    # the model on the graphics card
+PLAYWRIGHT=/path/to/playwright node tests/browser/app.mjs    # clicks through the page, with downloads that fail on purpose
 ```
 
 ## Making the data again

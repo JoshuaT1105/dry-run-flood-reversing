@@ -120,6 +120,7 @@ const out = {
   ponds: ponds.map((p, i) => ({ x: xy(p.cell)[0], y: xy(p.cell)[1], height: p.height, crest: +p.crest.toFixed(2), volume: Math.round(p.volume), cost: Math.round(p.cost), cda: +p.cda.toFixed(3), hectares: Math.round(p.hectares), line: ends(p), cells: p.dam, over: over[i] })),
   steps: [base, ...steps].map((r, n) => ({ count: n, cost: cost(ponds.slice(0, n)), storage: storage(ponds.slice(0, n)), damage: r.usd, depth: r.depth, worse: r.worse, hurt: r.hurt, peak: pack(r.file, `peak-plan-${n}.gzb`) })),
   best: ponds.length, film: 'flood-plan.film', others: compared,
+  live: picks.map((w) => [Math.round(w.x), Math.round(w.y), w.height, +w.cda.toFixed(2)]),
   soak: (JSON.parse(readFileSync(DATA + 'bucket-2016.json', 'utf8')) as { soak?: object }).soak ?? null,
   test: { storm: '2018', before: base18.usd, after: test.usd, depthBefore: base18.depth, depthAfter: test.depth, worse: test.worse },
 };

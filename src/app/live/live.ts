@@ -1,5 +1,6 @@
 /** Main-thread side of the live model. */
 import type { TownFile } from '../data.ts';
+import type { Spot } from '../link.ts';
 import type { GridFrame } from '../view/stage.ts';
 import type { StormRecord } from '../../town/storms.ts';
 import type { FromWorker, MadeTown, PondBrief, PondWish, ToWorker } from './protocol.ts';
@@ -23,6 +24,7 @@ export class Live {
   streams: Uint8Array | null = null;
   private first: ToWorker;
   private onSuggest: ((l: PondBrief[]) => void) | null = null;
+  private onPut: ((l: PondBrief[]) => void) | null = null;
   private worker: Worker | null = null;
   private ready: Promise<void> | null = null;
   private asks = new Map<number, (p: PondBrief | null) => void>();
@@ -68,6 +70,7 @@ export class Live {
           this.asks.delete(m.ask);
         } else if (m.kind === 'sites') this.onSites?.(m.list);
         else if (m.kind === 'suggested') this.onSuggest?.(m.list);
+        else if (m.kind === 'put') this.onPut?.(m.list);
         else if (m.kind === 'failed') { if (this.problem === undefined) fail(m.why); else this.watch.failed?.(m.why); }
         else if (m.run !== this.run) return;
         else if (m.kind === 'bed') this.watch.bed?.(m.bed);
@@ -100,6 +103,11 @@ export class Live {
   /** Dams the last backward run recommends for this much money. */
   suggest(budget: number, have: string[]): Promise<PondBrief[]> {
     return new Promise((ok) => { this.onSuggest = ok; this.send({ kind: 'suggest', budget, have }); });
+  }
+
+  /** The dams at exactly these places, without those that do not fit there. */
+  put(list: Spot[]): Promise<PondBrief[]> {
+    return new Promise((ok) => { this.onPut = ok; this.send({ kind: 'put', list }); });
   }
 
   /** The dam that would stand nearest to a point, clear of the dams already set. */

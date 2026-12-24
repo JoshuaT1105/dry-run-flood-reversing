@@ -1,6 +1,7 @@
 /** Chapter 4: place dams by hand, change the storm, and run the real model on this computer. */
 import { type App, type Chapter, VIEWS } from '../app.ts';
 import { h } from '../ui/dom.ts';
+import { hashOf, planIn } from '../link.ts';
 import { bench, type BenchPlace } from './bench.ts';
 
 /** Kept between visits to the chapter. */
@@ -18,6 +19,11 @@ export function buildChapter(app: App): Chapter {
   stage.showStain(0);
   stage.showDamage(0);
 
+  // A link, or the Catch chapter, may ask for a storm and dams.
+  const asked = app.ask ?? planIn(location.hash);
+  app.ask = null;
+  if (asked) { storm = asked.storm; scale = asked.scale; }
+
   const scaleOut = h('output', {});
   const scaleIn = h('input', { type: 'range', id: 'rain', min: 0.6, max: 1.4, step: 0.02, value: scale, 'aria-describedby': 'rain-note' });
   const word = () => {
@@ -34,7 +40,7 @@ export function buildChapter(app: App): Chapter {
   };
 
   const b = bench(app, {
-    stage, live, ...kept, tallest: 4,
+    stage, live, ...kept, tallest: 4, load: asked?.dams, plan: app.plans?.live, hash: (dams) => hashOf({ storm: storm as '2016' | '2018', scale, dams }),
     view: { x: 2150, y: 3400, dist: 5200, yaw: 290, pitch: 47 }, close: VIEWS.valley,
     street: { name: 'Lower Main Street', x: 3228, y: 3290 },
     storm: () => ({

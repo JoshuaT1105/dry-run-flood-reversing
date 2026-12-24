@@ -27,7 +27,8 @@ Dry Run is a web page with six chapters.
    start of the storm, every patch of ground has a price: the damage done by one more bucket of rain landing there.
 3. **Catch.** It uses those prices to look for small dry dams within a budget. Then it builds each choice in the model
    and runs the whole storm again to check.
-4. **Build.** You set your own dams, change the storm and run the flood model yourself, in the browser.
+4. **Build.** You set your own dams, or start from Dry Run's plan, change the storm and run the flood model yourself, in the
+   browser. A link carries your dams and your storm to anyone you send it to.
 5. **Anywhere.** Type a town's name and it builds a rough model of that place from open maps, then runs a storm you choose
    over it, forwards and backwards.
 6. **Proof.** It shows its results next to what was measured in both floods, including where it is wrong.
@@ -95,7 +96,7 @@ county should have done.
 - A town makes a first list of places to ask an engineer about.
 - A county points at its existing car parks and reads what the rain on each one costs downstream, to see which to rebuild
   first.
-- A school or a residents' group tests its own ideas before a public meeting.
+- A school or a residents' group tests its own ideas before a public meeting, and sends the others a link to them.
 - An engineer uses the price map to choose which sites deserve a proper study.
 
 ## What we learned

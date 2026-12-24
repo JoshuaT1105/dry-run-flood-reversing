@@ -2,6 +2,7 @@
 import type { StormRecord } from '../../town/storms.ts';
 import type { App } from '../app.ts';
 import type { Live } from '../live/live.ts';
+import { address, type Spot } from '../link.ts';
 import type { PondBrief } from '../live/protocol.ts';
 import { against, clock, count, feet, h, usd } from '../ui/dom.ts';
 import type { Stage } from '../view/stage.ts';
@@ -27,6 +28,12 @@ export interface BenchPlace {
   view: Partial<View>;
   close: Partial<View>;
   tallest: number;
+  /** dams to set as soon as the model is ready, such as those of a link */
+  load?: Spot[];
+  /** the finished plan, for a button that sets it */
+  plan?: Spot[];
+  /** the address of this storm with these dams */
+  hash?: (dams: Spot[]) => string;
 }
 
 export interface Bench {
@@ -37,7 +44,7 @@ export interface Bench {
 
 export function bench(app: App, P: BenchPlace): Bench {
   const { stage, live, dams, bare } = P;
-  let alive = true, height = P.tallest, busy = false, asking = false, priced = '', halted = 'Stopped.', turn = 0, next: { x: number; y: number } | null = null, cancel = () => {}, mapUp = false;
+  let alive = true, height = P.tallest, busy = false, asking = false, priced = '', halted = 'Stopped.', turn = 0, next: { x: number; y: number } | null = null, cancel = () => {}, mapUp = false, settled = false;
 
   const list = h('ul', { class: 'picks' }), total = h('p', { class: 'small' }), status = h('div', { role: 'status' }), result = h('div', { class: 'result' }), when = h('p', { class: 'small', hidden: true });
   const bar = h('i'), progress = h('div', { class: 'run', hidden: true }, bar);
@@ -51,8 +58,12 @@ export function bench(app: App, P: BenchPlace): Bench {
       h('span', {}, `holds ${(p.volume / 1000).toFixed(1)} million litres`),
       h('button', { type: 'button', 'aria-label': `Remove dam ${i + 1}, ${p.height} metres high, holding ${(p.volume / 1000).toFixed(1)} million litres`, onclick: () => { if (busy) return; dams.splice(i, 1); turn++; ghost(null); refresh(); } }, 'Remove'))));
     total.textContent = dams.length ? `${count(dams.length, 'dam')}, about ${usd(dams.reduce((a, p) => a + p.cost, 0))} by the model's cost rule.` : app.finger ? 'No dams yet. Tap a stream to see the dam that fits there, then tap again to build it.' : 'No dams yet. Point at a stream and click to set one.';
+    copy.hidden = !P.hash || !dams.length;
+    link();
     draw();
   };
+  /** Keeps the address bar on this storm and these dams. */
+  const link = () => { if (P.hash && settled) address(P.hash(dams.map((p) => [p.x, p.y, p.height, p.cda]))); };
   const ghost = (p: PondBrief | null) => stage.setDams(p ? [{ line: p.line, crest: p.crest }] : [], true);
 
   const probe = async (x: number, y: number) => {
@@ -175,6 +186,32 @@ export function bench(app: App, P: BenchPlace): Bench {
     say(l.length ? `Added ${count(l.length, 'dam')} costing about ${usd(l.reduce((a, d) => a + d.cost, 0))}, picked by a quick estimate from the map. Run the storm to see what they really do.` : 'No other dam that would help much fits on these streams.');
   };
 
+  const copy = h('button', { type: 'button', class: 'link', hidden: true, onclick: () => void share() }, 'Copy a link to these dams and this storm');
+  const share = async () => {
+    link();
+    try {
+      await navigator.clipboard.writeText(location.href);
+      say('Link copied. Whoever opens it finds these dams and this storm, ready to run.');
+    } catch {
+      say('This browser did not allow copying. The address bar holds the link.', 'note');
+    }
+  };
+  /** Sets these dams in place of any others. */
+  const set = async (l: Spot[]) => {
+    go.disabled = plan.disabled = true;
+    const got = await live.put(l);
+    if (!alive) return;
+    go.disabled = plan.disabled = false;
+    dams.splice(0, dams.length, ...got);
+    turn++;
+    ghost(null);
+    settled = true;
+    refresh();
+    const lost = l.length - got.length;
+    say(`${count(got.length, 'dam')} set.${lost ? ` ${count(lost, 'dam')} did not fit this ground and ${lost > 1 ? 'were' : 'was'} left out.` : ''} Change the storm if you like, then run it.`);
+  };
+  const plan = h('button', { type: 'button', class: 'btn dam', hidden: !P.plan, disabled: true, onclick: () => { if (!busy) void set(P.plan!); } }, 'Set Dry Run’s own plan');
+
   void (async () => {
     say('Starting the flood model on your graphics card.');
     await live.start();
@@ -184,7 +221,7 @@ export function bench(app: App, P: BenchPlace): Bench {
       return;
     }
     P.streams();
-    go.disabled = false;
+    go.disabled = plan.disabled = false;
     const secs = live.guess(P.storm().minutes);
     say(`Ready. One storm should take about ${secs < 90 ? `${Math.max(5, Math.round(secs / 5) * 5)} seconds` : `${Math.round(secs / 60)} minutes`} on this computer, and longer to run backwards.`);
     app.onPoint = (p) => {
@@ -204,6 +241,9 @@ export function bench(app: App, P: BenchPlace): Bench {
       refresh();
     };
     app.placing(true);
+    if (P.load?.length) await set(P.load);
+    settled = true;
+    link();
   })();
   refresh();
 
@@ -213,7 +253,7 @@ export function bench(app: App, P: BenchPlace): Bench {
       ...P.controls,
       h('div', { class: 'field' }, h('label', { for: 'backwards', class: 'check' }, back, 'Run it backwards too, to price the rain')),
       status, when, progress, result,
-      h('h3', {}, 'Dams'), list, total,
+      h('h3', {}, 'Dams'), list, total, copy, plan,
       h('div', { class: 'field' }, h('label', { for: 'dam-height' }, 'Tallest dam allowed', heightOut), heightIn),
       suggest, h('p', { class: 'small after' }, 'Suggestions need a backward run first.'),
     ],

@@ -61,18 +61,23 @@ the three together.
 
 **Keeping prices in bounds.** On steep real ground the exact derivative is not good enough. Fast shallow water on a slope
 is unstable: ripples grow, and then they stop growing. The exact backward run sees them grow and never sees them stop,
-so a price can double again and again on its way back. The effect is known from climate models (Lea et al. 2000). On the 4 m grid this showed first as 149 cells with prices above
-$200 per m³, some far beyond any sense. It also spoilt the slopes above them without looking wrong. On one hillside behind
-lower Main Street the map said $54 per m³; running the storm again gave almost nothing: -$3 with 40% more rain
-there, $2 with 40% less.
+so a price can double again and again on its way back. The effect is known from climate models
+([Lea et al. 2000](https://doi.org/10.3402/tellusa.v52i5.12283)). On the 4 m grid this showed first as 149 cells with prices
+above $200 per m³, some far beyond any sense. It also spoilt the slopes above them without looking wrong. On one hillside
+behind lower Main Street the map said $54 per m³; running the storm again gave almost nothing: -$3 with more rain there,
+$2 with less.
 
 So the backward run has a limiter, like the ones many flood models use going forward. Water moves less than one cell in a
 step, so its price should be some mix of the prices around it one step later. Where the exact step gives a price well outside
 the lowest and the highest found within two cells (as far as one step of the scheme reaches), it is blended with a plain mix
 that cannot leave them: the price of the cells the water is flowing to. It is blended just enough to come back, and the
 prices of momentum on the faces of that cell are scaled down by the same share. "Well outside" means more than a tenth of
-the range. That tenth was chosen on the tests in section 5: from 0.07 to 0.2 they come out the same, with none the errors grow
-from 2% to 6%, and with 1 the prices run away again.
+the range.
+
+That tenth was chosen by trying nine values on the 8 m tests in section 5, so those tests are not blind to it. On the whole
+valley the map is off by 2% to 3% for any value from 0.03 to 0.5, and by 6% with no slack at all. On single streets it is a
+compromise: more slack makes most of them better and one of them worse, and at 1 the prices run away again. The 4 m re-runs in
+section 5 were not used to choose it.
 
 Our first try only cut each price off at the lowest and highest nearby. It passed on small pieces of the valley and failed
 on the whole of it: momentum prices kept growing in the big streams and pushed the highest price outward until every cell

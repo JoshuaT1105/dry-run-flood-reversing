@@ -4,6 +4,7 @@ import { Live } from './live/live.ts';
 import { Player } from './player.ts';
 import { depthOfByte, harmOfByte } from './scales.ts';
 import type { LoadedTown } from './town.ts';
+import { address, chapterIn, type Plan, type Spot } from './link.ts';
 import { anywhereChapter } from './chapters/anywhere.ts';
 import { buildChapter } from './chapters/build.ts';
 import { catchChapter } from './chapters/catch.ts';
@@ -54,6 +55,8 @@ export interface PlansFile {
   others: { name: string; note: string; count: number; cost: number; storage: number; damage: number; depth: number; worse: number }[];
   /** the chosen plan on the storm it never saw */
   test: { storm: string; before: number; after: number; depthBefore: number; depthAfter: number; worse: number };
+  /** the same dams where the search found them, on the 8 m grid of the live model */
+  live?: Spot[];
 }
 export interface ProofFile {
   flows: { name: string; year: number; model: number; seen: number }[];
@@ -108,6 +111,8 @@ export class App {
   proof: ProofFile | null = null;
   player!: Player;
   live!: Live;
+  /** a storm and dams the next visit to Build should start with */
+  ask: Plan | null = null;
   readonly timeline = new Timeline();
   readonly slow = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** the visitor points with a finger, which cannot hover */
@@ -202,7 +207,8 @@ export class App {
     new ResizeObserver(() => this.fit()).observe(this.box);
     for (const b of this.nav.values()) b.disabled = false;
     await stage.rig.fly(VIEWS.all, 0);
-    await this.go('flood', false);
+    addEventListener('popstate', () => void this.go(chapterIn(location.hash) ?? 'flood', false));
+    await this.go(chapterIn(location.hash) ?? 'flood', false);
   }
 
   // ---------------------------------------------------------------- damage so far
@@ -345,6 +351,7 @@ export class App {
     this.chapter?.leave?.();
     this.chapter = null;
     this.step = id;
+    if (focus && chapterIn(location.hash) !== id) address(`#${id}`, true); // so that Back returns to the last chapter
     this.touched = false;
     this.onPick = this.onPoint = null;
     this.hover.hidden = true;

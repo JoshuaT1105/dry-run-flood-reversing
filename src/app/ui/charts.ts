@@ -56,7 +56,7 @@ export function pairs(rows: PairRow[], unit: string, label: string, most: number
     kids.push(hit);
   });
   return h('div', { class: 'chart' },
-    h('div', { class: 'keys' }, h('span', {}, s('svg', { width: 12, height: 12, style: 'width:12px' }, s('circle', { cx: 6, cy: 6, r: 5, fill: '#00739e' })), 'Model'),
-      h('span', {}, s('svg', { width: 14, height: 14, style: 'width:14px' }, s('circle', { cx: 7, cy: 7, r: 5.5, fill: 'none', stroke: '#13252a', 'stroke-width': 2 })), 'Recorded')),
+    h('div', { class: 'keys' }, h('span', {}, s('svg', { width: 12, height: 12 }, s('circle', { cx: 6, cy: 6, r: 5, fill: '#00739e' })), 'Model'),
+      h('span', {}, s('svg', { width: 14, height: 14 }, s('circle', { cx: 7, cy: 7, r: 5.5, fill: 'none', stroke: '#13252a', 'stroke-width': 2 })), 'Recorded')),
     s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': label }, ...kids));
 }
