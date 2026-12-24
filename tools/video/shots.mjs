@@ -62,10 +62,12 @@ export const shots = {
     },
     at: [
       [0, fly({ x: 1750, y: 3450, dist: 5200, yaw: 288, pitch: 38 }, 13)],
-      ...Array.from({ length: 16 }, (_, i) => [2 + i * 0.6, ({ run }) => run(() => {
-        const s = document.querySelector('#budget'), best = dryrun.plans.best;
-        if (+s.value < best) { s.value = +s.value + 1; s.dispatchEvent(new Event('input')); }
-      })]),
+      // The slider moves smoothly from nothing to the whole budget.
+      ...Array.from({ length: 150 }, (_, i) => [2 + i / 15, ({ run }) => run((u) => {
+        const s = document.querySelector('#budget');
+        s.value = +s.max * u * u * (3 - 2 * u);
+        s.dispatchEvent(new Event('input'));
+      }, (i + 1) / 150)]),
       [14, scroll(470, 2)],
       [14, fly({ x: 1950, y: 3250, dist: 7400, yaw: 296, pitch: 42 }, 9)],
     ],

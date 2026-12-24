@@ -89,6 +89,8 @@ input[type='range'] { width: 100%; accent-color: var(--ink); height: 24px; margi
 .chart text.strong { fill: var(--ink); font-weight: 700; font-size: 14px; }
 .chart .grid { stroke: var(--rule); }
 .chart .hit { fill: transparent; }
+.chart.curve { margin: 4px 0 0; }
+.chart.curve text.strong { paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
 .keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--ink-2); margin: 6px 0; }
 .keys span { display: inline-flex; align-items: center; gap: 6px; }
 .tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: #fff; border-radius: 5px; padding: 8px 11px 6px; font-size: 14px; line-height: 1.35; max-width: 260px; }

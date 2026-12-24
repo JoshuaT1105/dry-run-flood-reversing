@@ -2,6 +2,7 @@
 import { type App, type Chapter, PLAY_SPEED, type PlansFile, VIEWS } from '../app.ts';
 import { getBytes } from '../data.ts';
 import { bars } from '../ui/charts.ts';
+import { curve } from '../ui/curve.ts';
 import { feet, h, usd } from '../ui/dom.ts';
 import { DYE } from './rewind.ts';
 
@@ -22,7 +23,11 @@ export function catchChapter(app: App): Chapter {
   let at = P.best, filming = 0;
 
   const dams = h('dd', {}), left = h('dd', {}), deep = h('dd', {}), cost = h('output', {});
-  const slider = h('input', { type: 'range', min: 0, max: P.steps.length - 1, step: 1, value: at, id: 'budget', 'aria-describedby': 'budget-now' });
+  // The slider is money. The plan is the longest run of dams, in building order, that the money pays for.
+  const most = Math.ceil(P.steps[P.best].cost / 1e6) * 1e6, afford = (m: number) => P.steps.reduce((a, q, i) => (i <= P.best && q.cost <= m + 1 ? i : a), 0);
+  const slider = h('input', { type: 'range', min: 0, max: most / 1e6, step: 0.1, value: most / 1e6, id: 'budget' });
+  const money = curve(P.steps.slice(0, P.best + 1).map((q) => ({ cost: q.cost, saved: base.damage - q.damage, count: q.count })), most);
+  const spend = () => { const m = Number(slider.value) * 1e6; cost.textContent = m ? words(m) : 'nothing'; money.mark(at, m); return m; };
 
   const bedWith = (n: number) => {
     const z = ground.slice();
@@ -31,9 +36,8 @@ export function catchChapter(app: App): Chapter {
   };
   const show = async () => {
     const n = at, step = P.steps[n], cut = Math.round(100 * (1 - step.damage / base.damage));
-    cost.textContent = step.count ? usd(step.cost) : 'nothing built';
-    slider.setAttribute('aria-valuetext', `${usd(step.cost)}, ${step.count} dams, ${cut}% less damage`);
-    dams.replaceChildren(String(step.count), h('small', {}, `holding ${Math.round(step.storage / 1000).toLocaleString('en-US')} million litres`));
+    slider.setAttribute('aria-valuetext', `${words(spend())}, ${step.count} dams, ${cut}% less damage`);
+    dams.replaceChildren(String(step.count), h('small', {}, step.count ? `${words(step.cost)}, holding ${Math.round(step.storage / 1000).toLocaleString('en-US')} million litres` : 'none built'));
     left.replaceChildren(words(step.damage), h('small', {}, n ? `${cut}% less than ${words(base.damage)}` : 'with no dams'));
     deep.replaceChildren(`${step.depth.toFixed(1)} m`, h('small', {}, `${feet(step.depth)}${n ? `, was ${feet(base.depth)}` : ''}`));
     stage.setDams(P.ponds.slice(0, step.count).map((p) => ({ line: p.line, crest: p.crest })));
@@ -51,7 +55,13 @@ export function catchChapter(app: App): Chapter {
     stage.setWater(P.grid, peak, peak, -100 - n, -100 - n, 0);
     stage.showWater(1);
   };
-  slider.addEventListener('input', () => { at = Number(slider.value); stopFilm(); void show(); });
+  slider.addEventListener('input', () => {
+    const n = afford(Number(slider.value) * 1e6), same = n === at && !player.flood;
+    at = n;
+    if (same) { spend(); return; } // more money, but not enough for the next dam
+    stopFilm();
+    void show();
+  });
 
   const stopFilm = () => {
     filming++;
@@ -68,7 +78,7 @@ export function catchChapter(app: App): Chapter {
     if (player.flood) { stopFilm(); void show(); return; }
     const me = ++filming;
     at = P.best;
-    slider.value = String(at);
+    slider.value = String(most / 1e6);
     watch.disabled = true;
     note.replaceChildren();
     try {
@@ -109,7 +119,7 @@ export function catchChapter(app: App): Chapter {
     body: [
       h('h2', {}, 'Catch the water that does the harm.'),
       h('p', {}, 'A dry dam stays empty until a storm. Then it holds water back and lets it out slowly through a pipe. Set a budget.'),
-      h('div', { class: 'field' }, h('label', { for: 'budget' }, 'Budget', h('span', { id: 'budget-now' }, cost)), slider),
+      h('div', { class: 'field' }, h('label', { for: 'budget' }, 'Budget', cost), slider, money.root),
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), left), h('div', {}, h('dt', {}, 'Dams'), dams), h('div', {}, h('dt', {}, 'Lower Main Street'), deep)),
       watch, note,
       h('h3', {}, 'How it chose them'),

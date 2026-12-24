@@ -4,7 +4,8 @@
  *
  * 1. Find every dam the ground allows, and keep those that also fit on the 4 m grid.
  * 2. Build up: a backward run through the present plan prices every site left. The most promising are
- *    built, the whole storm is run again for each, and the one that saves most per dollar stays.
+ *    built, the whole storm is run again for each, and the one that saves most per dollar stays. Each trial
+ *    also corrects the estimates for dams like it nearby, so that a stretch where dams fail is soon left alone.
  * 3. Try to beat it: add, drop or swap a dam, make one taller or shorter, change a pipe. Every try is a
  *    full run. What counts is damage + worth x cost, under the budget, with little new damage anywhere.
  * 4. Put the dams in order, so that any smaller budget gets a sensible plan too.
@@ -55,7 +56,9 @@ console.log(`${found.length} dams fit the 8 m ground, ${all.length} of them also
 const pond = (w: Pick): Pond => ({ ...byId.get(w.id)!, cda: w.cda });
 const cost = (l: Pick[]) => l.reduce((a, w) => a + byId.get(w.id)!.cost, 0);
 const nameOf = (l: Pick[]) => keyOf(['run8', [...l].map((w) => [w.id, +w.cda.toFixed(3)]).sort()]);
-const run = (l: Pick[]) => pool.run<Outcome>(l, CACHE + nameOf(l) + '.r8');
+/** Every plan tried by a full flood, also in the runs this one carries on from. */
+const tries = new Set<string>();
+const run = (l: Pick[]) => { tries.add(nameOf(l)); return pool.run<Outcome>(l, CACHE + nameOf(l) + '.r8'); };
 let backs = 0;
 const back = (l: Pick[], sites: Site[]) => { backs++; return record(s, storm, build(s, s.grid, l.map(pond)), sites, true); };
 
@@ -64,14 +67,39 @@ writeFileSync(BASE, Buffer.from(clear.hMax.buffer, clear.hMax.byteOffset, clear.
 const bare = damage(s, clear.hMax).usd;
 
 const budget = Number(arg('budget', '40')) * M, end = performance.now() + Number(arg('minutes', '60')) * 60000, out = arg('out', 'plan.json');
+/** Dollars a dam must save in this storm for each dollar it costs. */
+const worth = Number(arg('worth', '0.05'));
 let now: Pick[] = [], have: Outcome = { usd: bare, worse: 0 };
-const tell = (what: string) => console.log(`${what}: ${now.length} dams, $${(cost(now) / M).toFixed(1)}M, damage $${(have.usd / M).toFixed(2)}M of ${(bare / M).toFixed(2)}, new harm $${(have.worse / 1000).toFixed(0)}k  [${pool.made} runs, ${backs} back]`);
-const file = (extra: object = {}) => writeFileSync(out, JSON.stringify({ storm: '2016', res: 8, start: bare, damage: have.usd, places, dams: all.length, floods: pool.made, backs, picks: now.map((w) => wish(byId.get(w.id)!, w.cda, s, rows)), ...extra }, null, 1));
+const tell = (what: string) => console.log(`${what}: ${now.length} dams, $${(cost(now) / M).toFixed(1)}M, damage $${(have.usd / M).toFixed(2)}M of ${(bare / M).toFixed(2)}, new harm $${(have.worse / 1000).toFixed(0)}k  [${tries.size} runs, ${backs} back]`);
+const file = (extra: object = {}) => writeFileSync(out, JSON.stringify({ storm: '2016', res: 8, start: bare, damage: have.usd, places, dams: all.length, floods: tries.size, backs, tries: [...tries], picks: now.map((w) => wish(byId.get(w.id)!, w.cda, s, rows)), ...extra }, null, 1));
 
-/** Sites that do not touch the plan, best estimated saving per dollar first. */
-function promising(l: Pick[], keep: Pick[] = l) {
-  const free = all.filter((q) => !keep.some((w) => overlaps(byId.get(w.id)!, q)));
-  return price(s, free, back(l, free)).filter((p) => p.saves > 0).sort((a, b) => b.saves / b.pond.cost - a.saves / a.pond.cost);
+/** What the trial floods have taught so far: real saving over estimated saving, at each place tried. */
+const lessons: { x: number; y: number; volume: number; ratio: number }[] = [];
+const spot = (q: { cell: number }) => ({ x: (q.cell % s.nx) * s.dx, y: Math.floor(q.cell / s.nx) * s.dx });
+function learn(id: string, guessed: number, real: number): void {
+  const q = byId.get(id)!;
+  if (guessed > 0) lessons.push({ ...spot(q), volume: q.volume, ratio: Math.min(2, Math.max(0, real / guessed)) });
+}
+/** How much of an estimate to believe: 0.6 where nothing is known, else what dams like it nearby really did. */
+function trust(q: { cell: number; volume: number }): number {
+  const { x, y } = spot(q);
+  let sum = 0.6 * 0.5, weight = 0.5;
+  for (const l of lessons) { const w = Math.exp(-Math.hypot(l.x - x, l.y - y) / 200 - Math.abs(Math.log(q.volume / l.volume))); sum += w * l.ratio; weight += w; }
+  return sum / weight;
+}
+type Quote = ReturnType<typeof price>[number];
+type Priced = Quote & { raw: number };
+/** Prices every site that does not touch the plan, with one backward run through the plan. */
+function appraise(l: Pick[]): Quote[] {
+  const free = all.filter((q) => !l.some((w) => overlaps(byId.get(w.id)!, q)));
+  return price(s, free, back(l, free)).filter((p) => p.saves > 0);
+}
+/** The same list with the lessons applied: the best per dollar and the best outright, taken in turn. */
+function ranked(l: Quote[]): Priced[] {
+  const p = l.map((q) => ({ pond: q.pond, raw: q.saves, saves: q.saves * trust(q.pond) })), out = new Set<Priced>();
+  const rate = [...p].sort((a, b) => b.saves / b.pond.cost - a.saves / a.pond.cost), net = [...p].sort((a, b) => b.saves - worth * b.pond.cost - a.saves + worth * a.pond.cost);
+  rate.forEach((q, i) => { out.add(q); out.add(net[i]); });
+  return [...out];
 }
 /** Takes from an ordered list whatever still fits the money and the ground. */
 function fill(order: { id: string }[], money: number): string[] {
@@ -91,46 +119,52 @@ const byVolume = [...all].sort((a, b) => b.volume / b.cost - a.volume / a.cost);
 const from = arg('from', '');
 if (from === 'cheapest') { now = sized(fill(byVolume, budget)); have = await run(now); tell('start from the cheapest storage'); }
 else if (from) {
-  const j = JSON.parse(readFileSync(from, 'utf8')) as { picks: Wish[] };
+  const j = JSON.parse(readFileSync(from, 'utf8')) as { picks: Wish[]; tries?: string[]; backs?: number };
+  j.tries?.forEach((n) => tries.add(n));
+  backs += j.backs ?? 0;
   now = j.picks.filter((p) => { if (!byId.has(p.id)) console.log(`no such dam any more: ${p.id}`); return byId.has(p.id); }).map((p) => ({ id: p.id, cda: p.cda }));
   have = await run(now);
   tell('start');
-} else for (let round = 1; ; round++) {
-  const field: Pick[] = [];
-  for (const p of promising(now)) {
+}
+if (from !== 'cheapest') for (let priced = appraise(now), idle = 0, asked = new Set<string>(); idle < 4 && performance.now() < end; ) {
+  const field: { w: Pick; raw: number }[] = [];
+  for (const p of ranked(priced)) {
     if (field.length === side * 2) break;
-    if (cost(now) + p.pond.cost > budget) continue;
+    if (asked.has(p.pond.id) || cost(now) + p.pond.cost > budget) continue;
     // Different valleys, or clearly different sizes.
-    if (field.some((q) => { const a = byId.get(q.id)!; return a.cell === p.pond.cell ? Math.abs(a.volume / p.pond.volume - 1) < 0.4 : overlaps(a, p.pond) && Math.abs(a.volume / p.pond.volume - 1) < 0.25; })) continue;
-    field.push({ id: p.pond.id, cda: p.pond.cda });
+    if (field.some((f) => { const a = byId.get(f.w.id)!; return a.cell === p.pond.cell ? Math.abs(a.volume / p.pond.volume - 1) < 0.4 : overlaps(a, p.pond) && Math.abs(a.volume / p.pond.volume - 1) < 0.25; })) continue;
+    field.push({ w: { id: p.pond.id, cda: p.pond.cda }, raw: p.raw });
   }
-  const got = (await Promise.all(field.map(async (w) => ({ w, o: await run([...now, w]) })))).filter((g) => g.o.usd < have.usd - 2000 && g.o.worse < MAX_HARM);
-  if (!got.length) break;
-  const rate = (g: (typeof got)[number]) => (have.usd - g.o.usd) / byId.get(g.w.id)!.cost;
-  const best = got.reduce((a, b) => (rate(b) > rate(a) ? b : a));
+  if (!field.length) break;
+  const got = await Promise.all(field.map(async (f) => ({ ...f, o: await run([...now, f.w]) })));
+  got.forEach((g) => { learn(g.w.id, g.raw, have.usd - g.o.usd); asked.add(g.w.id); });
+  console.log(got.map((g) => `    ${g.w.id}: promised $${(g.raw / 1000).toFixed(0)}k, saves $${((have.usd - g.o.usd) / 1000).toFixed(0)}k for $${(byId.get(g.w.id)!.cost / M).toFixed(1)}M`).join('\n'));
+  // A dam must pay back a set share of its cost in this one storm to be worth building.
+  const rate = (g: (typeof got)[number]) => (have.usd - g.o.usd) / byId.get(g.w.id)!.cost, good = got.filter((g) => rate(g) > worth && g.o.worse < MAX_HARM);
+  if (!good.length) { idle++; continue; }
+  const best = good.reduce((a, b) => (rate(b) > rate(a) ? b : a));
   now = [...now, best.w];
   have = best.o;
   tell(`built ${best.w.id}`);
   file();
+  priced = appraise(now);
+  asked = new Set();
+  idle = 0;
 }
 
 // ---------------------------------------------------------------- try to beat it
-const worth = Number(arg('worth', '0.05')), score = (o: Outcome, l: Pick[]) => (cost(l) > budget || o.worse > MAX_HARM ? Infinity : o.usd + worth * cost(l));
+const score = (o: Outcome, l: Pick[]) => (cost(l) > budget || o.worse > MAX_HARM ? Infinity : o.usd + worth * cost(l));
 const tried = new Set<string>([nameOf(now)]);
 let seed = Number(arg('seed', '1')), dry = 0;
 const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-let top: Pick[] = [], saves = new Map<string, number>(), fresh = false;
+let priced: Quote[] = [], fresh = false;
 for (let round = 1; performance.now() < end && dry < 6; round++) {
-  if (!fresh) {
-    const priced = promising(now);
-    top = [];
-    for (const p of priced) { if (top.length >= 16) break; if (top.filter((u) => byId.get(u.id)!.cell === p.pond.cell).length < 2) top.push({ id: p.pond.id, cda: p.pond.cda }); }
-    saves = new Map(priced.map((p) => [p.pond.id, p.saves]));
-    fresh = true;
-  }
-  const moves: { name: string; l: Pick[]; guess: number }[] = [];
-  const add = (name: string, l: Pick[], guess: number) => { if (cost(l) <= budget && !tried.has(nameOf(l))) moves.push({ name, l, guess }); };
-  for (const t of top) add(`add ${t.id}`, [...now, t], 0.5 * saves.get(t.id)! - worth * byId.get(t.id)!.cost);
+  if (!fresh) { priced = appraise(now); fresh = true; }
+  const top: Pick[] = [], order = ranked(priced), info = new Map(order.map((p) => [p.pond.id, p]));
+  for (const p of order) { if (top.length >= 16) break; if (top.filter((u) => byId.get(u.id)!.cell === p.pond.cell).length < 2) top.push({ id: p.pond.id, cda: p.pond.cda }); }
+  const moves: { name: string; l: Pick[]; guess: number; adds?: string }[] = [];
+  const add = (name: string, l: Pick[], guess: number, adds?: string) => { if (cost(l) <= budget && !tried.has(nameOf(l))) moves.push({ name, l, guess, adds }); };
+  for (const t of top) add(`add ${t.id}`, [...now, t], info.get(t.id)!.saves - worth * byId.get(t.id)!.cost, t.id);
   now.forEach((w, i) => {
     const rest = now.filter((_, j) => j !== i), q = byId.get(w.id)!;
     add(`drop ${w.id}`, rest, (worth - 0.1) * q.cost);
@@ -142,7 +176,7 @@ for (let round = 1; performance.now() < end && dry < 6; round++) {
     // Sites that only fit once this dam is gone, and good ones that the budget has no room for yet.
     const near = all.filter((v) => v.cell !== q.cell && overlaps(q, v) && !rest.some((u) => overlaps(byId.get(u.id)!, v))).sort((a, b) => Math.abs(a.volume - q.volume) - Math.abs(b.volume - q.volume)).slice(0, 2);
     for (const v of near) add(`${w.id} becomes ${v.id}`, [...rest, { id: v.id, cda: w.cda }], 0.02 * M);
-    for (const t of top.slice(0, 6)) if (cost(now) + byId.get(t.id)!.cost > budget) add(`${w.id} out, ${t.id} in`, [...rest, t], 0.5 * saves.get(t.id)! - 0.1 * q.cost);
+    for (const t of top.slice(0, 6)) if (cost(now) + byId.get(t.id)!.cost > budget) add(`${w.id} out, ${t.id} in`, [...rest, t], info.get(t.id)!.saves - 0.1 * q.cost);
   });
   if (!moves.length) { console.log('nothing left to try'); break; }
   moves.sort((a, b) => b.guess - a.guess);
@@ -151,6 +185,7 @@ for (let round = 1; performance.now() < end && dry < 6; round++) {
   while (field.length < side * 2 && moves.length) field.push(...moves.splice(Math.floor(rand() * moves.length), 1));
   field.forEach((m) => tried.add(nameOf(m.l)));
   const got = await Promise.all(field.map(async (m) => ({ m, o: await run(m.l) })));
+  for (const g of got) if (g.m.adds) learn(g.m.adds, info.get(g.m.adds)!.raw, have.usd - g.o.usd);
   const was = score(have, now), better = got.filter((g) => score(g.o, g.m.l) < was - 5000).sort((a, b) => score(a.o, a.m.l) - score(b.o, b.m.l));
   console.log(got.map((g) => `    ${g.m.name}: $${(g.o.usd / M).toFixed(2)}M for $${(cost(g.m.l) / M).toFixed(1)}M${g.o.worse > MAX_HARM ? `, harms $${(g.o.worse / 1000).toFixed(0)}k` : ''}`).join('\n'));
   if (better.length) { now = better[0].m.l; have = better[0].o; dry = 0; fresh = false; tell(`${round}. ${better[0].m.name}`); file(); } else dry++;
