@@ -38,10 +38,10 @@ export function price(s: Scene, sites: Site[], r: NativeResult): { pond: Pond; s
   const dts = Array.from(r.dts, (d) => d * 64), m2 = s.dx * s.dx;
   return sites.map((site, i) => {
     const inflow = r.series.map((e) => e[1 + cells.length + i]), peak = Math.max(...inflow);
-    const p = at.get(site.cell)!, harm = r.harm.map((h) => h[p] / m2);
+    const p = at.get(site.cell)!, harm = r.harm.map((h) => h[p] / m2), depth = r.series.map((e) => e[1 + p]);
     let best = { pond: { ...site, cda: 0 } as Pond, saves: -Infinity };
     for (const share of PIPE_SHARES) {
-      const cda = pipeFor(site, share * peak), saves = estimate(route(site, cda, inflow, dts), harm, dts);
+      const cda = pipeFor(site, share * peak), saves = estimate(route(site, cda, inflow, depth, dts, s.dx), harm, dts);
       if (saves > best.saves) best = { pond: { ...site, cda }, saves };
     }
     return best;
@@ -58,6 +58,10 @@ if (process.argv[1].endsWith('sites.ts')) {
   t0 = performance.now();
   const r = record(s, storm, s.grid, sites, true);
   console.log(`backward run ${((performance.now() - t0) / 1000).toFixed(0)} s, damage $${(r.J / 1e6).toFixed(2)}M`);
+  if (arg('dump', '')) {
+    const cells = [...new Set(sites.map((q) => q.cell))];
+    writeFileSync(arg('dump', ''), JSON.stringify({ dts: [...r.dts], cells, series: r.series, harm: r.harm.map((h) => [...h]) }));
+  }
   t0 = performance.now();
   const priced = price(s, sites, r).sort((a, b) => b.saves / b.pond.cost - a.saves / a.pond.cost);
   console.log(`priced in ${(performance.now() - t0).toFixed(0)} ms`);
@@ -72,7 +76,7 @@ if (process.argv[1].endsWith('sites.ts')) {
     const p = pick[Math.floor((i / n) ** 1.5 * pick.length)];
     const q = record(s, storm, build(s, s.grid, [p.pond]), [], false);
     console.log(`  ${show(p)}, re-run saves $${((r.J - q.J) / 1e6).toFixed(2)}M`);
-    out.push({ cell: p.pond.cell, height: p.pond.height, volume: p.pond.volume, estimate: p.saves, actual: r.J - q.J });
+    out.push({ id: p.pond.id, cda: p.pond.cda, cell: p.pond.cell, height: p.pond.height, volume: p.pond.volume, estimate: p.saves, actual: r.J - q.J });
   }
   if (n) writeFileSync(arg('out', '/dev/null'), JSON.stringify(out));
 }

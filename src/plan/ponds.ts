@@ -134,32 +134,45 @@ export function findSites(s: Scene, roads: Uint8Array, d: Drainage, minHa = 15, 
   return found;
 }
 
-/** Water level for a stored volume, from the stage table. */
-function levelOf(st: Site['stage'], v: number): number {
-  if (v >= st.v[24]) return st.z[24];
+/** Height of water above the stream bed for a stored volume; above the crest the pool keeps widening. */
+function depthOf(st: Site['stage'], v: number): number {
+  const n = st.v.length - 1, top = (st.v[n] - st.v[n - 1]) / (st.z[n] - st.z[n - 1]);
+  if (v >= st.v[n]) return st.z[n] - st.z[0] + (v - st.v[n]) / Math.max(top, 1);
   let i = 0;
   while (st.v[i + 1] <= v) i++;
-  return st.z[i] + ((st.z[i + 1] - st.z[i]) * (v - st.v[i])) / Math.max(st.v[i + 1] - st.v[i], 1e-9);
+  return st.z[i] - st.z[0] + ((st.z[i + 1] - st.z[i]) * (v - st.v[i])) / Math.max(st.v[i + 1] - st.v[i], 1e-9);
 }
 
+/** Volume standing on the pond site when the water is d metres deep at the dam. */
+function volumeOf(st: Site['stage'], d: number): number {
+  const n = st.v.length - 1, x = (Math.max(d, 0) / (st.z[n] - st.z[0])) * n, i = Math.min(Math.floor(x), n - 1);
+  return st.v[i] + (st.v[i + 1] - st.v[i]) * (x - i);
+}
+
+/** Broad-crested weir, m3/s per metre of dam at 1 m head. */
+const WEIR = 1.7;
+
 /**
- * Sends a recorded inflow through the pond and returns the flow taken out of the stream (+) or
- * given back (-) in each interval, m3/s.
+ * Works out what a pond would do to the flow recorded at its site without it: `flow` past the dam
+ * line and water `depth` there. Returns the flow held back (+) or given back (-) in each interval,
+ * m3/s. The valley floor already holds water during a flood, so only storage beyond that counts.
  */
-export function route(site: Site, cda: number, inflow: ArrayLike<number>, dts: ArrayLike<number>): Float64Array {
-  const cut = new Float64Array(inflow.length), full = site.volume, bed = site.stage.z[0];
-  let v = 0;
-  for (let i = 0; i < inflow.length; i++) {
-    const n = Math.max(1, Math.ceil(dts[i] / 10)), dt = dts[i] / n;
+export function route(site: Site, cda: number, flow: ArrayLike<number>, depth: ArrayLike<number>, dts: ArrayLike<number>, dx: number): Float64Array {
+  const cut = new Float64Array(flow.length), length = site.dam.length * dx;
+  let v = 0, before = 0;
+  for (let i = 0; i < flow.length; i++) {
+    const natural = volumeOf(site.stage, depth[i]), inflow = flow[i] + (natural - before) / dts[i];
+    before = natural;
+    const n = Math.max(1, Math.ceil(dts[i] / 2)), dt = dts[i] / n;
     let out = 0;
     for (let j = 0; j < n; j++) {
-      const head = levelOf(site.stage, v) - bed;
-      let q = Math.min(cda * Math.sqrt(G2 * Math.max(head, 0)), v / dt + Math.max(inflow[i], 0));
-      v += (Math.max(inflow[i], 0) - q) * dt;
-      if (v > full) { q += (v - full) / dt; v = full; }
+      const d = depthOf(site.stage, v), over = d - site.height;
+      let q = cda * Math.sqrt(G2 * Math.max(d, 0)) + (over > 0 ? WEIR * length * over * Math.sqrt(over) : 0);
+      q = Math.min(q, Math.max(v / dt + inflow, 0));
+      v = Math.max(v + (inflow - q) * dt, 0);
       out += q / n;
     }
-    cut[i] = Math.max(inflow[i], 0) - out;
+    cut[i] = flow[i] - out;
   }
   return cut;
 }

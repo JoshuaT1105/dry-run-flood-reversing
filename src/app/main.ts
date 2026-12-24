@@ -1,0 +1,42 @@
+/** Dry Run: loads the town, then hands over to one chapter at a time. */
+import './style.css';
+import { getJson } from './data.ts';
+import { App, type PlansFile, type ProofFile } from './app.ts';
+import { h } from './ui/dom.ts';
+import { loadTown } from './town.ts';
+import { Stage } from './view/stage.ts';
+
+const root = document.getElementById('app')!;
+
+async function start(): Promise<void> {
+  const bar = h('i'), word = h('p', { role: 'status' }, 'Setting out the model');
+  const canvas = h('canvas', { 'aria-label': 'Three-dimensional model of the Ellicott City watershed. Drag to turn it.' });
+  const loading = h('div', { class: 'loading' }, word, h('div', { class: 'run' }, bar));
+  const stageBox = h('main', { class: 'stage' }, canvas, loading), panel = h('section', { class: 'panel', 'aria-label': 'Dry Run' });
+  root.replaceChildren(panel, stageBox);
+  const app = new App(panel, stageBox);
+  app.frame();
+  try {
+    const [town, plans, proof] = await Promise.all([
+      loadTown((p) => bar.style.setProperty('width', `${p * 85}%`)),
+      getJson<PlansFile>('plans.json').catch(() => null),
+      getJson<ProofFile>('proof.json').catch(() => null),
+    ]);
+    canvas.width = stageBox.clientWidth;
+    canvas.height = stageBox.clientHeight;
+    const stage = await Stage.create(canvas, town.stage);
+    bar.style.width = '95%';
+    await app.open(stage, town, plans, proof);
+    loading.style.opacity = '0';
+    setTimeout(() => loading.remove(), 700);
+    (window as unknown as { ready: boolean; dryrun: App }).dryrun = app;
+    (window as unknown as { ready: boolean }).ready = true;
+  } catch (e) {
+    console.error(e);
+    word.textContent = 'The model could not start.';
+    loading.append(h('p', { class: 'small', style: { 'max-width': '40ch' } },
+      `${e instanceof Error ? e.message : e} Dry Run needs a browser with WebGL 2, such as a current Chrome, Edge, Firefox or Safari.`));
+  }
+}
+
+void start();

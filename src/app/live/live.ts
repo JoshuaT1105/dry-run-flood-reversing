@@ -1,0 +1,109 @@
+/** Main-thread side of the live model. */
+import type { TownFile } from '../data.ts';
+import type { GridFrame } from '../view/stage.ts';
+import type { FromWorker, PondBrief, PondWish, ToWorker } from './protocol.ts';
+
+export interface RunWatch {
+  bed?: (z: Float32Array) => void;
+  frame?: (m: Extract<FromWorker, { kind: 'frame' }>) => void;
+  done?: (m: Extract<FromWorker, { kind: 'done' }>) => void;
+  progress?: (share: number) => void;
+  bucket?: (m: Extract<FromWorker, { kind: 'bucket' }>) => void;
+  failed?: (why: string) => void;
+}
+
+export class Live {
+  /** null until the model thread has answered */
+  problem: string | null | undefined = undefined;
+  grid: GridFrame | null = null;
+  ground: Float32Array | null = null;
+  msPerChunk = 0;
+  private file: TownFile;
+  private worker: Worker | null = null;
+  private ready: Promise<void> | null = null;
+  private asks = new Map<number, (p: PondBrief | null) => void>();
+  private n = 0;
+  private watch: RunWatch = {};
+  private run = 0;
+  private onSites: ((l: PondBrief[]) => void) | null = null;
+  private latest: Extract<FromWorker, { kind: 'frame' }> | null = null;
+
+  constructor(file: TownFile) {
+    this.file = file;
+  }
+
+  /** Starts the model thread the first time it is needed. */
+  start(): Promise<void> {
+    if (this.ready) return this.ready;
+    this.ready = new Promise((ok) => {
+      const fail = (why: string) => { this.problem = why; ok(); };
+      try {
+        this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      } catch {
+        fail('This browser cannot run the live model in the background.');
+        return;
+      }
+      this.worker.onerror = (e) => { if (this.problem === undefined) fail(e.message || 'The live model could not start.'); else this.watch.failed?.(e.message); };
+      this.worker.onmessage = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.kind === 'ready') {
+          this.problem = m.problem;
+          this.grid = m.grid;
+          this.ground = m.ground;
+          this.msPerChunk = m.msPerChunk;
+          ok();
+        } else if (m.kind === 'probed') {
+          this.asks.get(m.ask)?.(m.pond);
+          this.asks.delete(m.ask);
+        } else if (m.kind === 'sites') this.onSites?.(m.list);
+        else if (m.kind === 'failed') { if (this.problem === undefined) fail(m.why); else this.watch.failed?.(m.why); }
+        else if (m.run !== this.run) return;
+        else if (m.kind === 'bed') this.watch.bed?.(m.bed);
+        else if (m.kind === 'frame') this.latest = m;
+        else if (m.kind === 'done') { this.tick(); this.watch.done?.(m); }
+        else if (m.kind === 'progress') this.watch.progress?.(m.share);
+        else if (m.kind === 'bucket') this.watch.bucket?.(m);
+      };
+      this.send({ kind: 'init', file: this.file });
+    });
+    return this.ready;
+  }
+
+  private send(m: ToWorker): void {
+    this.worker?.postMessage(m);
+  }
+
+  /** Shows at most one new frame per picture drawn. */
+  tick(): void {
+    if (!this.latest) return;
+    const f = this.latest;
+    this.latest = null;
+    this.watch.frame?.(f);
+  }
+
+  sites(): Promise<PondBrief[]> {
+    return new Promise((ok) => { this.onSites = ok; this.send({ kind: 'sites' }); });
+  }
+
+  probe(x: number, y: number, height: number): Promise<PondBrief | null> {
+    return new Promise((ok) => { this.asks.set(++this.n, ok); this.send({ kind: 'probe', ask: this.n, x, y, height }); });
+  }
+
+  simulate(storm: string, scale: number, ponds: PondWish[], backwards: boolean, watch: RunWatch): void {
+    this.watch = watch;
+    this.latest = null;
+    this.send({ kind: 'run', run: ++this.run, storm, scale, ponds, backwards });
+  }
+
+  stop(): void {
+    this.run++;
+    this.latest = null;
+    this.send({ kind: 'stop' });
+  }
+
+  /** Rough seconds for a storm of so many minutes. */
+  guess(minutes: number): number {
+    // About 1.5 chunks of 64 steps per storm minute on the 8 m grid.
+    return (minutes * 1.5 * this.msPerChunk) / 1000;
+  }
+}

@@ -1,0 +1,62 @@
+/** Small charts for the panel. Values are always written out; hovering adds detail. */
+import { h, s } from './dom.ts';
+
+let tip: HTMLElement | null = null;
+/** Shows a tooltip near a mark while it is hovered or focused. */
+export function hint(e: Element, value: string, text: string): void {
+  const show = () => {
+    tip ??= document.body.appendChild(h('div', { class: 'tip', role: 'status' }));
+    tip.replaceChildren(h('b', {}, value), text);
+    tip.hidden = false;
+    const r = e.getBoundingClientRect(), w = tip.offsetWidth, ht = tip.offsetHeight;
+    tip.style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8)}px`;
+    tip.style.top = `${r.top - ht - 8 < 8 ? r.bottom + 8 : r.top - ht - 8}px`;
+  };
+  const hide = () => { if (tip) tip.hidden = true; };
+  e.addEventListener('pointerenter', show);
+  e.addEventListener('pointerleave', hide);
+  e.addEventListener('focus', show);
+  e.addEventListener('blur', hide);
+}
+export function hideHint(): void {
+  if (tip) tip.hidden = true;
+}
+
+export interface BarRow { name: string; value: number; text: string; more: string; strong?: boolean }
+
+/** Horizontal bars from one baseline. The row that matters is dark blue, the others grey. */
+export function bars(rows: BarRow[], label: string, most = Math.max(...rows.map((r) => r.value))): HTMLElement {
+  return h('div', { class: 'bars', role: 'list', 'aria-label': label }, ...rows.map((r) => {
+    const row = h('div', { class: r.strong ? 'row strong' : 'row', role: 'listitem', tabindex: 0 },
+      h('span', { class: 'name' }, r.name), h('span', { class: 'val' }, r.text),
+      h('span', { class: 'track' }, h('i', { style: { width: `${Math.max(0, (100 * r.value) / most)}%` } })));
+    hint(row, r.text, r.more);
+    return row;
+  }));
+}
+
+export interface PairRow { name: string; model: number; seen: number; low?: number; high?: number; more: string }
+
+/** Model against record: a ring for what was recorded, a filled dot for the model, one row each. */
+export function pairs(rows: PairRow[], unit: string, label: string, most: number, ticks: number[]): HTMLElement {
+  const W = 368, rowH = 27, x0 = 128, x1 = W - 12, H = rows.length * rowH + 24, x = (v: number) => x0 + (Math.min(v, most) / most) * (x1 - x0);
+  const kids: SVGElement[] = [];
+  for (const t of ticks) kids.push(s('line', { class: 'grid', x1: x(t), x2: x(t), y1: 0, y2: H - 22 }), s('text', { x: x(t), y: H - 6, 'text-anchor': 'middle' }, `${t}${t === ticks[ticks.length - 1] ? ` ${unit}` : ''}`));
+  rows.forEach((r, i) => {
+    const y = i * rowH + 14;
+    kids.push(s('text', { x: 0, y: y + 5 }, r.name));
+    if (r.low !== undefined && r.high !== undefined) kids.push(s('line', { x1: x(r.low), x2: x(r.high), y1: y, y2: y, stroke: '#a9b7b4', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+    else kids.push(s('line', { x1: x(r.model), x2: x(r.seen), y1: y, y2: y, stroke: '#a9b7b4', 'stroke-width': 2 }));
+    kids.push(
+      s('circle', { cx: x(r.seen), cy: y, r: 5.5, fill: '#eef2f0', stroke: '#13252a', 'stroke-width': 2 }),
+      s('circle', { cx: x(r.model), cy: y, r: 5, fill: '#00739e', stroke: '#eef2f0', 'stroke-width': 1.5 }),
+    );
+    const hit = s('rect', { class: 'hit', x: 0, y: y - rowH / 2, width: W, height: rowH, tabindex: 0, role: 'img', 'aria-label': `${r.name}: model ${r.model} ${unit}, recorded ${r.seen} ${unit}` });
+    hint(hit, `Model ${r.model} ${unit}, recorded ${r.seen} ${unit}`, r.more);
+    kids.push(hit);
+  });
+  return h('div', { class: 'chart' },
+    h('div', { class: 'keys' }, h('span', {}, s('svg', { width: 12, height: 12, style: 'width:12px' }, s('circle', { cx: 6, cy: 6, r: 5, fill: '#00739e' })), 'Model'),
+      h('span', {}, s('svg', { width: 14, height: 14, style: 'width:14px' }, s('circle', { cx: 7, cy: 7, r: 5.5, fill: 'none', stroke: '#13252a', 'stroke-width': 2 })), 'Recorded')),
+    s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': label }, ...kids));
+}

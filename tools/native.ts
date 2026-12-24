@@ -30,6 +30,10 @@ export interface NativeResult {
   /** rows of [time, depth at each probe (m), flow through each section (m3/s)], one per chunk */
   series: number[][];
   snaps: Float32Array[];
+  /** with gradient: the rain map as built up from the end of the storm back to each snapshot time ... */
+  stain: Float32Array[];
+  /** ... and the harm of a metre of extra depth at that moment, $ per cell */
+  wave: Float32Array[];
   /** rows of the adjoint at each probe ($ per m of depth in the cell), one per chunk */
   harm: Float32Array[];
 }
@@ -78,7 +82,8 @@ export function runNative(j: NativeJob): NativeResult {
     const dts = take(nc), ps = take(nc * (np + 1));
     const series = Array.from({ length: nc }, (_, i) => [...ps.subarray(i * (np + 1), (i + 1) * (np + 1))]);
     const harm = Array.from({ length: nc }, () => take(probes.length));
-    return { J: new DataView(ab).getFloat64(16, true), h, hMax, tMax, qMax, maps, dts, series, harm, snaps: snaps.map(() => take(m)) };
+    return { J: new DataView(ab).getFloat64(16, true), h, hMax, tMax, qMax, maps, dts, series, harm, snaps: snaps.map(() => take(m)),
+      stain: j.gradient ? snaps.map(() => take(m)) : [], wave: j.gradient ? snaps.map(() => take(m)) : [] };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

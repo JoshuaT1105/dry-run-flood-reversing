@@ -6,7 +6,8 @@
  */
 import { writeFileSync } from 'node:fs';
 import { build, findSites, type Pond } from '../src/plan/ponds.ts';
-import { buildScene, CURVES, setRain, type Scene } from '../src/town/scene.ts';
+import { damageMap } from '../src/town/damage.ts';
+import { buildScene, setRain, type Scene } from '../src/town/scene.ts';
 import { readStorms, type StormRecord } from '../src/town/storms.ts';
 import { json, loadTown } from './load.ts';
 import { price, record, roadsOf } from './sites.ts';
@@ -15,19 +16,6 @@ const arg = (k: string, d: string) => {
   const i = process.argv.indexOf('--' + k);
   return i < 0 ? d : process.argv[i + 1];
 };
-
-const lookup = (a: ArrayLike<number>, d: number) => {
-  const x = Math.min(d / CURVES.step, a.length - 1.001), i = Math.floor(x);
-  return a[i] + (a[i + 1] - a[i]) * (x - i);
-};
-
-/** Dollars of damage in every cell. */
-export function damageMap(s: Scene, hMax: ArrayLike<number>): Float32Array {
-  const w = s.grid.weight!, o = new Float32Array(s.nx * s.ny);
-  for (let k = 0; k < o.length; k++)
-    if (w[2 * k] || w[2 * k + 1]) o[k] = w[2 * k] * lookup(CURVES.home, hMax[k]) + w[2 * k + 1] * lookup(CURVES.business, hMax[k]);
-  return o;
-}
 
 /** Dollars of new damage in cells that a plan makes worse: more than $2,000 and more than 5 cm deeper. */
 export function harmed(s: Scene, before: ArrayLike<number>, after: ArrayLike<number>): number {

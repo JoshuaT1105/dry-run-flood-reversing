@@ -288,6 +288,8 @@ int main(int ac, char **av) {
   }
   float *g[4] = {arr(), arr(), arr(), arr()};
   float *lam = calloc((size_t)(nc + 1) * (H.nprobe + 1), 4); /* harm per m of depth at each probe, middle of each chunk */
+  float *stain = NULL, *wave = NULL; int sg = H.nsnap - 1; /* backward sweep at the snapshot times: rain map so far, harm now */
+  if (H.gradient && H.nsnap) { stain = calloc((size_t)m * H.nsnap, 4); wave = calloc((size_t)m * H.nsnap, 4); }
   if (H.gradient) {
     St ring[RING + 1], mid[BLOCK / RING + 1], tmp[2] = {mk(), mk()}, A[2] = {mk(), mk()};
     float *a = arr(), *X[12], *Y[12]; int x = 0;
@@ -354,6 +356,7 @@ int main(int ac, char **av) {
             float w = (a[d] - a[c]) * dt * idx * idx; N.h[c] += w * da; N.h[d] += w * db;
           }
           if (q % CHUNK == CHUNK / 2) for (int p = 0; p < H.nprobe; p++) lam[(q / CHUNK) * H.nprobe + p] = a[probe[p]];
+          if (q % CHUNK == 0) for (; sg >= 0 && t0s[q / CHUNK] <= snap[sg]; sg--) { memcpy(stain + (size_t)sg * m, g[1], 4 * m); memcpy(wave + (size_t)sg * m, a, 4 * m); }
           x = 1 - x;
         }
       }
@@ -365,6 +368,7 @@ int main(int ac, char **av) {
   WR(s[cur].h); WR(hm); WR(tm); WR(qm); for (int i = 0; i < 4; i++) WR(g[i]);
   fwrite(dts, 4, nc, fo); fwrite(ps, 4, (size_t)nc * NP, fo); fwrite(lam, 4, (size_t)nc * H.nprobe, fo);
   if (H.nsnap) fwrite(snaps, 4, (size_t)m * H.nsnap, fo);
+  if (stain) { fwrite(stain, 4, (size_t)m * H.nsnap, fo); fwrite(wave, 4, (size_t)m * H.nsnap, fo); }
   fclose(fo);
   return 0;
 }
