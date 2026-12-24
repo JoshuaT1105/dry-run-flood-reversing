@@ -81,7 +81,7 @@ function ends(p: Pond): [number, number][] {
 const cost = (l: Pond[]) => l.reduce((a, p) => a + p.cost, 0), storage = (l: Pond[]) => l.reduce((a, p) => a + p.volume, 0);
 
 const plan = JSON.parse(readFileSync(arg('plan', ''), 'utf8')) as Plan, picks = plan.picks, ponds = dams(picks), money = cost(ponds);
-ponds.forEach((p, i) => console.log(`  ${i + 1}. ${xy(p.cell).map(Math.round)} ${p.height} m high, ${(p.volume / 1000).toFixed(1)}k m3 (searched with ${(picks[i].volume / 1000).toFixed(1)}k), $${(p.cost / 1e6).toFixed(1)}M (searched with $${(picks[i].cost / 1e6).toFixed(1)}M)`));
+ponds.forEach((p, i) => console.log(`  ${i + 1}. ${xy(p.cell).map(Math.round)} ${p.height} m high, ${(p.volume / 1000).toFixed(1)}k m3 (searched with ${(picks[i].volume / 1000).toFixed(1)}k), ${p.hectares.toFixed(0)} ha, $${(p.cost / 1e6).toFixed(1)}M (searched with $${(picks[i].cost / 1e6).toFixed(1)}M)`));
 // A rule's dams that do not fit the finer ground beside each other are left out, and said so.
 const rules = plan.rules.map((q) => {
   const l: Wish[] = [], built: Pond[] = [];
@@ -99,7 +99,10 @@ const [steps, others, test] = await Promise.all([
   flood('2018', picks, '2018, all dams', base18),
 ]);
 const last = steps.at(-1)!;
-if (last.worse > MAX_HARM) console.log(`WARNING: on ${res} m cells the plan does $${(last.worse / 1000).toFixed(0)}k of new harm, over the limit of $${MAX_HARM / 1000}k`);
+if (last.worse > MAX_HARM) { console.log(`STOPPED: on ${res} m cells the plan does $${(last.worse / 1000).toFixed(0)}k of new harm, over the limit of $${MAX_HARM / 1000}k. Nothing was written.`); process.exit(1); }
+// How deep the water runs over each crest at worst. A few millimetres are only the rain that falls on the dam.
+const crest16 = wet(last.file), crest18 = wet(test.file), over = ponds.map((p) => ({ 2016: +Math.max(...p.dam.map((k) => crest16[k])).toFixed(2), 2018: +Math.max(...p.dam.map((k) => crest18[k])).toFixed(2) }));
+over.forEach((o, i) => console.log(`  dam ${i + 1}: water over the crest ${o[2016]} m in 2016, ${o[2018]} m in 2018`));
 if (test.worse > MAX_HARM) console.log(`NOTE: in the 2018 storm the plan does $${(test.worse / 1000).toFixed(0)}k of new harm`);
 
 const line = (name: string, note: string, l: { built: Pond[]; r: Result }[]) => {
@@ -114,7 +117,7 @@ const pack = (file: string, name: string) => { writeFileSync(DATA + name, gzipSy
 const out = {
   grid: { cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res },
   dams: plan.dams, places: plan.places, floods: plan.floods, backs: plan.backs,
-  ponds: ponds.map((p) => ({ x: xy(p.cell)[0], y: xy(p.cell)[1], height: p.height, crest: +p.crest.toFixed(2), volume: Math.round(p.volume), cost: Math.round(p.cost), cda: +p.cda.toFixed(3), hectares: Math.round(p.hectares), line: ends(p), cells: p.dam })),
+  ponds: ponds.map((p, i) => ({ x: xy(p.cell)[0], y: xy(p.cell)[1], height: p.height, crest: +p.crest.toFixed(2), volume: Math.round(p.volume), cost: Math.round(p.cost), cda: +p.cda.toFixed(3), hectares: Math.round(p.hectares), line: ends(p), cells: p.dam, over: over[i] })),
   steps: [base, ...steps].map((r, n) => ({ count: n, cost: cost(ponds.slice(0, n)), storage: storage(ponds.slice(0, n)), damage: r.usd, depth: r.depth, worse: r.worse, hurt: r.hurt, peak: pack(r.file, `peak-plan-${n}.gzb`) })),
   best: ponds.length, film: 'flood-plan.film', others: compared,
   soak: (JSON.parse(readFileSync(DATA + 'bucket-2016.json', 'utf8')) as { soak?: object }).soak ?? null,

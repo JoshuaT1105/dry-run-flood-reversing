@@ -44,7 +44,7 @@ export function floodChapter(app: App): Chapter {
       h('p', {}, 'Buildings take on pink dye as the water damages them.'),
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), cost), h('div', {}, h('dt', {}, 'Deepest water'), deep)),
       h('p', {}, 'Two people died that night. Less than two years later, in May 2018, the street flooded again and one more person died.'),
-      h('p', { class: 'small' }, 'The usual flood map stops here: it shows where the water ends up. Dry Run asks where the damage started.'),
+      h('p', { class: 'small' }, 'The usual flood map stops here: it shows where the water ends up. Dry Run asks where extra rain does the most damage.'),
     ],
     foot: [app.next('rewind', 'Run it backwards')],
     leave: () => { alive = false; app.playing(0); },

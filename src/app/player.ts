@@ -11,6 +11,8 @@ export class Player {
   wave: Film | null = null;
   onTime: ((minute: number) => void) | null = null;
   onEnd: (() => void) | null = null;
+  /** the film broke off before the frame that is needed now */
+  onStall: (() => void) | null = null;
   private stage: Stage;
   private zero = new Map<number, Uint8Array>();
   private bedFor = '';
@@ -40,7 +42,10 @@ export class Player {
     if (!this.speed || !this.flood) return;
     const want = Math.min(Math.max(this.minute + this.speed * dt, 0), this.length);
     // Wait for frames that are still on their way.
-    if (!this.has(want)) return;
+    if (!this.has(want)) {
+      if (this.broken(want)) { this.speed = 0; this.onStall?.(); }
+      return;
+    }
     this.minute = want;
     this.show();
     this.onTime?.(want);
@@ -59,6 +64,15 @@ export class Player {
       const next = this.speed < 0 ? p.i - 1 : p.j + 1;
       if (next >= 0 && next < f.length) f.peek(next);
       return a && b;
+    });
+  }
+
+  /** True if a frame needed now will never arrive, because its download was given up. */
+  private broken(minute: number): boolean {
+    return [this.flood, this.stain, this.wave].some((f) => {
+      if (!f?.failed) return false;
+      const p = this.place(f, minute);
+      return (p.i >= 0 && !f.ready(p.i)) || !f.ready(p.j);
     });
   }
 

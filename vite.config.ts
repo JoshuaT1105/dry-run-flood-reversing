@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
@@ -22,8 +22,12 @@ const complete: Plugin = {
   name: 'results-present',
   apply: 'build',
   buildStart() {
-    for (const f of ['proof.json', 'plans.json', 'bucket-2016.json', 'bucket-2016.gzb', 'flood-2016.film', 'flood-plan.film', 'back-2016.film', 'wave-2016.film', 'places.gzb'])
-      if (!existsSync(new URL(`./public/data/${f}`, import.meta.url))) this.error(`public/data/${f} is missing: see "Making the data again" in README.md`);
+    const at = (f: string) => new URL(`./public/data/${f}`, import.meta.url);
+    const need = (f: string) => { if (!existsSync(at(f))) this.error(`public/data/${f} is missing: see "Making the data again" in README.md`); };
+    for (const f of ['proof.json', 'plans.json', 'bucket-2016.json', 'bucket-2016.gzb', 'flood-2016.film', 'back-2016.film', 'wave-2016.film', 'places.gzb']) need(f);
+    // The plan names its own pictures: one of the deepest water for every budget, and a film.
+    const plan = JSON.parse(readFileSync(at('plans.json'), 'utf8')) as { film: string; steps: { peak: string }[] };
+    for (const f of [plan.film, ...plan.steps.map((s) => s.peak)]) need(f);
   },
 };
 

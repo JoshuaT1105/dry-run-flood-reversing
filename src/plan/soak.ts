@@ -8,6 +8,9 @@ export const SOAK_DEPTH = 0.212;
 /** Kind of ground: parking and paved lots. */
 const LOT = 4;
 
+/** The heaviest minute of rain in the 2016 storm, 250 mm an hour, in m/s. */
+export const SOAK_FASTEST = 0.25 / 3600;
+
 /** The bed fills steadily over the storm, so it can never take in more than it holds. */
 export const soakRate = (seconds: number) => SOAK_DEPTH / seconds;
 

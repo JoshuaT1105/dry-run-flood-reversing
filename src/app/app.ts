@@ -20,6 +20,8 @@ export interface PlanPond {
   line: [number, number][];
   /** cells of the film grid raised to the crest */
   cells: number[];
+  /** how deep the water runs over the crest at worst, m, in each storm */
+  over: { 2016: number; 2018: number };
 }
 export interface PlanStep {
   /** how many of the ponds, in building order, are in this plan */
@@ -46,12 +48,12 @@ export interface PlansFile {
   /** the step shown first, and the one with a film */
   best: number;
   film: string;
+  /** the best million dollars of car park rebuilt with permeable paving, on its own: m2, $, and $ of damage avoided if the bed fills evenly or as fast as water comes */
+  soak: { area: number; cost: number; saved: number; most: number } | null;
   /** the same money spent by simpler rules */
-  /** the best million dollars of car park rebuilt with permeable paving, on its own: m2, $, $ of damage avoided */
-  soak: { area: number; cost: number; saved: number } | null;
   others: { name: string; note: string; count: number; cost: number; storage: number; damage: number; depth: number; worse: number }[];
   /** the chosen plan on the storm it never saw */
-  test: { storm: string; before: number; after: number; depthBefore: number; depthAfter: number };
+  test: { storm: string; before: number; after: number; depthBefore: number; depthAfter: number; worse: number };
 }
 export interface ProofFile {
   flows: { name: string; year: number; model: number; seen: number }[];
@@ -104,6 +106,8 @@ export class App {
   live!: Live;
   readonly timeline = new Timeline();
   readonly slow = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** the visitor points with a finger, which cannot hover */
+  readonly finger = matchMedia('(pointer: coarse)').matches;
   flood!: Film;
   private films = new Map<string, Promise<Film>>();
   private panel: HTMLElement;
@@ -176,13 +180,14 @@ export class App {
       act('Turn right', 'M20 12a8 8 0 1 0-2.600 5.900M20 12l2.500-3.500M20 12l-4-1.800', () => turn(30)),
       act('Closer', 'M12 5v14M5 12h14', () => near(0.7)),
       act('Further away', 'M5 12h14', () => near(1.4)),
-      h('button', { type: 'button', onclick: () => void this.stage.rig.fly(this.stage === stage ? VIEWS.all : { x: 2560, y: 2560, dist: 9200, pitch: 42 }) }, 'Whole model'),
-      h('button', { type: 'button', onclick: () => void this.stage.rig.fly(this.stage === stage ? VIEWS.street : { x: 2560, y: 2560, dist: 1400, pitch: 30 }) }, 'Town centre'));
+      h('button', { type: 'button', onclick: () => { this.touched = true; void this.stage.rig.fly(this.stage === stage ? VIEWS.all : { x: 2560, y: 2560, dist: 9200, pitch: 42 }); } }, 'Whole model'),
+      h('button', { type: 'button', onclick: () => { this.touched = true; void this.stage.rig.fly(this.stage === stage ? VIEWS.street : { x: 2560, y: 2560, dist: 1400, pitch: 30 }); } }, 'Town centre'));
     this.box.append(h('div', { class: 'labels', 'aria-hidden': 'true' }, ...this.labels), this.hover, views, this.timeline.root);
     this.timeline.onSeek = (m) => { this.player.play(0); this.timeline.setPlaying(false); this.player.seek(m); };
-    this.timeline.onPlay = () => this.toggle();
+    this.timeline.onPlay = () => void this.toggle();
     this.player.onTime = (m) => this.timeline.at(m);
     this.player.onEnd = () => this.timeline.setPlaying(false);
+    this.player.onStall = () => { this.timeline.setPlaying(false); this.broke(); };
     this.wire(this.home);
     this.fit();
     new ResizeObserver(() => this.fit()).observe(this.box);
@@ -279,8 +284,30 @@ export class App {
     if (this.stage !== this.home.stage) this.show(this.home);
   }
 
-  toggle(speed?: number): void {
+  /** Tells the visitor that a recording broke off. Pressing Play fetches it again. */
+  private broke(): void {
+    this.body.querySelector('.broke')?.remove();
+    this.body.prepend(h('p', { class: 'note broke', role: 'status' }, 'The recording broke off while it was downloading. Check the connection, then press Play.'));
+  }
+
+  /** Fetches the films on show again if their download was given up. */
+  private async mend(): Promise<void> {
     const p = this.player;
+    for (const k of ['flood', 'stain', 'wave'] as const) {
+      const f = p[k];
+      if (!f?.failed) continue;
+      const again = await this.film(f.name);
+      if (p[k] === f) p[k] = again;
+      if (this.flood === f) this.flood = again;
+    }
+    this.body.querySelector('.broke')?.remove();
+  }
+
+  async toggle(speed?: number): Promise<void> {
+    const p = this.player;
+    if ([p.flood, p.stain, p.wave].some((f) => f?.failed)) {
+      try { await this.mend(); } catch { this.broke(); return; }
+    }
     if (p.speed) p.play(0);
     else {
       const back = this.step === 'rewind', want = speed ?? (back ? -REWIND_SPEED : PLAY_SPEED);
@@ -349,15 +376,25 @@ export class App {
   // ---------------------------------------------------------------- pointer
 
   private listen(c: HTMLCanvasElement): void {
-    let down = { x: 0, y: 0, t: 0 };
+    let down = { x: 0, y: 0, t: 0 }, tapped: { x: number; y: number; t: number; p: { x: number; y: number } } | null = null;
     c.addEventListener('pointerdown', (e) => {
       down = { x: e.offsetX, y: e.offsetY, t: performance.now() };
       if (e.pointerType !== 'mouse') this.point(0, 0, null);
     });
     c.addEventListener('pointerup', (e) => {
-      if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > 6 || performance.now() - down.t > 500) return;
+      const now = performance.now();
+      if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > 6 || now - down.t > 500) { tapped = null; return; }
       const p = this.stage.pick(e.offsetX, e.offsetY);
-      if (p) { this.onPick?.(p.x, p.y); if (e.pointerType !== 'mouse') this.point(e.offsetX, e.offsetY, p); }
+      if (!p) return;
+      if (e.pointerType === 'mouse') { this.onPick?.(p.x, p.y); return; }
+      // A finger cannot hover. The first tap shows what is there; a second one in the same place picks it.
+      if (this.onPick && tapped && now - tapped.t < 8000 && Math.hypot(e.offsetX - tapped.x, e.offsetY - tapped.y) < 24) {
+        this.onPick(tapped.p.x, tapped.p.y);
+        tapped = null;
+        return;
+      }
+      tapped = { x: e.offsetX, y: e.offsetY, t: now, p };
+      this.point(e.offsetX, e.offsetY, p);
     });
     c.addEventListener('pointermove', (e) => {
       if (e.buttons || e.pointerType !== 'mouse') return;
@@ -370,6 +407,7 @@ export class App {
     c.addEventListener('keydown', (e) => {
       const rig = this.stage.rig, k = e.key, side = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, up = k === 'ArrowUp' ? 1 : k === 'ArrowDown' ? -1 : 0;
       const x = c.clientWidth / 2, y = (c.clientHeight * (1 - rig.cover)) / 2;
+      if (side || up || '+=-_'.includes(k)) rig.grab();
       if (side || up) { if (e.shiftKey) rig.pan(-side * 40, up * 40); else rig.turn(side * 5, up * 3); }
       else if (k === '+' || k === '=') rig.zoom(0.85);
       else if (k === '-' || k === '_') rig.zoom(1 / 0.85);

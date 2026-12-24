@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { CURVE_N } from '../src/solver/glsl.ts';
 import { gradient, type Damage } from '../src/solver/reference.ts';
@@ -10,7 +11,11 @@ const rel = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   return Math.sqrt(n / d);
 };
 
-it('native solver and its reverse sweep match the double-precision reference', () => {
+/** Built by hand with gcc: see "Checking it" in README.md. */
+const built = existsSync(new URL('../tools/native/flood', import.meta.url));
+if (!built) console.warn('tools/native/flood is not built, so the C version is not tested.');
+
+it.skipIf(!built)('native solver and its reverse sweep match the double-precision reference', () => {
   const { t, dmg } = town(48, 32);
   const m = t.nx * t.ny, step = 0.15;
   const home = Array.from({ length: CURVE_N }, (_, i) => 1 - Math.exp(-0.9 * (i * step) ** 2));

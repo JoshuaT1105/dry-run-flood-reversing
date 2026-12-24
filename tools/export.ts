@@ -12,7 +12,7 @@ import { gzipSync } from 'node:zlib';
 import { FULL_DEPTH, HARM_HI, HARM_LO } from '../src/app/scales.ts';
 import { HUDSON_GAUGE } from '../src/town/records.ts';
 import { build, type Pond } from '../src/plan/ponds.ts';
-import { SOAK_COST, soakLots, soakRate } from '../src/plan/soak.ts';
+import { SOAK_COST, SOAK_FASTEST, soakLots, soakRate } from '../src/plan/soak.ts';
 import { damage } from '../src/town/damage.ts';
 import { cellAt, CURVES } from '../src/town/scene.ts';
 import { readStorms } from '../src/town/storms.ts';
@@ -141,11 +141,16 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
   film(`wave-${id}.film`, coarse, r.wave.map((a, i) => small((k) => a[k] / (res * res), (k) => r.snaps[i][k] > 0.03)));
   save(`bucket-${id}.gzb`, pack(per(r.maps.rain)));
   // The same backward run prices soaking capacity. Rebuild the best million dollars of car park and run the storm again.
-  const lots = soakLots(s, r.maps.drain, 1e6), f = s.grid.f.slice();
-  for (const k of lots) f[k] = Math.max(f[k], soakRate(minutes * 60));
-  const wet = runNative({ nx: s.nx, ny: s.ny, dx: res, grid: { ...s.grid, f }, rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60, tEnd: minutes * 60, curves: CURVES, alpha: 0.5 });
-  const soak = { area: lots.length * res * res, cost: lots.length * res * res * SOAK_COST, saved: r.J - wet.J };
-  console.log(`permeable car parks: ${(soak.area / 1e4).toFixed(2)} ha for $${(soak.cost / 1e6).toFixed(2)}M save $${(soak.saved / 1e3).toFixed(0)}k`);
+  // A real bed takes the first 212 mm as fast as it comes and is then full. The model has no memory of that, so it runs
+  // twice: with the bed filling evenly over the storm, and taking in water as fast as it comes with no limit.
+  const lots = soakLots(s, r.maps.drain, 1e6);
+  const soaked = (speed: number) => {
+    const f = s.grid.f.slice();
+    for (const k of lots) f[k] = Math.max(f[k], speed);
+    return r.J - runNative({ nx: s.nx, ny: s.ny, dx: res, grid: { ...s.grid, f }, rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60, tEnd: minutes * 60, curves: CURVES, alpha: 0.5 }).J;
+  };
+  const soak = { area: lots.length * res * res, cost: lots.length * res * res * SOAK_COST, saved: soaked(soakRate(minutes * 60)), most: soaked(SOAK_FASTEST) };
+  console.log(`permeable car parks: ${(soak.area / 1e4).toFixed(2)} ha for $${(soak.cost / 1e6).toFixed(2)}M save $${(soak.saved / 1e3).toFixed(0)}k to $${(soak.most / 1e3).toFixed(0)}k`);
   // For the text: how unequal is it?
   const order = [...r.maps.rain.keys()].filter((k) => s.active[k]).sort((a, b) => r.maps.rain[b] / vol[b] - r.maps.rain[a] / vol[a]);
   let harm = 0, all = 0, volume = 0;

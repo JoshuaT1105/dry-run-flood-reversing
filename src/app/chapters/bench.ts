@@ -3,7 +3,7 @@ import type { StormRecord } from '../../town/storms.ts';
 import type { App } from '../app.ts';
 import type { Live } from '../live/live.ts';
 import type { PondBrief } from '../live/protocol.ts';
-import { clock, feet, h, usd } from '../ui/dom.ts';
+import { against, clock, count, feet, h, usd } from '../ui/dom.ts';
 import type { Stage } from '../view/stage.ts';
 import type { View } from '../view/rig.ts';
 import { DYE, dyeLegend } from './rewind.ts';
@@ -37,7 +37,7 @@ export interface Bench {
 
 export function bench(app: App, P: BenchPlace): Bench {
   const { stage, live, dams, bare } = P;
-  let alive = true, height = P.tallest, busy = false, asking = false, priced = '', minute = '', next: { x: number; y: number } | null = null, cancel = () => {}, mapUp = false;
+  let alive = true, height = P.tallest, busy = false, asking = false, priced = '', halted = 'Stopped.', turn = 0, next: { x: number; y: number } | null = null, cancel = () => {}, mapUp = false;
 
   const list = h('ul', { class: 'picks' }), total = h('p', { class: 'small' }), status = h('div', { role: 'status' }), result = h('div', { class: 'result' }), when = h('p', { class: 'small', hidden: true });
   const bar = h('i'), progress = h('div', { class: 'run', hidden: true }, bar);
@@ -47,10 +47,10 @@ export function bench(app: App, P: BenchPlace): Bench {
   const draw = () => stage.setDams(dams.map((p) => ({ line: p.line, crest: p.crest })));
   const refresh = () => {
     list.replaceChildren(...dams.map((p, i) => h('li', {},
-      h('span', {}, `${p.height} m dam`), h('span', {}, usd(p.cost)),
+      h('span', {}, `${i + 1}. ${p.height} m dam`), h('span', {}, usd(p.cost)),
       h('span', {}, `holds ${(p.volume / 1000).toFixed(1)} million litres`),
-      h('button', { type: 'button', 'aria-label': `Remove the ${p.height} metre dam holding ${(p.volume / 1000).toFixed(1)} million litres`, onclick: () => { if (busy) return; dams.splice(i, 1); draw(); refresh(); } }, 'Remove'))));
-    total.textContent = dams.length ? `${dams.length} dam${dams.length > 1 ? 's' : ''}, about ${usd(dams.reduce((a, p) => a + p.cost, 0))} by the model's cost rule.` : 'No dams yet. Point at a stream and click to set one.';
+      h('button', { type: 'button', 'aria-label': `Remove dam ${i + 1}, ${p.height} metres high, holding ${(p.volume / 1000).toFixed(1)} million litres`, onclick: () => { if (busy) return; dams.splice(i, 1); turn++; ghost(null); refresh(); } }, 'Remove'))));
+    total.textContent = dams.length ? `${count(dams.length, 'dam')}, about ${usd(dams.reduce((a, p) => a + p.cost, 0))} by the model's cost rule.` : app.finger ? 'No dams yet. Tap a stream to see the dam that fits there, then tap again to build it.' : 'No dams yet. Point at a stream and click to set one.';
     draw();
   };
   const ghost = (p: PondBrief | null) => stage.setDams(p ? [{ line: p.line, crest: p.crest }] : [], true);
@@ -58,22 +58,23 @@ export function bench(app: App, P: BenchPlace): Bench {
   const probe = async (x: number, y: number) => {
     if (asking) { next = { x, y }; return; }
     asking = true;
-    const p = await live.probe(x, y, height, dams.map((d) => d.id));
+    const me = turn, p = await live.probe(x, y, height, dams.map((d) => d.id));
     asking = false;
     if (!alive) return;
-    ghost(busy ? null : p);
+    if (me === turn) ghost(busy ? null : p); // otherwise the pointer has left, or a dam was set or removed
     if (next) { const n = next; next = null; void probe(n.x, n.y); }
   };
 
   const stop = () => { live.stop(); cancel(); busy = false; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; suggest.disabled = !priced; };
   /** The visitor pressed Stop. */
-  const halt = () => { stop(); say(`Stopped${minute}. The water shown is from that moment.`); };
+  const halt = () => { stop(); say(halted); };
 
   /** Forward run, and backward if asked. Resolves with the damage, or null if it was stopped. */
   const once = (S: BenchStorm, backwards: boolean, ponds: PondBrief[], text: string) => new Promise<{ usd: number; buildings: number; depth: number } | null>((ok) => {
     const g = live.grid!;
     let n = 0, last: Uint8Array | null = null, done = false;
     say(text);
+    halted = 'Stopped.';
     stage.forget();
     stage.showStain(0);
     stage.showWater(1);
@@ -90,7 +91,7 @@ export function bench(app: App, P: BenchPlace): Bench {
         bar.style.width = `${100 * f.share}%`;
         // Outside the status line, so that screen readers are not told ten times a second.
         when.hidden = false;
-        minute = S.start === null ? ` at minute ${Math.round(f.minute)}` : ` at ${clock(S.start + f.minute)}`;
+        halted = `Stopped at ${S.start === null ? `minute ${Math.round(f.minute)}` : clock(S.start + f.minute)}. The water shown is from that moment.`;
         when.textContent = S.start === null ? `Minute ${Math.round(f.minute)} of ${S.minutes}` : `${clock(S.start + f.minute)} in the storm`;
       },
       done: (m) => {
@@ -100,10 +101,11 @@ export function bench(app: App, P: BenchPlace): Bench {
         say(`The model took ${Math.max(1, m.seconds).toFixed(0)} seconds on this computer. Shown: the deepest water at each place.`);
         done = true;
         when.hidden = true;
-        minute = ' during the backward run';
+        halted = 'Stopped. Shown: the deepest water at each place.';
         ok({ usd: m.usd, buildings: m.buildings, depth: P.street ? app.depthAt(g, m.peak, P.street.x, P.street.y) : 0 });
         if (backwards) {
           if (m.usd < 1) { say('Nothing was damaged, so there is nothing to run backwards. Try more rain.'); stop(); return; }
+          halted = 'Stopped the backward run. Shown: the deepest water at each place.';
           progress.classList.add('back');
           bar.style.width = '0';
           say('Now running the damage backwards, uphill.');
@@ -118,7 +120,7 @@ export function bench(app: App, P: BenchPlace): Bench {
         stage.showStain(1, DYE.lo, DYE.hi);
         stage.showWater(0);
         app.bucket = { grid: g, map: m.map };
-        say(`The backward run took ${Math.max(1, m.seconds).toFixed(0)} seconds. Point at the ground to read what a bucket of rain does there.`);
+        say(`The backward run took ${Math.max(1, m.seconds).toFixed(0)} seconds. ${app.finger ? 'Tap' : 'Point at'} the ground to read what a bucket of rain does there.`);
         result.append(dyeLegend());
         if (!app.touched) void stage.rig.fly(P.view, 3);
         stop();
@@ -131,7 +133,6 @@ export function bench(app: App, P: BenchPlace): Bench {
     // The storm and the dams as they are now: the controls stay live during the run.
     const S = P.storm(), k = S.key, mine = dams.slice();
     busy = true;
-    minute = '';
     suggest.disabled = true;
     go.textContent = 'Stop';
     progress.hidden = false;
@@ -150,12 +151,12 @@ export function bench(app: App, P: BenchPlace): Bench {
     const wantBack = back.checked, r = await once(S, wantBack, mine, mine.length ? 'Now with your dams.' : 'Running the storm.');
     if (!r) return;
     if (!mine.length) bare.set(k, r.usd);
-    const was = bare.get(k)!, cut = was > 0 ? Math.round(100 * (1 - r.usd / was)) : 0;
+    const was = bare.get(k)!, versus = !mine.length ? 'with no dams' : was < 1 ? 'none without the dams' : `${against(r.usd, was)} ${usd(was)}`;
     const second = P.street
       ? h('div', {}, h('dt', {}, P.street.name), h('dd', {}, `${r.depth.toFixed(1)} m`, h('small', {}, `${feet(r.depth)} at the deepest`)))
       : h('div', {}, h('dt', {}, 'Buildings damaged'), h('dd', {}, r.buildings.toLocaleString('en-US'), h('small', {}, 'in this square')));
     result.prepend(h('dl', { class: 'facts' },
-      h('div', {}, h('dt', {}, 'Damage'), h('dd', {}, usd(r.usd), h('small', {}, mine.length ? (cut >= 0 ? `${cut}% less than ${usd(was)}` : `${-cut}% more than ${usd(was)}`) : 'with no dams'))), second));
+      h('div', {}, h('dt', {}, 'Damage'), h('dd', {}, usd(r.usd), h('small', {}, versus))), second));
     if (!wantBack) stop();
   };
 
@@ -171,7 +172,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     if (!alive) return;
     dams.push(...l);
     refresh();
-    say(l.length ? `Added ${l.length} dam${l.length > 1 ? 's' : ''} costing about ${usd(l.reduce((a, d) => a + d.cost, 0))}, picked by a quick estimate from the map. Run the storm to see what they really do.` : 'No other dam that would help much fits on these streams.');
+    say(l.length ? `Added ${count(l.length, 'dam')} costing about ${usd(l.reduce((a, d) => a + d.cost, 0))}, picked by a quick estimate from the map. Run the storm to see what they really do.` : 'No other dam that would help much fits on these streams.');
   };
 
   void (async () => {
@@ -188,15 +189,16 @@ export function bench(app: App, P: BenchPlace): Bench {
     say(`Ready. One storm should take about ${secs < 90 ? `${Math.max(5, Math.round(secs / 5) * 5)} seconds` : `${Math.round(secs / 60)} minutes`} on this computer, and longer to run backwards.`);
     app.onPoint = (p) => {
       if (busy) return;
-      if (p) void probe(p.x, p.y); else ghost(null);
+      if (p) void probe(p.x, p.y); else { turn++; next = null; ghost(null); }
     };
     app.onPick = async (x, y) => {
-      if (busy) return;
+      if (busy || go.disabled) return; // the button is off while suggestions are being worked out
       const p = await live.probe(x, y, height, dams.map((d) => d.id));
-      if (!alive || busy) return;
+      if (!alive || busy || go.disabled) return;
       if (!p) { say('No dam fits there. Try a stream in a narrow valley, clear of roads, houses and your other dams.'); return; }
       if (dams.some((d) => d.id === p.id)) return;
       dams.push(p);
+      turn++;
       ghost(null);
       if (!mapUp) status.replaceChildren();
       refresh();
@@ -227,6 +229,7 @@ export function bench(app: App, P: BenchPlace): Bench {
       stage.setCursor(0, 0, 0, 0);
       stage.showStain(0);
       stage.showDamage(0);
+      stage.showWater(0);
       stage.forget();
     },
   };

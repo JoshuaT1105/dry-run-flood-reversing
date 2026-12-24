@@ -62,6 +62,8 @@ export interface FilmHead {
  */
 export class Film {
   readonly head: FilmHead;
+  /** the file it came from */
+  readonly name: string;
   private parts: (Uint8Array | null)[];
   private kept = new Map<number, Uint8Array<ArrayBuffer>>();
   private busy = new Map<number, Promise<Uint8Array<ArrayBuffer>>>();
@@ -71,8 +73,9 @@ export class Film {
   /** why the download broke off, if it did */
   failed: Error | null = null;
 
-  private constructor(head: FilmHead) {
+  private constructor(head: FilmHead, name: string) {
     this.head = head;
+    this.name = name;
     this.parts = head.sizes.map(() => null);
   }
 
@@ -106,7 +109,7 @@ export class Film {
         chunks.push(value);
         have += value.length;
         if (!at && have >= 4) at = new DataView(take(4).buffer).getUint32(0, true);
-        if (at && i < 0 && have >= at) { const head = JSON.parse(new TextDecoder().decode(take(at))) as FilmHead; film ??= new Film(head); i = 0; }
+        if (at && i < 0 && have >= at) { const head = JSON.parse(new TextDecoder().decode(take(at))) as FilmHead; film ??= new Film(head, name); i = 0; }
         while (film && i >= 0 && i < film.length && have >= film.head.sizes[i]) {
           const part = take(film.head.sizes[i]);
           if (i === film.loaded) { // a second try skips what the first one brought

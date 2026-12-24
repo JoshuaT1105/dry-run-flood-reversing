@@ -28,7 +28,7 @@ export function proofChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Where it is right, and where it is not.'),
-      h('p', {}, 'The model was tuned on the 2016 flood only. The 2018 flood is the test: same settings, and nothing was changed to make it fit.'),
+      h('p', {}, 'The model was tuned on the 2016 flood only. The 2018 flood is the test, with the same settings.'),
       h('p', { class: 'small' }, 'Three things were set by looking at 2016: how fast open ground soaks up rain (three times the rate in the soil table), the width of the lower stream, and which buildings count towards the damage. The width was set after one early 2018 run had been seen, so 2018 is not a fully blind test.'),
       ...(P ? [
         h('h3', {}, 'Peak flow, July 2016'),
@@ -57,13 +57,14 @@ export function proofChapter(app: App): Chapter {
         h('li', {}, 'Real culverts. Their sizes were not in any open data we found, so each one is an open cut one grid cell wide (4 or 8 m), and wider on the lower stream. It has no roof to hold water back and never clogs. Most real culverts carry less.'),
         h('li', {}, 'Cars, debris and moving soil, which blocked bridges and dug holes in both floods.'),
         h('li', {}, 'What was built since. The ground is as surveyed in December 2018, after both floods. The county has since finished three storm ponds in this valley, and they are not in the model.'),
+        h('li', {}, 'Dams that fail. In the model, water that tops a dam runs over it and the dam holds. A real bank of earth can wash out, and that could be worse than having no dam.'),
         h('li', {}, 'Dollar damage comes from building size and standard depth curves, not from claims. It is good for comparing plans, not for pricing one shop.'),
         h('li', {}, 'Building a dam also needs land, soil tests, a safety review and the consent of the people who live there.')),
       h('p', {}, 'Dry Run is a student project for exploring ideas. Do not use it for safety decisions.'),
       h('h3', {}, 'What was here before'),
       h('p', { class: 'small' }, 'Howard County has its own flood plan for Ellicott City, with five ponds, wider culverts and a tunnel, and parts of it are already built. Nothing here says what the county should have done.'),
       h('h3', {}, 'Data and tools'),
-      h('p', { class: 'small' }, 'Elevation and lidar courtesy of the U.S. Geological Survey. Buildings, roads and streams © OpenStreetMap contributors and Overture Maps Foundation. Land cover © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Rain from the NOAA NEXRAD radar at Sterling, Virginia, matched to the Ellicott City gauge. 3D drawing by the ', link('https://playcanvas.com', 'PlayCanvas'), ' engine. Lettering: Overpass.'),
+      h('p', { class: 'small' }, 'Elevation and lidar courtesy of the U.S. Geological Survey. Buildings, roads and streams ', link('https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'), ' and Overture Maps Foundation. Land cover © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Rain from the NOAA NEXRAD radar at Sterling, Virginia, matched to the Ellicott City gauge. For other towns: names from ', link('https://www.geonames.org', 'GeoNames'), ' (CC BY 4.0), ground from Mapzen Terrain Tiles on AWS. 3D drawing by the ', link('https://playcanvas.com', 'PlayCanvas'), ' engine. Lettering: Overpass.'),
     ],
     foot: [app.next('flood', 'Start again')],
     leave: () => app.playing(0),

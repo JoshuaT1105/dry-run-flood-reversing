@@ -1,5 +1,5 @@
 /** What the money buys: damage avoided against money spent. */
-import { h, s } from './dom.ts';
+import { count, h, s } from './dom.ts';
 
 export interface CurveStep { cost: number; saved: number; count: number }
 
@@ -16,7 +16,7 @@ export function curve(steps: CurveStep[], most: number, thumb = 9): { root: HTML
   const unit = most > 24e6 ? 10e6 : most > 12e6 ? 5e6 : 2e6, ticks = Array.from({ length: Math.floor(most / unit) + 1 }, (_, i) => i * unit);
   const stem = s('line', { stroke: '#13252a', 'stroke-width': 1.5 }), word = s('text', { class: 'strong' });
   const dot = s('circle', { r: 5.5, fill: '#00739e', stroke: '#eef2f0', 'stroke-width': 2 });
-  const spoken = steps.slice(1).map((q) => `${q.count} dams for $${(q.cost / 1e6).toFixed(1)} million avoid $${(q.saved / 1e6).toFixed(1)} million`).join('; ');
+  const spoken = steps.slice(1).map((q) => `${count(q.count, 'dam')} for $${(q.cost / 1e6).toFixed(1)} million, $${(Math.max(q.saved, 0) / 1e6).toFixed(1)} million`).join('; ');
   const root = h('div', { class: 'chart curve' }, s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Damage avoided for the money spent: ${spoken}.` },
     s('path', { d: `${line}V${foot}H${x0}Z`, fill: '#00739e', 'fill-opacity': 0.14 }),
     s('line', { class: 'grid', x1: x0, x2: x1, y1: foot, y2: foot }),

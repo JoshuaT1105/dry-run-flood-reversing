@@ -20,12 +20,16 @@ const TRY: Place[] = [
   { name: 'Bad Münstereifel', where: 'Germany', lat: 50.5533, lon: 6.7661 },
 ];
 
-let places: Place[] | null = null;
-async function loadPlaces(): Promise<Place[]> {
-  places ??= new TextDecoder().decode(await getBytes('places.gzb')).split('\n').map((l) => {
-    const [name, where, lat, lon] = l.split('\t');
-    return { name, where, lat: Number(lat), lon: Number(lon) };
-  });
+let places: Promise<Place[]> | null = null;
+/** The list of towns, fetched once. A failed try is forgotten, so the next one starts afresh. */
+function loadPlaces(): Promise<Place[]> {
+  if (!places) {
+    places = getBytes('places.gzb').then((b) => new TextDecoder().decode(b).split('\n').map((l) => {
+      const [name, where, lat, lon] = l.split('\t');
+      return { name, where, lat: Number(lat), lon: Number(lon) };
+    }));
+    places.catch(() => { places = null; });
+  }
   return places;
 }
 
@@ -85,6 +89,7 @@ export function anywhereChapter(app: App): Chapter {
   field.addEventListener('input', async () => {
     let all: Place[] = [], lost = false;
     try { all = await loadPlaces(); } catch { lost = true; }
+    if (document.activeElement !== field) return; // the visitor has moved on while the list came in
     hits = search(all, field.value);
     on = 0;
     showHits();
@@ -130,10 +135,6 @@ export function anywhereChapter(app: App): Chapter {
     hits = [];
     showHits();
     field.value = p.name;
-    B?.leave();
-    B = null;
-    below.replaceChildren();
-    foot.replaceChildren();
     worker?.terminate();
     progress.hidden = false;
     bar.style.width = '0';
@@ -152,9 +153,15 @@ export function anywhereChapter(app: App): Chapter {
         terrain: { cols: L.cols, rows: L.rows, res: L.res, x0: 0, y1: SIDE, z: L.z }, edge: outline(),
         base: { frame: { file: '', x0: 0, y0: 0, x1: SIDE, y1: SIDE, px: 4 }, image: m.picture }, detail: null, buildings: m.buildings, sun: SUN,
       };
-      try { await app.enter(data, p.name); } catch (err) { guest = null; app.goHome(); fail(err instanceof Error ? err.message : String(err)); return; }
+      // The town before it stays usable until here. Its model goes first, so that both never need the graphics card at once.
+      B?.leave();
+      B = null;
+      below.replaceChildren();
+      foot.replaceChildren();
       guest?.live.close();
-      if (!alive) return;
+      guest = null;
+      try { await app.enter(data, p.name); } catch (err) { app.goHome(); fail(err instanceof Error ? err.message : String(err)); return; }
+      if (!alive) { app.goHome(); return; }
       const view = { x: SIDE / 2, y: SIDE / 2, dist: 9200, yaw: 335, pitch: 42 };
       guest = {
         place: p, live: new Live({ town: { layers: L, buildings: m.buildings, surfaces: app.town.file.surfaces } }), kept: { dams: [], bare: new Map() },
@@ -180,7 +187,7 @@ export function anywhereChapter(app: App): Chapter {
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
         h('p', { class: 'small' }, 'This is a first look, not a flood map. Outside Ellicott City nothing has been checked against a real flood. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
-        h('p', { class: 'small' }, 'Your search stays on this computer. Only the map tiles for the square are requested, from Overture Maps and the AWS open data archive.')),
+        h('p', { class: 'small' }, 'Your search stays on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Town names come from GeoNames.')),
     ],
     foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],
     leave: () => {

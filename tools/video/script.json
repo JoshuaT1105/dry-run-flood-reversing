@@ -4,16 +4,16 @@
     { "shot": "flood", "to": 17, "lines": [
       { "id": "flood1", "at": 0.6, "say": "On the thirtieth of July, twenty sixteen, six inches of rain fell on Ellicott City, Maryland, in two hours.", "show": "On 30 July 2016, six inches of rain fell on Ellicott City, Maryland,| in two hours." },
       { "id": "flood2", "at": 7.4, "say": "Three small streams came down Main Street. Two people died." },
-      { "id": "flood3", "at": 11.9, "say": "A flood map shows where the water ends up. It does not show where the damage starts.", "show": "A flood map shows where the water ends up.| It does not show where the damage starts." }
+      { "id": "flood3", "at": 11.9, "say": "A flood map shows where the water ends up. It does not show where extra rain does the most harm.", "show": "A flood map shows where the water ends up.| It does not show where extra rain does the most harm." }
     ] },
     { "shot": "rewind", "to": 33, "lines": [
       { "id": "rewind1", "at": 0.4, "say": "Dry Run plays the flood backwards. Pink dye starts at the damaged buildings and climbs back up the streams.", "show": "Dry Run plays the flood backwards.| Pink dye starts at the damaged buildings and climbs back up the streams." },
-      { "id": "rewind2", "at": 7.6, "say": "This is not an animation trick. The flood model itself runs in reverse, one exact step at a time, until it reaches the falling rain.", "show": "This is not an animation trick. The flood model itself runs in reverse,| one exact step at a time, until it reaches the falling rain." },
+      { "id": "rewind2", "at": 7.6, "say": "This is not an animation trick. The arithmetic of the flood is worked through in reverse, one exact step at a time, until it reaches the falling rain.", "show": "This is not an animation trick. The arithmetic of the flood is worked through in reverse,| one exact step at a time, until it reaches the falling rain." },
       { "id": "rewind3", "at": 16.6, "say": "What is left is a price for every patch of ground: the damage done by one more bucket of rain landing there.", "show": "What is left is a price for every patch of ground:| the damage done by one more bucket of rain landing there." },
       { "id": "rewind4", "at": 24.6, "say": "On some land a bucket costs many cents. On other land it costs almost nothing." }
     ] },
     { "shot": "budget", "to": 24, "lines": [
-      { "id": "budget1", "at": 0.5, "say": "Those prices show where to look for dry dams: low banks of earth that stay empty until a storm.", "show": "Those prices show where to look for dry dams:| low banks of earth that stay empty until a storm." },
+      { "id": "budget1", "at": 0.5, "say": "Those prices show where to look for dry dams: banks of earth that stay empty until a storm.", "show": "Those prices show where to look for dry dams:| banks of earth that stay empty until a storm." },
       { "id": "budget2", "at": 7.4, "say": "Dry Run builds each promising dam in the model and runs the whole storm again to check it.", "show": "Dry Run builds each promising dam in the model| and runs the whole storm again to check it." }
     ] },
     { "shot": "dam", "to": 10, "lines": [
@@ -27,7 +27,7 @@
       { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds the place from open maps, ready for a first look.", "show": "It is not only for one town. Type a name,| and Dry Run builds the place from open maps, ready for a first look." }
     ] },
     { "shot": "proof", "to": 16, "lines": [
-      { "id": "proof1", "at": 0.5, "say": "How far can you trust it? The model was tuned on the first flood and tested on the second, in twenty eighteen.", "show": "How far can you trust it?| The model was tuned on the first flood and tested on the second, in 2018." },
+      { "id": "proof1", "at": 0.5, "say": "How far can you trust it? The model was tuned on the flood of twenty sixteen and tested on the flood of May twenty eighteen.", "show": "How far can you trust it?| The model was tuned on the flood of 2016 and tested on the flood of May 2018." },
       { "id": "proof2", "at": 8.4, "say": "In that test the model has too little water. The app shows that too, next to what was measured.", "show": "In that test the model has too little water.| The app shows that too, next to what was measured." }
     ] },
     { "shot": "end", "to": 7, "lines": [

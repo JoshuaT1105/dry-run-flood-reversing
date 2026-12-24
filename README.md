@@ -2,16 +2,19 @@
 
 **Rehearse the flood before the rain does.**
 
-A flood map shows where the water ends up. Dry Run asks where the damage *starts*. It replays a real flash flood on
-the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets back
+A flood map shows where the water ends up. Dry Run asks where extra rain does the most damage. It replays a real flash
+flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets back
 to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain landing there.
 It uses those prices to look for small dry dams that would help, and checks each choice by running the whole storm again.
 
-It is a web page. There is no server and no account, and nothing about the visitor leaves the computer. The flood model
-runs on the visitor's own graphics card through WebGL 2.
+It is a web page. There is no server of ours, no account and no tracking. Only the Anywhere chapter contacts anyone else:
+it asks two public map archives for the square you choose. The flood model runs on the visitor's own graphics card through
+WebGL 2. Build and Anywhere run it live. Flood, Rewind and Catch play runs made beforehand with the C version of the same
+model on finer 4 m cells.
 
 The case study is Ellicott City, Maryland, which flooded in July 2016 and again in May 2018. The model was tuned on the
-first flood only and tested on the second.
+2016 flood and tested on 2018. One setting, the width of the lower stream, was changed after an early 2018 run had been
+seen, for a reason that came from 2016.
 
 > **Please read this first.** Dry Run is a screening study made by a student. It is not an engineering design, not a
 > flood warning and not a flood map to rely on. Do not use it for safety decisions. What it gets wrong is listed in the
@@ -24,7 +27,7 @@ npm install
 npm run dev
 ```
 
-Then open the address it prints. You need Node 22 or newer and a browser with WebGL 2 (a current Chrome, Edge, Firefox or Safari).
+Then open the address it prints. You need Node 22.18 or newer and a browser with WebGL 2 (a current Chrome, Edge, Firefox or Safari).
 `npm run build` writes a site of plain files to `dist/` that any web host can serve.
 
 ## The six chapters
@@ -53,31 +56,42 @@ Then open the address it prints. You need Node 22 or newer and a browser with We
 ## Checking it
 
 ```
+gcc -Ofast -march=native -fopenmp tools/native/flood.c -o tools/native/flood -lm
 npx vitest run
 ```
 
 runs the tests of the model against exact solutions, of the backward run against re-running, and of the C version against
-the plain one. The graphics card version is tested in a real browser. That needs Playwright:
+the plain one. Without the first line the test of the C version is skipped. (Apple's own `gcc` has no OpenMP: use one from
+Homebrew.) The graphics card version is tested in a real browser. That needs Playwright:
 
 ```
-npx vite --port 5199 &
 PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs
 ```
 
 ## Making the data again
 
 The files the page loads are kept in `public/data`, so none of this is needed to run the app. To make them from nothing,
-follow [data-pipeline/README.md](data-pipeline/README.md), then:
+follow [data-pipeline/README.md](data-pipeline/README.md) and build the C version as above, then:
 
 ```
-gcc -Ofast -march=native -fopenmp tools/native/flood.c -o tools/native/flood -lm
 node tools/export.ts town                                      # the ground, buildings and storms
 node tools/export.ts flood 2016 --res 4                        # the flood film
 node tools/export.ts back 2016 --res 4                         # the backward run and the bucket map
 node tools/search.ts --budget 40 --minutes 80 --out plan.json  # the dam search
 node tools/present.ts --plan plan.json                         # every step of the plan, run again on 4 m cells
-node tools/proof.ts                                            # the numbers in the Proof chapter
+node tools/validate.ts --storm 2016 --res 4 --dump out/v16     # the model against the records
+node tools/validate.ts --storm 2018 --res 4 --dump out/v18
+PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs > out/gpu.txt
+node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt  # the numbers in the Proof chapter
 node tools/places.ts                                           # town names for the search box
+```
+
+The technical report also quotes two checks that the app does not show:
+
+```
+node tools/sites.ts --storm 2016 --check 16 --out out/check.json   # the quick estimate against full runs
+PLAYWRIGHT=/path/to/playwright node tests/browser/live.mjs 25 65 out/live.json
+node tools/livecheck.ts out/live.json 25 65                        # the live model against the C version
 ```
 
 ## Licence and credits

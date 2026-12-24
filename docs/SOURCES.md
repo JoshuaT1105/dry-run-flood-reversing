@@ -59,7 +59,7 @@ machine the project was built on. Extracts were cross-checked against a second s
 
 | Fact | Value used | Source | Read as |
 |---|---|---|---|
-| How fast soil takes in water | 2.5 to 5.5 mm/h by land cover, then times 3 (tuned on 2016) | [USDA TR-55, appendix A](https://kula.geol.wwu.edu/rjmitch/hydro_soil_groups.pdf), with the soil mix in the [2014 McCormick Taylor study](https://www.howardcountymd.gov/sites/default/files/media/2015-12/Ellicott%20City%20Flood%20Study-4-3-14.pdf). Which rate goes with which cover is judgement | extract |
+| How fast soil takes in water | 2.5 to 5.5 mm/h on open ground, 2 in built-up yards, 0.6 in wetland, 0 on roads, roofs and car parks; then times 3 (tuned on 2016) | [USDA TR-55, appendix A](https://kula.geol.wwu.edu/rjmitch/hydro_soil_groups.pdf), with the soil mix in the [2014 McCormick Taylor study](https://www.howardcountymd.gov/sites/default/files/media/2015-12/Ellicott%20City%20Flood%20Study-4-3-14.pdf). Which rate goes with which cover is judgement | extract |
 | Roughness of each kind of ground | Manning n, listed in `data-pipeline/sources.json` | [HEC-RAS land cover table](https://www.hec.usace.army.mil/confluence/rasdocs/rmum/6.6/land-classification-layers); several values are judgement, and the file says which | extract |
 | More rain in warmer air | about 7% for each degree Celsius | [Fowler et al. 2021, Nature Reviews Earth & Environment](https://doi.org/10.1038/s43017-020-00128-6) | extract |
 

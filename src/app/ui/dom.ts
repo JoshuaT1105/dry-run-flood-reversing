@@ -35,6 +35,14 @@ export const usd = (v: number): string => {
   return `${sign}$${Math.round(a)}`;
 };
 
+/** "1 dam", "2 dams" */
+export const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`;
+/** How a sum compares with an earlier one: "12% less than", "3% more than", "about the same as". */
+export function against(now: number, before: number): string {
+  const pc = before > 0 ? Math.round(100 * (1 - now / before)) : 0;
+  return pc >= 1 ? `${pc}% less than` : pc <= -1 ? `${-pc}% more than` : 'about the same as';
+}
+
 export const metres = (v: number): string => (v < 0.05 ? 'dry' : `${v.toFixed(1)} m`);
 export const feet = (v: number): string => `${(v / 0.3048).toFixed(1)} ft`;
 

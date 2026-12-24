@@ -77,7 +77,8 @@ export class Rig {
     return this.flight !== null;
   }
 
-  private grab(): void {
+  /** The visitor takes the camera: any flight ends where it is. */
+  grab(): void {
     if (this.flight) { this.flight.done(); this.flight = null; }
     this.onGrab?.();
   }

@@ -1,7 +1,7 @@
 # How Dry Run works
 
-This is the technical report behind the app. It is written to be checked: every number in it can be produced
-again with the commands at the end.
+This is the technical report behind the app. It is written to be checked: the commands that make its numbers again
+are in the [README](../README.md).
 
 ## 1. The question
 
@@ -18,8 +18,8 @@ price: the dollars of extra damage caused by one more bucket (10 litres) of rain
 **Equations.** Full two-dimensional shallow-water equations on a square grid. Water depth sits in the cells and
 flow on the faces between them (Bates et al. 2010, de Almeida et al. 2012), with an upwind advection term capped
 at 5 m/s² (after SFINCS, Leijnse et al. 2021) and friction taken half-implicitly. Flow is limited to Froude
-number 2. The step length follows the fastest wave: 0.5 of the grid limit for every result shown and for the live
-model, 0.7 for the search on the 8 m grid.
+number 2. The step length follows the fastest wave: 0.5 of the grid limit for the live model and every
+4 m result, 0.7 for the search and the whole-valley checks on the 8 m grid.
 
 **Rain.** Weather radar gives where and when. The town's rain gauge gives how much. The storm is stored as two
 maps with one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step.
@@ -79,14 +79,28 @@ and every plan is then checked by running the whole storm again.
    stays. Then try to beat the plan: add a dam, drop one, swap one, change a height or a pipe, each with a full
    run. A change is kept only if the run is better and causes no more than $50,000 of new damage in all, counted
    wherever water ends up more than 5 cm deeper. A dam must save at least 5 cents in this one storm for every
-   dollar it costs, or the money is left unspent.
+   dollar it costs when it is added, or the money is left unspent. Last, the dams are put in building order, so that
+   any smaller budget pays for the first few of them.
 5. **Learning from failure.** The first version of the search kept trying dams on one stretch of stream where the
    estimate was high and every full run showed no saving. Now each trial corrects the estimate for dams of a like
    size within a few hundred metres, so a stretch where dams fail is soon left alone.
+6. **Check on the fine grid.** The search runs on 8 m cells, and so does its limit on new damage. Every step of the finished
+   plan, and every simpler rule, is then built on the 4 m ground and run again. Those runs are the ones shown. They report
+   the new damage for every budget and for the 2018 storm.
 
-The estimate in step 3 ranks sites well but is too hopeful: over 16 sites checked by full runs, the correlation
-was 0.76 and the estimates added up to 1.56 times the real savings. That is why nothing in the app is quoted
-from it.
+**The simpler rules** get the same money, the same list of possible dams and pipes sized by one backward run. Dry Run also
+adjusts its pipes as it goes, with full floods. On 4 m cells the plans no longer cost exactly the same, so each rule is
+compared with the part of the plan that costs no more than the rule does.
+
+**Dams that overflow.** In the model, water that tops a dam runs over it and the dam holds. A real bank of earth can wash
+out, and that could be worse than having no dam. The Catch chapter says how many of the dams are topped in each storm.
+
+**Car parks.** The backward run also gives the price of letting the ground soak up more water. The app takes the car park
+cells where that is worth most, up to a million dollars at $202 per m², and runs the storm again. A real gravel bed would
+take the first 212 mm as fast as it came and then be full. The model has no such memory, so it is run twice: once with
+the bed filling at a steady 88 mm an hour, and once taking in up to 250 mm an hour for as long as water comes.
+
+⟨ESTIMATE⟩
 
 ## 5. Is the arithmetic right?
 
@@ -102,11 +116,12 @@ from it.
 | Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
 | C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
 | Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
-| The live model in a browser against the C code, 25 minutes of the real storm on the whole town | see below | `tools/livecheck.ts` |
+| The live model in a browser against the C code, 25 minutes of the real storm on the whole town | depth within one step of the display scale, price within about 12% | `tools/livecheck.ts` |
 
-**The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,843. The deepest
-water agrees at all 27,483 wet cells. The prices agree at 99.8% of 83,151 cells. The other 149 cells hold 0.2% of the
-total price. The largest group is a patch of ten cells that is right at a tipping point: running the storm again with
+**The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,843. The two
+are compared in the steps in which the app stores them. The deepest water agrees within one step at all 27,483 wet cells
+(about 3 cm where the water is 2 m deep). The prices agree within three steps (about 12%) at 99.8% of the 83,151 cells
+where a bucket costs more than 0.2 cents. The other 149 cells hold 0.2% of the total price. The largest group is a patch of ten cells that is right at a tipping point: running the storm again with
 a little more rain there costs about $31 per m³, and with a little less it saves about $17. The price jumps at that
 point, so the two programs may land on either side of it.
 
@@ -115,5 +130,7 @@ $16.6 million every time. Against the shortest step, peak depths differ by 1.3 c
 at 0.7 and by 0.02 cm at 0.5. On the 4 m grid 0.7 and 0.5 differ by 2.9 cm, and damage is $25.2 million with both.
 
 **Cell size.** This matters more. The same storm does $16.6 million of damage on 8 m cells and $25.2 million on
-4 m cells, because streets and gaps between buildings are drawn more truly. The app quotes the 4 m figures. The
+4 m cells, probably because streets and gaps between buildings are drawn more truly. We have no finer run to show that
+the total has settled at 4 m, so trust the comparison between plans more than the dollar total. The app quotes the 4 m
+figures. The
 live model in the Build chapter uses 8 m, and there the app compares each run only with its own run without dams.
