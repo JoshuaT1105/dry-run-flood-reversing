@@ -60,3 +60,25 @@ export function pairs(rows: PairRow[], unit: string, label: string, most: number
       h('span', {}, s('svg', { width: 14, height: 14 }, s('circle', { cx: 7, cy: 7, r: 5.5, fill: 'none', stroke: '#13252a', 'stroke-width': 2 })), 'Recorded')),
     s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': label }, ...kids));
 }
+
+export interface Dot { says: number; more: number; less: number; about: string }
+
+/** What the map says against what a new run says, one dot for each block. On the line, the two agree. */
+export function agree(dots: Dot[], label: string): HTMLElement {
+  const W = 368, H = 318, x0 = 30, x1 = W - 10, y0 = H - 44, y1 = 26, most = Math.ceil(Math.max(...dots.flatMap((d) => [d.says, d.more, d.less])) / 10) * 10;
+  const x = (v: number) => x0 + (Math.max(0, v) / most) * (x1 - x0), y = (v: number) => y0 - (v / most) * (y0 - y1), kids: SVGElement[] = [];
+  for (let t = 0; t <= most; t += most > 40 ? 20 : 10) {
+    kids.push(s('line', { class: 'grid', x1: x(t), x2: x(t), y1, y2: y0 }), s('line', { class: 'grid', x1: x0, x2: x1, y1: y(t), y2: y(t) }));
+    kids.push(s('text', { x: x(t), y: y0 + 17, 'text-anchor': 'middle' }, t), ...(t ? [s('text', { x: x0 - 7, y: y(t) + 4, 'text-anchor': 'end' }, t)] : []));
+  }
+  kids.push(s('line', { x1: x(0), y1: y(0), x2: x(most), y2: y(most), stroke: '#7b8d8a', 'stroke-width': 1.5 }));
+  kids.push(s('text', { x: 0, y: 12 }, 'Map says, cents a bucket'), s('text', { x: x1, y: H - 6, 'text-anchor': 'end' }, 'Storm run again, cents a bucket'));
+  for (const d of dots) kids.push(s('line', { x1: x(d.less), x2: x(d.more), y1: y(d.says), y2: y(d.says), stroke: '#c4146a', 'stroke-opacity': 0.45, 'stroke-width': 3, 'stroke-linecap': 'round' }));
+  const hits = dots.map((d) => {
+    const at = { cx: x((d.more + d.less) / 2), cy: y(d.says) }, hit = s('circle', { class: 'hit', ...at, r: 11 });
+    kids.push(s('circle', { ...at, r: 4.5, fill: '#c4146a', stroke: '#eef2f0', 'stroke-width': 1.5 }));
+    hint(hit, `Map ${d.says.toFixed(1)}, storm run again ${((d.more + d.less) / 2).toFixed(1)} cents`, d.about);
+    return hit;
+  });
+  return h('div', { class: 'chart' }, s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label }, ...kids, ...hits));
+}

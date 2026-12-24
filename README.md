@@ -83,9 +83,9 @@ node tools/present.ts --plan plan.json                         # every step of t
 node tools/validate.ts --storm 2016 --res 4 --dump out/v16     # the model against the records
 node tools/validate.ts --storm 2018 --res 4 --dump out/v18
 PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs > out/gpu.txt
-node tools/patches.ts --out out/patches.json                   # the price map against more and less rain, 4 m cells
-node tools/blocks.ts --out out/blocks.json                     # the same for the whole valley, block by block, 8 m cells
-node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt --patches out/patches.json --blocks out/blocks.json  # the Proof chapter
+node tools/blocks.ts --res 4 --out out/blocks4.json            # the price map against more and less rain, block by block
+node tools/blocks.ts --res 8 --out out/blocks8.json            # the same on 8 m cells, with and without the limiter
+node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt --blocks4 out/blocks4.json --blocks8 out/blocks8.json  # the Proof chapter
 node tools/places.ts                                           # town names for the search box
 ```
 

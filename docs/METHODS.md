@@ -139,7 +139,7 @@ the bed filling at a steady 88 mm an hour, and once taking in up to 250 mm an ho
 | Dam break onto shallow water (Stoker 1957) | error below 4% of the starting depth | same |
 | Backward run against re-running, single cells | within 0.2% | `tests/adjoint.test.ts` |
 | Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
-| The price map of the real valley against more and less rain on parts of it | see below | `tools/patches.ts`, `tools/blocks.ts`, `tools/windows.ts` |
+| The price map of the real valley against more and less rain on parts of it | see below | `tools/blocks.ts`, `tools/windows.ts` |
 | C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
 | Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
 | The live model in a browser against the C code, 25 minutes of the real storm on the whole town | depth within one step of the display scale, price within about 12% | `tools/livecheck.ts` |
