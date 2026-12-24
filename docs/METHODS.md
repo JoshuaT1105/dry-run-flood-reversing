@@ -74,10 +74,15 @@ and every plan is then checked by running the whole storm again.
 3. **What it might save.** The backward run records the price of water at each site at every moment. The flow
    recorded there is routed through the pond and its pipe; flow held back is credited at the price of that
    moment, and flow let out later is charged at the later price. One backward run prices every site.
-4. **Search.** Start from the best site per dollar. Then try to beat the plan: add a dam, drop one, swap one,
-   change a height or a pipe. The backward run through the current plan says which changes look promising. Each
-   change tried is built and the whole storm is run again. It is kept only if that run is better and causes no
-   more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper.
+4. **Search.** Build up one dam at a time. A backward run through the plan so far prices every site left. The most
+   promising are built in the model, the whole storm is run again for each, and the one that saves most per dollar
+   stays. Then try to beat the plan: add a dam, drop one, swap one, change a height or a pipe, each with a full
+   run. A change is kept only if the run is better and causes no more than $50,000 of new damage in all, counted
+   wherever water ends up more than 5 cm deeper. A dam must save at least 5 cents in this one storm for every
+   dollar it costs, or the money is left unspent.
+5. **Learning from failure.** The first version of the search kept trying dams on one stretch of stream where the
+   estimate was high and every full run showed no saving. Now each trial corrects the estimate for dams of a like
+   size within a few hundred metres, so a stretch where dams fail is soon left alone.
 
 The estimate in step 3 ranks sites well but is too hopeful: over 16 sites checked by full runs, the correlation
 was 0.76 and the estimates added up to 1.56 times the real savings. That is why nothing in the app is quoted
