@@ -51,6 +51,7 @@ machine the project was built on. Extracts were cross-checked against a second s
 | Replacement cost per square metre | Hazus 6.1 | FEMA Hazus Inventory Technical Manual | opened |
 | Building costs from 2022 to 2026 | times 1.10 | ENR Construction Cost Index: 13,006.84 (2022), 14,303.10 (2026) | extract |
 | Dry pond storage | $330 per m³ | from two finished county ponds, H-7 ($339 per m³) and Quaker Mill (about $286). The third, H-4, works out between $223 and $473 per m³, because its reported cost runs from $4.3 to $9.1 million | extract |
+| Permeable paving | $202 per m², holding 212 mm of water | $169 per square yard in [Fairfax County's 2026 unit price list](https://www.fairfaxcounty.gov/landdevelopment/sites/landdevelopment/files/assets/documents/pdf/publications/unit-price-schedule.pdf); default design in the [EPA National Stormwater Calculator](https://www.epa.gov/water-research/national-stormwater-calculator) | extract |
 | What a town drainage study costs | about $75,000 to $1 million | awards and budgets in [Virginia's flood fund](https://www.dcr.virginia.gov/flood-resilience/dsfpm-cfpf-awards-round5), Norfolk VA, Statesboro GA and Wayne ME. A handful of examples, not a survey | extract |
 | Earth in the dam | $75 per m³ | [Maryland State Highway Administration price index 2025 and 2026](https://roads.maryland.gov/ohd/MDOT_SHA_PriceIndex_January2026.pdf), $52 to $77 per m³ | extract |
 

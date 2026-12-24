@@ -12,6 +12,7 @@ import { gzipSync } from 'node:zlib';
 import { FULL_DEPTH, HARM_HI, HARM_LO } from '../src/app/scales.ts';
 import { HUDSON_GAUGE } from '../src/town/records.ts';
 import { build, type Pond } from '../src/plan/ponds.ts';
+import { SOAK_COST, soakLots, soakRate } from '../src/plan/soak.ts';
 import { damage } from '../src/town/damage.ts';
 import { cellAt, CURVES } from '../src/town/scene.ts';
 import { readStorms } from '../src/town/storms.ts';
@@ -139,6 +140,12 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
   film(`back-${id}.film`, coarse, r.stain.map((a) => small((k) => a[k] / vol[k], (k) => s.active[k] > 0 && vol[k] > 0)));
   film(`wave-${id}.film`, coarse, r.wave.map((a, i) => small((k) => a[k] / (res * res), (k) => r.snaps[i][k] > 0.03)));
   save(`bucket-${id}.gzb`, pack(per(r.maps.rain)));
+  // The same backward run prices soaking capacity. Rebuild the best million dollars of car park and run the storm again.
+  const lots = soakLots(s, r.maps.drain, 1e6), f = s.grid.f.slice();
+  for (const k of lots) f[k] = Math.max(f[k], soakRate(minutes * 60));
+  const wet = runNative({ nx: s.nx, ny: s.ny, dx: res, grid: { ...s.grid, f }, rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60, tEnd: minutes * 60, curves: CURVES, alpha: 0.5 });
+  const soak = { area: lots.length * res * res, cost: lots.length * res * res * SOAK_COST, saved: r.J - wet.J };
+  console.log(`permeable car parks: ${(soak.area / 1e4).toFixed(2)} ha for $${(soak.cost / 1e6).toFixed(2)}M save $${(soak.saved / 1e3).toFixed(0)}k`);
   // For the text: how unequal is it?
   const order = [...r.maps.rain.keys()].filter((k) => s.active[k]).sort((a, b) => r.maps.rain[b] / vol[b] - r.maps.rain[a] / vol[a]);
   let harm = 0, all = 0, volume = 0;
@@ -148,7 +155,7 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
     harm += r.maps.rain[k];
     if (i % Math.ceil(order.length / 100) === 0) share.push(+(harm / all).toFixed(4));
   });
-  save(`bucket-${id}.json`, JSON.stringify({ cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res, damage: r.J, total: all, volume, shareOfHarmByShareOfLand: share }));
+  save(`bucket-${id}.json`, JSON.stringify({ cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res, damage: r.J, total: all, volume, soak, shareOfHarmByShareOfLand: share }));
 }
 
 if (process.argv[1].endsWith('export.ts')) {

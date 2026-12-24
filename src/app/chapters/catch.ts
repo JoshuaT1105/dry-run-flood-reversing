@@ -8,6 +8,8 @@ import { DYE } from './rewind.ts';
 
 const million = (v: number) => `$${(v / 1e6).toFixed(1)}M`, words = (v: number) => `$${(v / 1e6).toFixed(1)} million`;
 
+const cents = (v: number) => `${Math.round(100 * v)} cents`;
+
 export function catchChapter(app: App): Chapter {
   const { stage, player } = app, P = app.plans;
   let alive = true;
@@ -128,6 +130,11 @@ export function catchChapter(app: App): Chapter {
       h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. Every plan gets pipes sized by the backward run.`),
       bars(rows.map((q) => ({ name: q.name, value: Math.max(0, q.value), text: q.value < 0 ? 'none' : million(q.value), strong: q.strong, more: q.more })), 'Damage avoided by each way of spending the money'),
       h('p', {}, verdict),
+      ...(P.soak ? [
+        h('h3', {}, 'Or let the car parks soak it up?'),
+        h('p', {}, `The same backward run also prices the ground itself. The best ${(P.soak.area / 1e4).toFixed(1)} hectares of car park, rebuilt with permeable paving for ${words(P.soak.cost)}, would avoid ${usd(P.soak.saved)} of damage in this storm. That is ${cents(P.soak.saved / P.soak.cost)} for each dollar. The first dam avoids ${cents((base.damage - P.steps[1].damage) / P.steps[1].cost)}.`),
+        h('p', { class: 'small' }, 'Permeable paving also cleans the water and works in every small shower, which this sum leaves out.'),
+      ] : []),
       h('h3', {}, 'Does it work on a storm it never saw?'),
       h('p', {}, `The dams were chosen on the 2016 storm only. In the storm of 27 May 2018 they ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''}`),
       h('h3', {}, 'Is it worth the money?'),

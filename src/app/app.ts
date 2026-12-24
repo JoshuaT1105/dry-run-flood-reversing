@@ -47,6 +47,8 @@ export interface PlansFile {
   best: number;
   film: string;
   /** the same money spent by simpler rules */
+  /** the best million dollars of car park rebuilt with permeable paving, on its own: m2, $, $ of damage avoided */
+  soak: { area: number; cost: number; saved: number } | null;
   others: { name: string; note: string; count: number; cost: number; storage: number; damage: number; depth: number; worse: number }[];
   /** the chosen plan on the storm it never saw */
   test: { storm: string; before: number; after: number; depthBefore: number; depthAfter: number };
