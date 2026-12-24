@@ -31,7 +31,11 @@ const finish = (b: Omit<Benchmark, 'nrmse'>): Benchmark => {
   return { ...b, nrmse: Math.sqrt(ms) / top };
 };
 
-const cfl = (t: Terrain, s: State, a = 0.5) => (a * t.dx) / Math.sqrt(G * (Math.max(...s.h) + 0.02));
+const cfl = (t: Terrain, s: State, a = 0.5) => {
+  let c = 0.5;
+  for (let k = 0; k < s.h.length; k++) c = Math.max(c, Math.sqrt(G * s.h[k]) + Math.abs(s.ux[k]));
+  return (a * t.dx) / c;
+};
 
 /** Rain on a plane (kinematic wave): the outlet hydrograph rises as t^(5/3), then equals rain x length. */
 export function rainOnPlane(p: Numerics = DEFAULT_NUMERICS): Benchmark {
@@ -66,7 +70,7 @@ export function uniformFlow(slope: number, p: Numerics = DEFAULT_NUMERICS): { ex
   let s = zeroState(t);
   const src = new Float64Array(nx);
   src[0] = q / dx;
-  const dt = (0.5 * dx) / Math.sqrt(G * exact * 1.3);
+  const dt = (0.4 * dx) / (Math.sqrt(G * exact * 1.3) + (1.3 * q) / exact);
   const steps = Math.ceil((6 * nx * dx) / (q / exact) / dt);
   for (let i = 0; i < steps; i++) s = step(t, s, dt, 0, p, src);
   return { exact, model: s.h[20], froude: q / (exact * Math.sqrt(G * exact)) };
@@ -82,14 +86,19 @@ export function dryWave(p: Numerics = DEFAULT_NUMERICS, dx = 10): Benchmark {
     const dt = Math.min(cfl(t, s), T - time);
     s = step(t, s, dt, 0, p);
     time += dt;
-    s.h[0] = h(dx / 2, time);
+    // The exact solution is prescribed over the first few cells, already moving.
+    for (let i = 0; i < 4; i++) {
+      s.h[i] = h((i + 0.5) * dx, time);
+      s.ux[i] = u;
+      s.qx[i] = u * h((i + 1) * dx, time);
+    }
   }
   const x = Array.from({ length: nx }, (_, i) => (i + 0.5) * dx);
   return finish({ id: 'dry', title: 'Flood wave over dry flat ground', xLabel: 'distance (m)', yLabel: 'depth (m)', x, exact: x.map((v) => h(v, T)), model: [...s.h] });
 }
 
-/** Dam break onto shallow water (Stoker 1957). Tests the shock; the model leaves out one inertia term. */
-export function damBreak(p: Numerics = { ...DEFAULT_NUMERICS, frMax: 10 }, dx = 1): Benchmark {
+/** Dam break onto shallow water (Stoker 1957). Tests the shock and the rarefaction wave. */
+export function damBreak(p: Numerics = DEFAULT_NUMERICS, dx = 1): Benchmark {
   const hl = 2, hr = 1, nx = 400 / dx, T = 25, x0 = 200;
   const cl = Math.sqrt(G * hl), cr = Math.sqrt(G * hr);
   // Solve for the middle depth by bisection on the Riemann problem.

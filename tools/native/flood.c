@@ -20,14 +20,14 @@
 
 typedef struct {
   int32_t magic, nx, ny, nlinks, nrain, gradient, nprobe, nsnap;
-  float dx, tEnd, theta, frMax, hEps, alpha, dtMax, curveStep, rainStep, pad;
+  float dx, tEnd, theta, frMax, hEps, alpha, dtMax, curveStep, rainStep, adv;
 } Head;
 typedef struct { int32_t a, b; float cda, za, zb; } Link;
-typedef struct { float *h, *qx, *qy; } St;
+typedef struct { float *h, *qx, *qy, *ux, *uy; } St;
 
 static Head H;
 static int nx, ny, m;
-static float *z, *nm, *f, *wr, *wb, *rainT, curveR[CN], curveB[CN];
+static float *z, *nm, *f, *wr, *wb, *rm, *rainT, curveR[CN], curveB[CN];
 static uint8_t *out_;
 static Link *L;
 static float *fx, *fy; /* face Manning n, squared */
@@ -39,8 +39,8 @@ static float *alloc(size_t n) {
   for (size_t i = 0; i < n; i++) p[i] = 0;
   return p;
 }
-static St mk(void) { St s = {alloc(m + 2 * nx + 64), alloc(m + 2 * nx + 64), alloc(m + 2 * nx + 64)};
-  s.h += nx; s.qx += nx; s.qy += nx; return s; }
+static float *arr(void) { return alloc(m + 2 * nx + 64) + nx; }
+static St mk(void) { St s = {arr(), arr(), arr(), arr(), arr()}; return s; }
 
 static float rainAt(float t) {
   int i = (int)(t / H.rainStep);
@@ -56,22 +56,41 @@ static inline __attribute__((always_inline)) float cbrt_(float a) {
   return x;
 }
 
-static inline __attribute__((always_inline)) float flux(float hL, float hR, float dz, float q0, float qm, float qp, float c, float n2, float dt, float idx, float theta, float fr, float eps) {
-  float d = hL - hR - dz;
-  float hf = d >= 0 ? hL - fmaxf(dz, 0) : hR - fmaxf(-dz, 0);
-  float ok = hf > eps ? 1.0f : 0.0f;
-  hf = fmaxf(hf, eps);
-  float s = dz + hR - hL, gdt = GR * dt;
-  float w = 0.5f * (1 - theta), wm = qm != 0 ? w : 0.f, wp = qp != 0 ? w : 0.f; /* flowing neighbours only */
-  float num = (1 - wm - wp) * q0 + wm * qm + wp * qp - gdt * idx * hf * s;
-  float mm = sqrtf(q0 * q0 + c * c + 1e-20f);
-  float den = 1 + gdt * n2 * mm / (hf * hf * cbrt_(hf));
-  float q = num / den;
-  float hl = fmaxf(fminf(hf, q > 0 ? hL : hR), 0);
-  float cap = fr * hl * sqrtf(GR * hl);
-  q = q > cap ? cap : (q < -cap ? -cap : q);
-  return ok * q;
+#define INL static inline __attribute__((always_inline))
+#define ADV0 0.01f
+#define ADV1 0.05f
+/* around one face: own, previous, next discharge and velocity; cross discharge and parallel velocity on the high and low side */
+typedef struct { float hL, hR, dz, n2, q0, qm, qp, u0, um, up, vT, vB, uT, uB; } Fc;
+typedef struct { float dt, idx, theta, fr, eps, adv; } Nm;
+typedef struct { float q, u; } Qu;
+
+INL Qu flux(Fc a, Nm p) {
+  float d = a.hL - a.hR - a.dz;
+  float hf = d >= 0 ? a.hL - fmaxf(a.dz, 0) : a.hR - fmaxf(-a.dz, 0);
+  float ok = hf > p.eps ? 1.0f : 0.0f;
+  hf = fmaxf(hf, p.eps);
+  float s = a.dz + a.hR - a.hL, gdt = GR * p.dt;
+  float Fw = 0.5f * (a.qm + a.q0), Fe = 0.5f * (a.q0 + a.qp);
+  float raw = (Fw * (Fw > 0 ? a.um : a.u0) - Fe * (Fe > 0 ? a.u0 : a.up) + a.vB * (a.vB > 0 ? a.uB : a.u0) - a.vT * (a.vT > 0 ? a.u0 : a.uT)) * p.idx;
+  float lim = p.adv * hf, adv = fminf(fmaxf(raw, -lim), lim) * fminf(fmaxf((hf - ADV0) / (ADV1 - ADV0), 0), 1);
+  float w = 0.5f * (1 - p.theta), wm = a.qm != 0 ? w : 0.f, wp = a.qp != 0 ? w : 0.f; /* flowing neighbours only */
+  float num = (1 - wm - wp) * a.q0 + wm * a.qm + wp * a.qp - gdt * p.idx * hf * s + p.dt * adv;
+  float c = 0.5f * (a.vT + a.vB), mm = sqrtf(a.q0 * a.q0 + c * c + 1e-20f);
+  float q = num / (1 + gdt * a.n2 * mm / (hf * hf * cbrt_(hf)));
+  float hl = fmaxf(fminf(hf, q > 0 ? a.hL : a.hR), 0), cap = p.fr * hl * sqrtf(GR * hl);
+  q = ok * (q > cap ? cap : (q < -cap ? -cap : q));
+  Qu o = {q, q / hf};
+  return o;
 }
+
+/* Gathers the inputs of the x face and of the y face of cell i in row j (row pointers from ROWS).
+   qx[-1] and ux[-1] are the last face of the row before, a wall, so always 0. YF takes the guards l and r
+   (is there a cell to the left, to the right) as constants, so that the main loop vectorises. */
+#define ROWS(S) const float *h = S.h + o, *hT = h + nx, *Z = z + o, *ZT = Z + nx, *qx = S.qx + o, *qy = S.qy + o, *qxT = qx + nx, *qyT = qy + nx, *qyB = qy - nx, *ux = S.ux + o, *uy = S.uy + o, *uxT = ux + nx, *uxB = ux - nx, *uyT = uy + nx, *uyB = uy - nx, *n2x = fx + o, *n2y = fy + o
+#define XF(i) {h[i], h[i + 1], Z[i + 1] - Z[i], n2x[i], qx[i], qx[i - 1], qx[i + 1], ux[i], ux[i - 1], ux[i + 1], \
+               0.5f * (qy[i] + qy[i + 1]), 0.5f * (qyB[i] + qyB[i + 1]), uxT[i], uxB[i]}
+#define YF(i, l, r) {h[i], hT[i], ZT[i] - Z[i], n2y[i], qy[i], qyB[i], qyT[i], uy[i], uyB[i], uyT[i], \
+               0.5f * (qx[i] + qxT[i]), 0.5f * (qx[i - 1] + qxT[i - 1]), r ? uy[i + 1] : 0, l ? uy[i - 1] : 0}
 
 static void linkOut(float zo, float ho, float zp, float hp, float cda, float io, float ip, float dt, float *q, float *dO, float *dP) {
   float eo = zo + ho, ep = zp + hp;
@@ -88,34 +107,34 @@ static void linkOut(float zo, float ho, float zp, float hp, float cda, float io,
 
 /* one forward step; hm/tm/qm (peak tracking) may be NULL */
 static void step(St a, St b, float dt, float rain, float *hm, float *tm, float *qm, float idx1) {
-  const float idx = 1 / H.dx, th = H.theta, fr = H.frMax, eps = H.hEps;
+  const float idx = 1 / H.dx;
+  const Nm P = {dt, idx, H.theta, H.frMax, H.hEps, H.adv};
 #pragma omp parallel for schedule(static)
   for (int j = 0; j < ny; j++) {
-    const float *h = a.h + j * nx, *hT = h + nx, *Z = z + j * nx, *ZT = Z + nx;
-    const float *qx = a.qx + j * nx, *qy = a.qy + j * nx, *qxT = qx + nx, *qyT = qy + nx, *qyB = qy - nx;
-    const float *n2x = fx + j * nx, *n2y = fy + j * nx;
-    float *ox = b.qx + j * nx, *oy = b.qy + j * nx;
-    ox[0] = flux(h[0], h[1], Z[1] - Z[0], qx[0], 0, qx[1], 0.25f * (qy[0] + qy[1] + qyB[0] + qyB[1]), n2x[0], dt, idx, th, fr, eps);
+    const int o = j * nx;
+    ROWS(a);
+    const int N = nx;
+    float *restrict ox = b.qx + o, *restrict oy = b.qy + o, *restrict vx = b.ux + o, *restrict vy = b.uy + o;
 #pragma omp simd
-    for (int i = 1; i < nx - 1; i++)
-      ox[i] = flux(h[i], h[i + 1], Z[i + 1] - Z[i], qx[i], qx[i - 1], qx[i + 1], 0.25f * (qy[i] + qy[i + 1] + qyB[i] + qyB[i + 1]), n2x[i], dt, idx, th, fr, eps);
-    ox[nx - 1] = 0;
+    for (int i = 0; i < N - 1; i++) { Fc c = XF(i); Qu r = flux(c, P); ox[i] = r.q; vx[i] = r.u; }
+    ox[nx - 1] = vx[nx - 1] = 0;
     if (j < ny - 1) {
-      oy[0] = flux(h[0], hT[0], ZT[0] - Z[0], qy[0], qyB[0], qyT[0], 0.25f * (qx[0] + qxT[0]), n2y[0], dt, idx, th, fr, eps);
+#define Y1(l, rr) { Fc c = YF(i, l, rr); Qu r = flux(c, P); oy[i] = r.q; vy[i] = r.u; }
+      { int i = 0; Y1(0, 1) }
 #pragma omp simd
-      for (int i = 1; i < nx; i++)
-        oy[i] = flux(h[i], hT[i], ZT[i] - Z[i], qy[i], qyB[i], qyT[i], 0.25f * (qx[i] + qxT[i] + qx[i - 1] + qxT[i - 1]), n2y[i], dt, idx, th, fr, eps);
-    } else memset(oy, 0, 4 * nx);
+      for (int i = 1; i < N - 1; i++) Y1(1, 1)
+      { int i = N - 1; Y1(1, 0) }
+    } else { memset(oy, 0, 4 * nx); memset(vy, 0, 4 * nx); }
   }
 #pragma omp parallel for schedule(static)
   for (int j = 0; j < ny; j++) {
-    const float *h = a.h + j * nx, *qx = b.qx + j * nx, *qy = b.qy + j * nx, *qyB = qy - nx, *F = f + j * nx;
+    const float *h = a.h + j * nx, *qx = b.qx + j * nx, *qy = b.qy + j * nx, *qyB = qy - nx, *F = f + j * nx, *M = rm + j * nx;
     const uint8_t *O = out_ + j * nx;
     float *o = b.h + j * nx;
-    o[0] = O[0] ? 0 : fmaxf(h[0] + dt * (rain - F[0]) - dt * idx * (qx[0] + qy[0] - qyB[0]), 0);
+    o[0] = O[0] ? 0 : fmaxf(h[0] + dt * (rain * M[0] - F[0]) - dt * idx * (qx[0] + qy[0] - qyB[0]), 0);
 #pragma omp simd
     for (int i = 1; i < nx; i++) {
-      float v = fmaxf(h[i] + dt * (rain - F[i]) - dt * idx * (qx[i] - qx[i - 1] + qy[i] - qyB[i]), 0);
+      float v = fmaxf(h[i] + dt * (rain * M[i] - F[i]) - dt * idx * (qx[i] - qx[i - 1] + qy[i] - qyB[i]), 0);
       o[i] = O[i] ? 0 : v;
     }
   }
@@ -126,7 +145,7 @@ static void step(St a, St b, float dt, float rain, float *hm, float *tm, float *
     for (int e = 0; e < 2; e++) {
       int c = e ? B : A, i = c % nx, j = c / nx;
       float div = b.qx[c] - (i ? b.qx[c - 1] : 0) + b.qy[c] - (j ? b.qy[c - nx] : 0);
-      b.h[c] = fmaxf(a.h[c] + dt * (rain - f[c]) - dt * idx * div + (e ? q : -q) * k, 0);
+      b.h[c] = fmaxf(a.h[c] + dt * (rain * rm[c] - f[c]) - dt * idx * div + (e ? q : -q) * k, 0);
     }
   }
   if (hm) {
@@ -149,35 +168,49 @@ static void copy(St a, St b) {
 #pragma omp parallel for schedule(static)
   for (int j = 0; j < ny; j++) {
     memcpy(b.h + j * nx, a.h + j * nx, 4 * nx); memcpy(b.qx + j * nx, a.qx + j * nx, 4 * nx); memcpy(b.qy + j * nx, a.qy + j * nx, 4 * nx);
+    memcpy(b.ux + j * nx, a.ux + j * nx, 4 * nx); memcpy(b.uy + j * nx, a.uy + j * nx, 4 * nx);
   }
 }
 
-typedef struct { float l, r, q, n, p, c; } Pt;
-static inline __attribute__((always_inline)) Pt partials(float mu, float hL, float hR, float dz, float q0, float qm, float qp, float c, float n2, float dt, float idx, float theta, float fmx, float eps) {
-  float d = hL - hR - dz; int left = d >= 0;
-  float hf = left ? hL - fmaxf(dz, 0) : hR - fmaxf(-dz, 0);
-  mu = hf > eps ? mu : 0; hf = fmaxf(hf, eps);
-  float dl = left ? 1.f : 0.f, dr = 1 - dl, s = dz + hR - hL, gdt = GR * dt;
-  float w = 0.5f * (1 - theta), wm = qm != 0 ? w : 0.f, wp = qp != 0 ? w : 0.f; /* flowing neighbours only */
-  float num = (1 - wm - wp) * q0 + wm * qm + wp * qp - gdt * idx * hf * s;
-  float mm = sqrtf(q0 * q0 + c * c + 1e-20f), hp = 1 / (hf * hf * cbrt_(hf)), k = gdt * n2, den = 1 + k * mm * hp, q = num / den;
-  float hUp = q > 0 ? hL : hR; int useUp = hUp < hf;
-  float hl = fmaxf(useUp ? hUp : hf, 0), rt = sqrtf(GR * hl);
-  int capd = fabsf(q) > fmx * hl * rt, pos = q > 0;
-  float D = (pos ? 1.f : -1.f) * 1.5f * fmx * rt;
-  float cl = useUp ? (pos ? D : 0.f) : D * dl, cr = useUp ? (pos ? 0.f : D) : D * dr;
-  float qd = q / den, fr = qd * k * mm * (7.f / 3.f) * hp / hf;
+/* sensitivity (lq of the discharge, lu of the velocity) times every partial derivative of flux() */
+typedef struct { float v[12]; } Pt; /* hL hR q0 qm qp u0 um up vT/2 vB/2 uT uB */
+INL Pt partials(float lq, float lu, Fc a, Nm p) {
+  float d = a.hL - a.hR - a.dz; int left = d >= 0;
+  float hf = left ? a.hL - fmaxf(a.dz, 0) : a.hR - fmaxf(-a.dz, 0), ok = hf > p.eps ? 1.f : 0.f;
+  lq *= ok; lu *= ok; hf = fmaxf(hf, p.eps);
+  float dl = left ? 1.f : 0.f, dr = 1 - dl, s = a.dz + a.hR - a.hL, gdt = GR * p.dt;
+  float Fw = 0.5f * (a.qm + a.q0), Fe = 0.5f * (a.q0 + a.qp);
+  float uw = Fw > 0 ? a.um : a.u0, ue = Fe > 0 ? a.u0 : a.up, ub = a.vB > 0 ? a.uB : a.u0, ut = a.vT > 0 ? a.u0 : a.uT;
+  float raw = (Fw * uw - Fe * ue + a.vB * ub - a.vT * ut) * p.idx, lim = p.adv * hf;
+  float ramp = fminf(fmaxf((hf - ADV0) / (ADV1 - ADV0), 0), 1), dRamp = (hf > ADV0 && hf < ADV1) ? 1 / (ADV1 - ADV0) : 0.f;
+  int cp = fabsf(raw) > lim;
+  float val = fminf(fmaxf(raw, -lim), lim), dAdv = val * dRamp + (cp ? (raw > 0 ? p.adv : -p.adv) * ramp : 0.f);
+  float w = 0.5f * (1 - p.theta), wm = a.qm != 0 ? w : 0.f, wp = a.qp != 0 ? w : 0.f;
+  float num = (1 - wm - wp) * a.q0 + wm * a.qm + wp * a.qp - gdt * p.idx * hf * s + p.dt * val * ramp;
+  float c = 0.5f * (a.vT + a.vB), mm = sqrtf(a.q0 * a.q0 + c * c + 1e-20f), hp = 1 / (hf * hf * cbrt_(hf)), k = gdt * a.n2;
+  float iden = 1 / (1 + k * mm * hp), q = num * iden;
+  float hUp = q > 0 ? a.hL : a.hR; int useUp = hUp < hf, pos = q > 0;
+  float hl = fmaxf(useUp ? hUp : hf, 0), rt = sqrtf(GR * hl), cap = p.fr * hl * rt;
+  int cd = fabsf(q) > cap;
+  float D = (pos ? 1.5f : -1.5f) * p.fr * rt, cl = useUp ? (pos ? D : 0.f) : D * dl, cr = useUp ? (pos ? 0.f : D) : D * dr;
+  float qd = q * iden, dhf = qd * k * mm * (7.f / 3.f) * hp / hf + p.dt * dAdv * iden;
+  float mu = lq + lu / hf, e = -lu * (cd ? (pos ? cap : -cap) : q) / (hf * hf);
+  float mf = cd ? 0.f : mu, g = cp ? 0.f : mf * p.dt * ramp * p.idx * iden, fr = mf * qd * k * hp / mm;
   Pt o;
-  o.l = mu * (capd ? cl : -gdt * idx * (dl * s - hf) / den + fr * dl);
-  o.r = mu * (capd ? cr : -gdt * idx * (dr * s + hf) / den + fr * dr);
-  o.q = capd ? 0.f : mu * ((1 - wm - wp) / den - qd * k * hp * q0 / mm);
-  o.n = capd ? 0.f : mu * wm / den;
-  o.p = capd ? 0.f : mu * wp / den;
-  o.c = capd ? 0.f : -0.25f * mu * qd * k * hp * c / mm;
+  o.v[0] = mu * (cd ? cl : -gdt * p.idx * (dl * s - hf) * iden + dhf * dl) + e * dl;
+  o.v[1] = mu * (cd ? cr : -gdt * p.idx * (dr * s + hf) * iden + dhf * dr) + e * dr;
+  o.v[2] = mf * (1 - wm - wp) * iden - fr * a.q0 + 0.5f * g * (uw - ue);
+  o.v[3] = mf * wm * iden + 0.5f * g * uw;
+  o.v[4] = mf * wp * iden - 0.5f * g * ue;
+  o.v[5] = g * (fminf(Fw, 0) - fmaxf(Fe, 0) + fminf(a.vB, 0) - fmaxf(a.vT, 0));
+  o.v[6] = g * fmaxf(Fw, 0);
+  o.v[7] = -g * fminf(Fe, 0);
+  o.v[8] = 0.5f * (-g * ut - 0.5f * fr * c);
+  o.v[9] = 0.5f * (g * ub - 0.5f * fr * c);
+  o.v[10] = -g * fminf(a.vT, 0);
+  o.v[11] = g * fmaxf(a.vB, 0);
   return o;
 }
-
-static float *arr(void) { return alloc(m + 2 * nx + 64) + nx; }
 
 int main(int ac, char **av) {
   FILE *fi = fopen(av[1], "rb");
@@ -187,10 +220,10 @@ int main(int ac, char **av) {
   nx = H.nx; ny = H.ny; m = nx * ny;
   if (H.magic != 0x444c4644) { fprintf(stderr, "bad magic\n"); return 1; }
   RD(curveR, CN, 4); RD(curveB, CN, 4);
-  z = arr(); nm = arr(); f = arr(); wr = arr(); wb = arr(); fx = arr(); fy = arr();
+  z = arr(); nm = arr(); f = arr(); wr = arr(); wb = arr(); rm = arr(); fx = arr(); fy = arr();
   out_ = calloc(m + 64, 1); L = malloc(sizeof(Link) * (H.nlinks + 1)); rainT = malloc(4 * (H.nrain + 1));
   int32_t *probe = malloc(4 * (H.nprobe + 1)); float *snap = malloc(4 * (H.nsnap + 1));
-  RD(z, m, 4); RD(nm, m, 4); RD(f, m, 4); RD(wr, m, 4); RD(wb, m, 4); RD(out_, m, 1);
+  RD(z, m, 4); RD(nm, m, 4); RD(f, m, 4); RD(wr, m, 4); RD(wb, m, 4); RD(rm, m, 4); RD(out_, m, 1);
   RD(L, H.nlinks, sizeof(Link)); RD(rainT, H.nrain, 4); RD(probe, H.nprobe, 4); RD(snap, H.nsnap, 4);
   fclose(fi);
   float datum = 1e30f;
@@ -204,21 +237,21 @@ int main(int ac, char **av) {
   St s[2] = {mk(), mk()}, bk = mk();
   float *hm = arr(), *tm = arr(), *qm = arr(), *hm0 = arr(), *tm0 = arr(), *qm0 = arr();
   int cap = 1 << 16, nc = 0, cur = 0; long steps = 0;
-  float *dts = malloc(4 * cap), *t0s = malloc(4 * cap); double t = 0; float peak = 0;
+  float *dts = malloc(4 * cap), *t0s = malloc(4 * cap); double t = 0; float speed = 0;
   float *ps = malloc(sizeof(float) * (size_t)(H.nprobe + 2) * cap);
   St *blocks = calloc(cap, sizeof(St));
   int si = 0; float *snaps = H.nsnap ? malloc((size_t)4 * m * H.nsnap) : NULL;
   while (t < H.tEnd) {
     if (H.gradient && steps % BLOCK == 0) { blocks[steps / BLOCK] = mk(); copy(s[cur], blocks[steps / BLOCK]); }
     copy(s[cur], bk); memcpy(hm0, hm, 4 * m); memcpy(tm0, tm, 4 * m); memcpy(qm0, qm, 4 * m);
-    float dt = fminf(H.alpha * H.dx / sqrtf(GR * (peak * 1.05f + 0.1f)), H.dtMax), left = H.tEnd - t;
+    float dt = fminf(H.alpha * H.dx / (speed * 1.05f + 1), H.dtMax), left = H.tEnd - t;
     if (left <= dt * CHUNK * 1.0000001f) dt = left / CHUNK;
     for (int tries = 0;; tries++) {
       for (int i = 0; i < CHUNK; i++) { step(s[cur], s[1 - cur], dt, rainAt(t + (i + 0.5f) * dt), hm, tm, qm, steps + i + 1); cur = 1 - cur; }
       float p = 0;
 #pragma omp parallel for reduction(max : p)
-      for (int k = 0; k < m; k++) p = fmaxf(p, s[cur].h[k]);
-      if (tries == 6 || dt * sqrtf(GR * p) / H.dx <= fmaxf(H.alpha, 0.7f)) { peak = p; break; }
+      for (int k = 0; k < m; k++) p = fmaxf(p, sqrtf(GR * s[cur].h[k]) + fmaxf(fabsf(s[cur].ux[k]), fabsf(s[cur].uy[k])));
+      if (tries == 6 || dt * p / H.dx <= H.alpha * 1.4f) { speed = p; break; }
       copy(bk, s[cur]); memcpy(hm, hm0, 4 * m); memcpy(tm, tm0, 4 * m); memcpy(qm, qm0, 4 * m); dt *= 0.5f;
     }
     dts[nc] = dt; t0s[nc] = t;
@@ -239,8 +272,9 @@ int main(int ac, char **av) {
   }
   float *g[4] = {arr(), arr(), arr(), arr()};
   if (H.gradient) {
-    St ring[RING + 1], mid[BLOCK / RING + 1], tmp[2] = {mk(), mk()}, A[2] = {mk(), mk()}, X = mk(), Y = mk(), X2 = mk(), Y2 = mk();
-    float *a = arr(), *mx = arr(), *my = arr(); int x = 0;
+    St ring[RING + 1], mid[BLOCK / RING + 1], tmp[2] = {mk(), mk()}, A[2] = {mk(), mk()};
+    float *a = arr(), *X[12], *Y[12]; int x = 0;
+    for (int i = 0; i < 12; i++) { X[i] = arr(); Y[i] = arr(); }
     for (int i = 0; i <= RING; i++) ring[i] = mk();
     for (int i = 0; i <= BLOCK / RING; i++) mid[i] = mk();
     for (long b = (steps - 1) / BLOCK; b >= 0; b--) {
@@ -256,7 +290,7 @@ int main(int ac, char **av) {
         long r0 = s0 + r * RING, r1 = r0 + RING < s1 ? r0 + RING : s1; St st[RING + 1]; st[0] = starts[r];
         for (long q = r0; q < r1; q++) { step(st[q - r0], ring[q - r0], DT(q), RAIN(q), 0, 0, 0, 0); st[q - r0 + 1] = ring[q - r0]; }
         for (long q = r1 - 1; q >= r0; q--) {
-          float dt = DT(q), rn = RAIN(q), idx = 1 / H.dx, kk = dt * idx, th = H.theta, fr = H.frMax, eps = H.hEps, si1 = q + 1;
+          float dt = DT(q), rn = RAIN(q), idx = 1 / H.dx, kk = dt * idx, si1 = q + 1; const Nm M = {dt, idx, H.theta, H.frMax, H.hEps, H.adv};
           St S = st[q - r0]; float *hn = st[q - r0 + 1].h; St P = A[x], N = A[1 - x];
 #pragma omp parallel
           {
@@ -264,32 +298,36 @@ int main(int ac, char **av) {
             for (int k = 0; k < m; k++) a[k] = (out_[k] || hn[k] <= 0) ? 0 : P.h[k] + (tm[k] == si1 ? seed[k] : 0);
 #pragma omp for schedule(static)
             for (int j = 0; j < ny; j++) {
-              int o = j * nx; const float *h = S.h + o, *hT = h + nx, *Z = z + o, *ZT = Z + nx, *qx = S.qx + o, *qy = S.qy + o, *qxT = qx + nx, *qyT = qy + nx, *qyB = qy - nx;
-              float *xl = X.h + o, *xr = X.qx + o, *xq = X.qy + o, *xn = X2.h + o, *xc = X2.qx + o, *xp = X2.qy + o, *yl = Y.h + o, *yr = Y.qx + o, *yq = Y.qy + o, *yn = Y2.h + o, *yc = Y2.qx + o, *yp = Y2.qy + o;
+              const int o = j * nx, W = nx; ROWS(S);
+              float *xo[12], *yo[12]; for (int e = 0; e < 12; e++) { xo[e] = X[e] + o; yo[e] = Y[e] + o; }
 #pragma omp simd
-              for (int i = 0; i < nx - 1; i++) {
-                float mu = P.qx[o + i] + kk * (a[o + i + 1] - a[o + i]);
-                Pt p = partials(mu, h[i], h[i + 1], Z[i + 1] - Z[i], qx[i], i ? qx[i - 1] : 0, qx[i + 1], 0.25f * (qy[i] + qy[i + 1] + qyB[i] + qyB[i + 1]), fx[o + i], dt, idx, th, fr, eps);
-                xl[i] = p.l; xr[i] = p.r; xq[i] = p.q; xn[i] = p.n; xc[i] = p.c; xp[i] = p.p;
+              for (int i = 0; i < W - 1; i++) {
+                Fc c = XF(i);
+                Pt r = partials(P.qx[o + i] + kk * (a[o + i + 1] - a[o + i]), P.ux[o + i], c, M);
+                for (int e = 0; e < 12; e++) xo[e][i] = r.v[e];
               }
-              if (j < ny - 1)
+              if (j < ny - 1) {
+                const float *aT = a + o + nx, *aO = a + o, *Pq = P.qy + o, *Pu = P.uy + o;
+#define Y2(l, rr) { Fc c = YF(i, l, rr); Pt r = partials(Pq[i] + kk * (aT[i] - aO[i]), Pu[i], c, M); \
+                  for (int e = 0; e < 12; e++) yo[e][i] = r.v[e]; }
+                { int i = 0; Y2(0, 1) }
 #pragma omp simd
-                for (int i = 0; i < nx; i++) {
-                  float mu = P.qy[o + i] + kk * (a[o + i + nx] - a[o + i]);
-                  Pt p = partials(mu, h[i], hT[i], ZT[i] - Z[i], qy[i], qyB[i], qyT[i], 0.25f * (qx[i] + qxT[i] + (i ? qx[i - 1] + qxT[i - 1] : 0)), fy[o + i], dt, idx, th, fr, eps);
-                  yl[i] = p.l; yr[i] = p.r; yq[i] = p.q; yn[i] = p.n; yc[i] = p.c; yp[i] = p.p;
-                }
+                for (int i = 1; i < W - 1; i++) Y2(1, 1)
+                { int i = W - 1; Y2(1, 0) }
+              }
             }
 #pragma omp for schedule(static)
             for (int j = 0; j < ny; j++) {
               int o = j * nx;
 #pragma omp simd
               for (int i = 0; i < nx; i++) {
-                int k = o + i; float hl = i > 0, hr = i < nx - 1, av = a[k];
-                N.h[k] = av + X.h[k] + Y.h[k] + (i ? X.qx[k - 1] : 0) + Y.qx[k - nx];
-                N.qx[k] = X.qy[k] + (i ? X2.qy[k - 1] : 0) + X2.h[k + 1] * hr + Y2.qx[k] + Y2.qx[k - nx] + (Y2.qx[k + 1] + Y2.qx[k + 1 - nx]) * hr;
-                N.qy[k] = Y.qy[k] + Y2.qy[k - nx] + Y2.h[k + nx] + X2.qx[k] + X2.qx[k + nx] + (i ? X2.qx[k - 1] + X2.qx[k - 1 + nx] : 0) * hl;
-                g[0][k] += av * dt; g[1][k] += av * dt * rn; g[2][k] += S.h[k] > 0.01f ? av * dt : 0; g[3][k] = fabsf(av) > fabsf(g[3][k]) ? av : g[3][k];
+                int k = o + i; float l = i > 0, r = i < nx - 1, av = a[k];
+                N.h[k] = av + X[0][k] + Y[0][k] + l * X[1][k - 1] + Y[1][k - nx];
+                N.qx[k] = X[2][k] + l * X[4][k - 1] + r * X[3][k + 1] + Y[8][k] + Y[8][k - nx] + r * (Y[9][k + 1] + Y[9][k + 1 - nx]);
+                N.qy[k] = Y[2][k] + Y[4][k - nx] + Y[3][k + nx] + X[8][k] + l * X[8][k - 1] + X[9][k + nx] + l * X[9][k - 1 + nx];
+                N.ux[k] = X[5][k] + l * X[7][k - 1] + r * X[6][k + 1] + X[10][k - nx] + X[11][k + nx];
+                N.uy[k] = Y[5][k] + Y[7][k - nx] + Y[6][k + nx] + l * Y[10][k - 1] + r * Y[11][k + 1];
+                g[0][k] += av * dt; g[1][k] += av * dt * rn * rm[k]; g[2][k] += S.h[k] > 0.01f ? av * dt : 0; g[3][k] = fabsf(av) > fabsf(g[3][k]) ? av : g[3][k];
               }
             }
           }

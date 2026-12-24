@@ -11,7 +11,7 @@
  * in exchange for storing a few dozen states instead of many thousands.
  */
 import {
-  ADJ_GATHER_FS, ADJ_MU_FS, ADJ_PART_FS, CURVE_N, hFs, MAX_FS, PACK_FS, Q_FS, QUAD_VS, SEED_FS,
+  ADJ_GATHER_FS, ADJ_MU_FS, adjPartFs, CURVE_N, hFs, maxFs, PACK_FS, Q_FS, QUAD_VS, SEED_FS,
 } from './glsl.ts';
 
 export const CHUNK = 64; // steps that share one time step size
@@ -38,6 +38,8 @@ export interface GridInput {
   links?: GpuLink[];
   /** dollars at stake per cell, interleaved [homes, businesses] */
   weight?: Float32Array;
+  /** local rain relative to the storm's rate (default 1 everywhere) */
+  rainMap?: Float32Array;
 }
 
 export interface Curves {
@@ -78,6 +80,8 @@ export interface GpuOptions {
   theta?: number;
   frMax?: number;
   hEps?: number;
+  /** cap on the advection term, m/s2 (0 = local inertial model) */
+  adv?: number;
   /** CFL number */
   alpha?: number;
   dtMax?: number;
@@ -94,6 +98,8 @@ export class FloodGpu {
   steps = 0;
   /** time step of each chunk, so the reverse sweep can replay the run exactly */
   dts: number[] = [];
+  /** fastest signal now (m/s) and deepest water now (m) */
+  speedNow = 0;
   hMaxNow = 0;
 
   private gl: WebGL2RenderingContext;
@@ -126,18 +132,18 @@ export class FloodGpu {
     this.nx = nx;
     this.ny = ny;
     this.dx = dx;
-    this.opt = { theta: 0.8, frMax: 1, hEps: 1e-4, alpha: 0.5, dtMax: 5, ...opt };
+    this.opt = { theta: 1, frMax: 2, hEps: 1e-4, adv: 5, alpha: 0.5, dtMax: 5, ...opt };
     const err = FloodGpu.support(gl);
     if (err) throw new Error(err);
     this.vao = gl.createVertexArray()!;
     this.H = [this.target(gl.RGBA32F, nx, ny), this.target(gl.RGBA32F, nx, ny)];
-    this.Q = [this.target(gl.RG32F, nx, ny), this.target(gl.RG32F, nx, ny)];
-    this.backup = [this.target(gl.RGBA32F, nx, ny), this.target(gl.RG32F, nx, ny)];
+    this.Q = [this.target(gl.RGBA32F, nx, ny), this.target(gl.RGBA32F, nx, ny)];
+    this.backup = [this.target(gl.RGBA32F, nx, ny), this.target(gl.RGBA32F, nx, ny)];
     let w = nx, h = ny;
     while (w > 1 || h > 1) {
       w = Math.ceil(w / 4);
       h = Math.ceil(h / 4);
-      this.pyramid.push({ tex: this.target(gl.R32F, w, h), w, h });
+      this.pyramid.push({ tex: this.target(gl.RG32F, w, h), w, h });
     }
   }
 
@@ -166,7 +172,13 @@ export class FloodGpu {
     const gl = this.gl;
     this.S = this.upload(this.S, gl.RGBA32F, gl.RGBA, s);
     this.L = this.upload(this.L, gl.RGBA32F, gl.RGBA, l);
-    this.W = this.upload(this.W, gl.RG32F, gl.RG, g.weight ?? new Float32Array(2 * m));
+    const w = new Float32Array(4 * m);
+    for (let k = 0; k < m; k++) {
+      w[4 * k] = g.weight?.[2 * k] ?? 0;
+      w[4 * k + 1] = g.weight?.[2 * k + 1] ?? 0;
+      w[4 * k + 2] = g.rainMap?.[k] ?? 1;
+    }
+    this.W = this.upload(this.W, gl.RGBA32F, gl.RGBA, w);
   }
 
   /** Back to dry ground (or a given depth) with a new storm. */
@@ -179,29 +191,25 @@ export class FloodGpu {
     this.starts = [];
     this.recording = record;
     this.init = depth ?? null;
-    this.hMaxNow = 0;
+    this.hMaxNow = this.speedNow = 0;
     const h = new Float32Array(4 * m);
     if (depth)
       for (let k = 0; k < m; k++) {
         h[4 * k] = h[4 * k + 1] = depth[k];
         if (depth[k] > this.hMaxNow) this.hMaxNow = depth[k];
       }
+    this.speedNow = Math.sqrt(9.81 * this.hMaxNow);
     this.write(this.H[0].t, gl.RGBA, h);
-    this.write(this.Q[0].t, gl.RG, new Float32Array(2 * m));
+    this.write(this.Q[0].t, gl.RGBA, new Float32Array(4 * m));
   }
 
   get done(): boolean {
     return this.time >= this.tEnd;
   }
 
-  /** Wave speed used in the stability limit for a given peak depth. */
-  private courant(depth: number, dt: number): number {
-    return (dt * Math.sqrt(9.81 * depth)) / this.dx;
-  }
-
-  /** Stable time step for a given peak depth, landing exactly on the end of the storm. */
-  private pickDt(depth: number): number {
-    const dt = Math.min((this.opt.alpha * this.dx) / Math.sqrt(9.81 * (depth * 1.05 + 0.1)), this.opt.dtMax);
+  /** Stable time step for the current fastest signal, landing exactly on the end of the storm. */
+  private pickDt(): number {
+    const dt = Math.min((this.opt.alpha * this.dx) / (this.speedNow * 1.05 + 1), this.opt.dtMax);
     const left = this.tEnd - this.time;
     return left <= dt * CHUNK * (1 + 1e-9) ? left / CHUNK : dt;
   }
@@ -218,13 +226,14 @@ export class FloodGpu {
     if (this.recording && this.steps % BLOCK === 0) this.checkpoint(this.steps / BLOCK);
     this.copy(this.H[this.cur].fb, this.backup[0].fb);
     this.copy(this.Q[this.cur].fb, this.backup[1].fb);
-    let dt = this.pickDt(this.hMaxNow);
+    let dt = this.pickDt();
     for (let tries = 0; ; tries++) {
       this.runSteps(dt);
-      const peak = this.peakDepth();
-      const ok = Number.isFinite(peak) && this.courant(peak, dt) <= Math.max(this.opt.alpha, 0.7);
+      const [speed, depth] = this.extremes();
+      const ok = Number.isFinite(speed) && (dt * speed) / this.dx <= this.opt.alpha * 1.4;
       if (ok || tries === 6) {
-        this.hMaxNow = peak;
+        this.speedNow = speed;
+        this.hMaxNow = depth;
         break;
       }
       this.copy(this.backup[0].fb, this.H[this.cur].fb);
@@ -254,6 +263,7 @@ export class FloodGpu {
       this.bind(hp, 'tH', 1, this.H[c].t);
       this.bind(hp, 'tQ', 2, this.Q[d].t);
       this.bind(hp, 'tL', 3, this.L);
+      this.bind(hp, 'tW', 4, this.W);
       gl.uniform1f(hp.u.uRain, this.rain(this.time + (i + 0.5) * dt));
       gl.uniform1f(hp.u.uStep, this.steps + i + 1);
       this.draw(this.H[d].fb);
@@ -269,22 +279,23 @@ export class FloodGpu {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  private peakDepth(): number {
+  private extremes(): [number, number] {
     const gl = this.gl;
-    const p = this.use('max', MAX_FS);
-    gl.useProgram(p.p);
     let src = this.H[this.cur].t, w = this.nx, h = this.ny;
-    for (const l of this.pyramid) {
+    this.pyramid.forEach((l, i) => {
+      const p = i === 0 ? this.use('maxFirst', maxFs(true)) : this.use('max', maxFs(false));
+      gl.useProgram(p.p);
       this.bind(p, 'tH', 0, src);
+      this.bind(p, 'tQ', 1, this.Q[this.cur].t);
       gl.uniform2i(p.u.uSrc, w, h);
       this.draw(l.tex.fb, l.w, l.h);
       src = l.tex.t;
       w = l.w;
       h = l.h;
-    }
+    });
     const o = new Float32Array(4);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, o);
-    return o[0];
+    return [o[0], o[1]];
   }
 
   // ---------------------------------------------------------------- results
@@ -301,14 +312,9 @@ export class FloodGpu {
     return this.read(this.H[this.cur].fb, this.gl.RGBA, 4);
   }
 
+  /** Interleaved [qx, qy, ux, uy]. */
   readFlux(): Float32Array {
-    const rgba = this.read(this.Q[this.cur].fb, this.gl.RGBA, 4);
-    const o = new Float32Array(rgba.length / 2);
-    for (let k = 0; k < o.length / 2; k++) {
-      o[2 * k] = rgba[4 * k];
-      o[2 * k + 1] = rgba[4 * k + 1];
-    }
-    return o;
+    return this.read(this.Q[this.cur].fb, this.gl.RGBA, 4);
   }
 
   // ---------------------------------------------------------------- adjoint
@@ -333,10 +339,11 @@ export class FloodGpu {
     const mid = this.pool.slice(RING + 1, RING + 1 + BLOCK / RING);
     const tmp = this.pool.slice(RING + 1 + BLOCK / RING);
 
-    const seed = tgt(F2), M = tgt(F4), Px = tgt(F4), Py = tgt(F4), C = tgt(F4);
-    const A = [tgt(F4), tgt(F4)], acc = [tgt(F4), tgt(F4)];
-    const fbPart = this.multi([Px.t, Py.t, C.t]);
-    const fbGather = [0, 1].map((i) => this.multi([A[i].t, acc[i].t]));
+    const seed = tgt(F2), M = tgt(F4);
+    const X = [tgt(F4), tgt(F4), tgt(F4)], Y = [tgt(F4), tgt(F4), tgt(F4)];
+    const A = [tgt(gl.R32F), tgt(gl.R32F)], B = [tgt(F4), tgt(F4)], acc = [tgt(F4), tgt(F4)];
+    const fbX = this.multi(X.map((t) => t.t)), fbY = this.multi(Y.map((t) => t.t));
+    const fbGather = [0, 1].map((i) => this.multi([A[i].t, B[i].t, acc[i].t]));
 
     this.begin();
     const sp = this.use('seed', SEED_FS);
@@ -351,13 +358,13 @@ export class FloodGpu {
     gl.uniform2fv(sp.u['uCurve[0]'], cv);
     gl.uniform1f(sp.u.uCurveStep, curves.step);
     this.draw(seed.fb);
-    for (const t of [A[0], acc[0]]) {
+    for (const t of [A[0], B[0], acc[0]]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
       gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
     }
 
     const pm = this.use('mu', ADJ_MU_FS);
-    const pp = this.use('part', ADJ_PART_FS);
+    const pX = this.use('partX', adjPartFs(true)), pY = this.use('partY', adjPartFs(false));
     const pg = this.use('gather', ADJ_GATHER_FS);
     let x = 0, doneSteps = 0;
 
@@ -383,25 +390,31 @@ export class FloodGpu {
           const dt = this.dts[Math.floor(s / CHUNK)], before = st[s - r0], after = st[s - r0 + 1];
           this.common(pm, dt);
           this.bind(pm, 'tA', 1, A[x].t);
+          this.bind(pm, 'tB', 4, B[x].t);
           this.bind(pm, 'tHn', 2, after.h);
           this.bind(pm, 'tSeed', 3, seed.t);
           gl.uniform1f(pm.u.uStep, s + 1);
           this.draw(M.fb);
 
-          this.common(pp, dt);
-          this.bind(pp, 'tM', 1, M.t);
-          this.bind(pp, 'tH', 2, before.h);
-          this.bind(pp, 'tQ', 3, before.q);
-          this.draw(fbPart);
+          for (const [pp, fb] of [[pX, fbX], [pY, fbY]] as const) {
+            this.common(pp, dt);
+            this.bind(pp, 'tM', 1, M.t);
+            this.bind(pp, 'tH', 2, before.h);
+            this.bind(pp, 'tQ', 3, before.q);
+            this.bind(pp, 'tB', 4, B[x].t);
+            this.draw(fb);
+          }
 
           this.common(pg, dt);
           this.bind(pg, 'tM', 1, M.t);
-          this.bind(pg, 'tPx', 2, Px.t);
-          this.bind(pg, 'tPy', 3, Py.t);
-          this.bind(pg, 'tC', 4, C.t);
-          this.bind(pg, 'tH', 5, before.h);
-          this.bind(pg, 'tAcc', 6, acc[x].t);
-          this.bind(pg, 'tL', 7, this.L);
+          for (let i = 0; i < 3; i++) {
+            this.bind(pg, `tX${i}`, 2 + i, X[i].t);
+            this.bind(pg, `tY${i}`, 5 + i, Y[i].t);
+          }
+          this.bind(pg, 'tH', 8, before.h);
+          this.bind(pg, 'tAcc', 9, acc[x].t);
+          this.bind(pg, 'tL', 10, this.L);
+          this.bind(pg, 'tW', 11, this.W);
           gl.uniform1f(pg.u.uRain, this.rainAt(s));
           this.draw(fbGather[1 - x]);
           x = 1 - x;
@@ -421,7 +434,7 @@ export class FloodGpu {
       gl.deleteTexture(t.t);
       gl.deleteFramebuffer(t.fb);
     }
-    for (const f of [fbPart, ...fbGather]) gl.deleteFramebuffer(f);
+    for (const f of [fbX, fbY, ...fbGather]) gl.deleteFramebuffer(f);
     const m = nx * ny;
     const o: GradientMaps = {
       source: new Float32Array(m), rain: new Float32Array(m), drain: new Float32Array(m), peak: new Float32Array(m),
@@ -462,6 +475,7 @@ export class FloodGpu {
     this.bind(h, 'tH', 1, from.h);
     this.bind(h, 'tQ', 2, to.q);
     this.bind(h, 'tL', 3, this.L);
+    this.bind(h, 'tW', 4, this.W);
     gl.uniform1f(h.u.uRain, this.rainAt(s));
     this.draw(to.fbH);
   }
@@ -517,7 +531,7 @@ export class FloodGpu {
     gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.STENCIL_TEST);
     gl.colorMask(true, true, true, true);
-    for (let i = 0; i < 8; i++) gl.bindSampler(i, null);
+    for (let i = 0; i < 12; i++) gl.bindSampler(i, null);
   }
 
   private end(): void {
@@ -564,7 +578,7 @@ export class FloodGpu {
     if (p.u.uSize) gl.uniform2i(p.u.uSize, this.nx, this.ny);
     if (p.u.uDx) gl.uniform1f(p.u.uDx, this.dx);
     if (p.u.uDt) gl.uniform1f(p.u.uDt, dt);
-    if (p.u.uNum) gl.uniform3f(p.u.uNum, this.opt.theta, this.opt.frMax, this.opt.hEps);
+    if (p.u.uNum) gl.uniform4f(p.u.uNum, this.opt.theta, this.opt.frMax, this.opt.hEps, this.opt.adv);
     if (p.u.tS) this.bind(p, 'tS', 0, this.S);
   }
 
@@ -616,7 +630,7 @@ export class FloodGpu {
 
   private slot(both = false): Slot {
     const gl = this.gl;
-    const h = this.texture(gl.R32F, this.nx, this.ny), q = this.texture(gl.RG32F, this.nx, this.ny);
+    const h = this.texture(gl.R32F, this.nx, this.ny), q = this.texture(gl.RGBA32F, this.nx, this.ny);
     return { h, q, fbH: this.multi([h]), fbQ: this.multi([q]), fbBoth: both ? this.multi([h, q]) : undefined };
   }
 

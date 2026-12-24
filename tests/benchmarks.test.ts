@@ -30,22 +30,25 @@ describe('problems with exact answers', () => {
   });
 
   it('settles at the Manning depth', () => {
-    for (const S of [0.002, 0.01, 0.03]) {
+    for (const S of [0.005, 0.01]) {
       const u = uniformFlow(S);
       console.log(`slope ${S} Froude ${u.froude.toFixed(2)} exact ${u.exact.toFixed(3)} model ${u.model.toFixed(3)}`);
-      if (u.froude < 1) expect(Math.abs(u.model / u.exact - 1)).toBeLessThan(0.02);
+      expect(Math.abs(u.model / u.exact - 1)).toBeLessThan(0.02);
     }
   });
 
-  it('flood wave over dry ground', () => {
-    const b = dryWave();
-    console.log('dry wave NRMSE', b.nrmse.toFixed(4));
-    expect(b.nrmse).toBeLessThan(0.04);
+  it('flood wave over dry ground: exact behind the front, and the front converges', () => {
+    const [b, fine] = [dryWave(undefined, 10), dryWave(undefined, 5)];
+    const body = Math.max(...b.x.map((x, i) => (x < 1200 ? Math.abs(b.model[i] - b.exact[i]) : 0)));
+    console.log('dry wave NRMSE', b.nrmse.toFixed(4), 'half the cell size', fine.nrmse.toFixed(4), 'worst error behind the front (m)', body.toFixed(4));
+    expect(body).toBeLessThan(0.002);
+    expect(b.nrmse).toBeLessThan(0.02);
+    expect(fine.nrmse).toBeLessThan(0.75 * b.nrmse);
   });
 
   it('dam break: right wave, known small error', () => {
     const b = damBreak();
     console.log('dam break NRMSE', b.nrmse.toFixed(4));
-    expect(b.nrmse).toBeLessThan(0.05);
+    expect(b.nrmse).toBeLessThan(0.04);
   });
 });

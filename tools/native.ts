@@ -17,7 +17,7 @@ export interface NativeJob {
   gradient?: boolean;
   probes?: number[];
   snaps?: number[];
-  alpha?: number; theta?: number; frMax?: number; hEps?: number; dtMax?: number;
+  alpha?: number; theta?: number; frMax?: number; hEps?: number; dtMax?: number; adv?: number;
 }
 export interface NativeResult {
   J: number;
@@ -35,7 +35,7 @@ export function runNative(j: NativeJob): NativeResult {
   const head = new ArrayBuffer(72), dv = new DataView(head);
   [0x444c4644, j.nx, j.ny, links.length, j.rain.length, j.gradient ? 1 : 0, probes.length, snaps.length]
     .forEach((v, i) => dv.setInt32(4 * i, v, true));
-  [j.dx, j.tEnd, j.theta ?? 0.8, j.frMax ?? 1, j.hEps ?? 1e-4, j.alpha ?? 0.5, j.dtMax ?? 5, j.curves.step, j.rainStep, 0]
+  [j.dx, j.tEnd, j.theta ?? 1, j.frMax ?? 2, j.hEps ?? 1e-4, j.alpha ?? 0.5, j.dtMax ?? 5, j.curves.step, j.rainStep, j.adv ?? 5]
     .forEach((v, i) => dv.setFloat32(32 + 4 * i, v, true));
   const f32 = (a: ArrayLike<number>) => Buffer.from(Float32Array.from(a).buffer);
   const raw = (a: Float32Array) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
@@ -50,6 +50,7 @@ export function runNative(j: NativeJob): NativeResult {
   try {
     writeFileSync(join(dir, 'in'), Buffer.concat([
       Buffer.from(head), f32(j.curves.home), f32(j.curves.business), raw(j.grid.z), raw(j.grid.n), raw(j.grid.f), raw(wr), raw(wb),
+      raw(j.grid.rainMap ?? new Float32Array(m).fill(1)),
       Buffer.from(j.grid.outlet), Buffer.from(lb), f32(j.rain), Buffer.from(Int32Array.from(probes).buffer), f32(snaps),
     ]));
     execFileSync(EXE, [join(dir, 'in'), join(dir, 'out')], { stdio: ['ignore', 'inherit', 'inherit'] });

@@ -4,21 +4,24 @@
  * This is the "ground truth" copy of the numerics. The GPU solver in gpu.ts must agree
  * with it, and the tests check that it does. It is written for clarity, not speed.
  *
- * FORWARD MODEL
- *   2D local inertial shallow water equations on a staggered grid
- *   (Bates et al. 2010; de Almeida et al. 2012; de Almeida & Bates 2013):
+ * FORWARD MODEL: the 2D shallow water equations on a staggered grid. Depth h lives in cells,
+ * unit discharge q and velocity u on faces. The pressure, friction and depth terms follow the
+ * local inertial scheme (Bates et al. 2010; de Almeida et al. 2012); the advection term is a
+ * momentum-conserving upwind form (Stelling & Duinmeijer 2003), as in SFINCS (Leijnse et al.
+ * 2021). For an x face between cells L and R:
  *
  *     hf  = max(eta_L, eta_R) - max(z_L, z_R)                       depth that can flow
- *     q*  = [ theta q + (1-theta)/2 (q_- + q_+) - g dt hf dEta/dx ]    (flowing neighbours only)
- *           / [ 1 + g dt n^2 |q| / hf^(7/3) ]                       momentum + friction
+ *     A   = -[ d(qx ux)/dx + d(qy ux)/dy ], upwind, |A| <= a hf     advection
+ *     q*  = [ q + dt A - g dt hf dEta/dx ]
+ *           / [ 1 + g dt n^2 |q| / hf^(7/3) ]                       pressure + friction
  *     q'  = clamp(q*, +/- Fr hl sqrt(g hl)),  hl = min(hf, h_up)    Froude limiter
+ *     u'  = q' / hf
  *     h'  = max( h + dt (rain + links - div q') - f dt, 0 )         mass + infiltration
  *
- * ADJOINT MODEL
- *   The exact discrete adjoint of the lines above, differentiated by hand and run
- *   backwards in time. It answers "how much does the damage J change if one more cubic
- *   metre of water appears in this cell at this moment?" for every cell and every moment,
- *   at the cost of a few forward runs instead of one run per cell.
+ * ADJOINT MODEL: the exact discrete adjoint of the lines above, differentiated by hand and run
+ * backwards in time. It answers "how much does the damage J change if one more cubic metre of
+ * water appears in this cell at this moment?" for every cell and every moment, at the cost of
+ * a few forward runs instead of one run per cell.
  *
  * Index convention: cell (i,j) -> k = j*nx + i. qx[k] is the flux through the face between
  * (i,j) and (i+1,j); qy[k] through the face between (i,j) and (i,j+1). Domain edges are walls;
@@ -28,15 +31,20 @@
 export const G = 9.81;
 
 export interface Numerics {
-  /** flux smoothing weight, 1 = none (de Almeida et al. 2012) */
+  /** weight on a face's own discharge; the rest is shared with flowing neighbours (1 = none) */
   theta: number;
   /** maximum Froude number allowed on a face */
   frMax: number;
   /** faces with less water than this do not flow (m) */
   hEps: number;
+  /** cap on the advection term, m/s2 (0 turns advection off: the local inertial model) */
+  adv: number;
 }
 
-export const DEFAULT_NUMERICS: Numerics = { theta: 0.8, frMax: 1.0, hEps: 1e-4 };
+export const DEFAULT_NUMERICS: Numerics = { theta: 1, frMax: 2, hEps: 1e-4, adv: 5 };
+
+/** Advection fades in between these depths: thin films on slopes are ruled by friction. */
+const ADV_H0 = 0.01, ADV_H1 = 0.05;
 
 /** A pipe, culvert or low-level dam outlet joining two cells. */
 export interface Link {
@@ -60,6 +68,8 @@ export interface Terrain {
   n: Float64Array;
   /** infiltration (or sink) capacity, m/s */
   f: Float64Array;
+  /** local rain relative to the storm's rate (default 1) */
+  rainMap?: Float64Array;
   /** 1 where water leaves the model */
   outlet: Uint8Array;
   links?: Link[];
@@ -69,49 +79,81 @@ export interface State {
   h: Float64Array;
   qx: Float64Array;
   qy: Float64Array;
+  ux: Float64Array;
+  uy: Float64Array;
 }
 
 export function zeroState(t: Terrain): State {
   const m = t.nx * t.ny;
-  return { h: new Float64Array(m), qx: new Float64Array(m), qy: new Float64Array(m) };
+  const a = () => new Float64Array(m);
+  return { h: a(), qx: a(), qy: a(), ux: a(), uy: a() };
 }
 
-const cloneState = (s: State): State => ({ h: s.h.slice(), qx: s.qx.slice(), qy: s.qy.slice() });
+const cloneState = (s: State): State => ({
+  h: s.h.slice(), qx: s.qx.slice(), qy: s.qy.slice(), ux: s.ux.slice(), uy: s.uy.slice(),
+});
 
 /** Softens the square root of the link equation near zero head so it stays differentiable. */
 const LINK_SOFT = 0.02;
 
-/** Flow through one face and, optionally, its partial derivatives. */
-interface FacePartials {
-  q: number;
-  dhL: number;
-  dhR: number;
-  dq0: number;
-  dqm: number;
-  dqp: number;
-  dc: number;
+/** Everything one face needs to know. "m"/"p": previous/next face along the flow direction. */
+interface FaceIn {
+  hL: number; hR: number; dz: number; n: number;
+  q0: number; qm: number; qp: number;
+  u0: number; um: number; up: number;
+  /** mean cross discharge through the two faces on the high side and on the low side */
+  vT: number; vB: number;
+  /** velocity (same component) on the faces alongside, high side and low side */
+  uT: number; uB: number;
 }
 
-function face(
-  hL: number, hR: number, zL: number, zR: number,
-  q0: number, qm: number, qp: number, c: number,
-  n: number, dt: number, dx: number, p: Numerics, out: FacePartials,
-): void {
-  out.q = out.dhL = out.dhR = out.dq0 = out.dqm = out.dqp = out.dc = 0;
-  const dz = zR - zL; // differences, not levels: keeps the 32-bit GPU copy accurate
+/** New discharge and velocity, and the partial derivatives of the discharge. */
+interface FaceOut {
+  q: number; u: number; hf: number;
+  dhL: number; dhR: number; dfL: number; dfR: number;
+  dq0: number; dqm: number; dqp: number;
+  du0: number; dum: number; dup: number;
+  dvT: number; dvB: number; duT: number; duB: number;
+}
+const newOut = (): FaceOut => ({
+  q: 0, u: 0, hf: 0, dhL: 0, dhR: 0, dfL: 0, dfR: 0, dq0: 0, dqm: 0, dqp: 0,
+  du0: 0, dum: 0, dup: 0, dvT: 0, dvB: 0, duT: 0, duB: 0,
+});
+
+function face(f: FaceIn, dt: number, dx: number, p: Numerics, o: FaceOut): void {
+  for (const k in o) o[k as keyof FaceOut] = 0;
+  const { hL, hR, dz, q0, qm, qp, u0, um, up, vT, vB, uT, uB } = f;
+  // Differences, not levels: keeps the 32-bit GPU copy accurate.
   const left = hL - hR - dz >= 0;
   const hf = left ? hL - Math.max(dz, 0) : hR - Math.max(-dz, 0);
   if (hf <= p.hEps) return;
-  const dfL = left ? 1 : 0, dfR = left ? 0 : 1;
-  const s = dz + hR - hL;
-  const gdt = G * dt;
+  o.hf = hf;
+  o.dfL = left ? 1 : 0;
+  o.dfR = left ? 0 : 1;
+  const s = dz + hR - hL, gdt = G * dt;
+
+  // Advection: momentum carried in through the four sides of the face's control volume.
+  const Fw = 0.5 * (qm + q0), Fe = 0.5 * (q0 + qp);
+  const uw = Fw > 0 ? um : u0, ue = Fe > 0 ? u0 : up;
+  const ub = vB > 0 ? uB : u0, ut = vT > 0 ? u0 : uT;
+  const raw = (Fw * uw - Fe * ue + vB * ub - vT * ut) / dx;
+  const ramp = Math.min(Math.max((hf - ADV_H0) / (ADV_H1 - ADV_H0), 0), 1);
+  const dRamp = hf > ADV_H0 && hf < ADV_H1 ? 1 / (ADV_H1 - ADV_H0) : 0;
+  const lim = p.adv * hf;
+  const capped = Math.abs(raw) > lim;
+  const val = capped ? Math.sign(raw) * lim : raw;
+  const adv = val * ramp;
+  const dAdv = val * dRamp + (capped ? Math.sign(raw) * p.adv * ramp : 0);
+  const r = capped ? 0 : ramp / dx;
+
   // Smooth only with neighbours that are flowing. A dry or walled face (q exactly 0) would
   // otherwise act as a brake on every wet edge, an error that no grid refinement removes.
   const w = 0.5 * (1 - p.theta), wm = qm !== 0 ? w : 0, wp = qp !== 0 ? w : 0;
-  const num = (1 - wm - wp) * q0 + wm * qm + wp * qp - (gdt / dx) * hf * s;
+  const num = (1 - wm - wp) * q0 + wm * qm + wp * qp - (gdt / dx) * hf * s + dt * adv;
+  const c = 0.5 * (vT + vB);
   const m = Math.sqrt(q0 * q0 + c * c + 1e-20);
   const hp = Math.pow(hf, -7 / 3);
-  const k = gdt * n * n;
+  const k = gdt * f.n * f.n;
   const den = 1 + k * m * hp;
   const qs = num / den;
 
@@ -122,23 +164,29 @@ function face(
   if (Math.abs(qs) > cap) {
     const sg = Math.sign(qs);
     const d = sg * 1.5 * p.frMax * Math.sqrt(G * hl);
-    out.q = sg * cap;
-    if (useUp) {
-      if (qs > 0) out.dhL = d; else out.dhR = d;
-    } else {
-      out.dhL = d * dfL;
-      out.dhR = d * dfR;
-    }
+    o.q = sg * cap;
+    o.u = o.q / hf;
+    o.dhL = useUp ? (qs > 0 ? d : 0) : d * o.dfL;
+    o.dhR = useUp ? (qs > 0 ? 0 : d) : d * o.dfR;
     return;
   }
-  const fr = (qs / den) * k * m * (7 / 3) * hp / hf; // d(-friction)/dhf
-  out.q = qs;
-  out.dhL = (-(gdt / dx) * (dfL * s - hf)) / den + fr * dfL;
-  out.dhR = (-(gdt / dx) * (dfR * s + hf)) / den + fr * dfR;
-  out.dq0 = (1 - wm - wp) / den - ((qs / den) * k * hp * q0) / m;
-  out.dqm = wm / den;
-  out.dqp = wp / den;
-  out.dc = -((qs / den) * k * hp * c) / m;
+  o.q = qs;
+  o.u = qs / hf;
+  const dhf = (qs / den) * k * m * (7 / 3) * hp / hf + (dt * dAdv) / den; // friction + advection
+  o.dhL = (-(gdt / dx) * (o.dfL * s - hf)) / den + dhf * o.dfL;
+  o.dhR = (-(gdt / dx) * (o.dfR * s + hf)) / den + dhf * o.dfR;
+  const g = (dt * r) / den;
+  const fr = ((qs / den) * k * hp) / m;
+  o.dq0 = (1 - wm - wp) / den - fr * q0 + 0.5 * g * (uw - ue);
+  o.dqm = wm / den + 0.5 * g * uw;
+  o.dqp = wp / den - 0.5 * g * ue;
+  o.du0 = g * (Math.min(Fw, 0) - Math.max(Fe, 0) + Math.min(vB, 0) - Math.max(vT, 0));
+  o.dum = g * Math.max(Fw, 0);
+  o.dup = -g * Math.min(Fe, 0);
+  o.duB = g * Math.max(vB, 0);
+  o.duT = -g * Math.min(vT, 0);
+  o.dvB = g * ub - 0.5 * fr * c;
+  o.dvT = -g * ut - 0.5 * fr * c;
 }
 
 /** Link discharge (m3/s, positive a -> b) and its partial derivatives. */
@@ -170,13 +218,13 @@ function linkFlow(l: Link, z: Float64Array, h: Float64Array, dt: number, dx: num
 export function step(
   t: Terrain, s: State, dt: number, rain: number, p: Numerics = DEFAULT_NUMERICS, src?: Float64Array,
 ): State {
-  const { nx, ny, dx, z, n, f, outlet } = t;
+  const { nx, ny, dx, z, f, outlet } = t;
   const m = nx * ny;
-  const o = zeroState(t);
-  const fp: FacePartials = { q: 0, dhL: 0, dhR: 0, dq0: 0, dqm: 0, dqp: 0, dc: 0 };
-  forEachFace(t, s, (k, r, isX, q0, qm, qp, c) => {
-    face(s.h[k], s.h[r], z[k], z[r], q0, qm, qp, c, 0.5 * (n[k] + n[r]), dt, dx, p, fp);
-    (isX ? o.qx : o.qy)[k] = fp.q;
+  const o = zeroState(t), fo = newOut();
+  forEachFace(t, s, (k, _r, isX, fi) => {
+    face(fi, dt, dx, p, fo);
+    (isX ? o.qx : o.qy)[k] = fo.q;
+    (isX ? o.ux : o.uy)[k] = fo.u;
   });
   const dhLink = new Float64Array(m);
   for (const l of t.links ?? []) {
@@ -189,40 +237,44 @@ export function step(
       const k = j * nx + i;
       if (outlet[k]) continue; // h' = 0: water has left the model
       const div = o.qx[k] - (i > 0 ? o.qx[k - 1] : 0) + o.qy[k] - (j > 0 ? o.qy[k - nx] : 0);
-      const hs = s.h[k] + dt * (rain + (src ? src[k] : 0)) - (dt / dx) * div + dhLink[k];
+      const fall = rain * (t.rainMap ? t.rainMap[k] : 1) + (src ? src[k] : 0);
+      const hs = s.h[k] + dt * fall - (dt / dx) * div + dhLink[k];
       o.h[k] = Math.max(hs - f[k] * dt, 0);
     }
   return o;
 }
 
-type FaceFn = (
-  k: number, r: number, isX: boolean, q0: number, qm: number, qp: number, c: number,
-) => void;
+type FaceFn = (k: number, r: number, isX: boolean, f: FaceIn) => void;
 
-/** Visits every interior face with its along-flow neighbours and mean cross flux. */
+/** Visits every interior face with the values around it. k and r are the cells it joins. */
 function forEachFace(t: Terrain, s: State, fn: FaceFn): void {
-  const { nx, ny } = t;
-  const { qx, qy } = s;
+  const { nx, ny, z, n } = t;
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i;
-      if (i < nx - 1) {
-        const c = 0.25 * (qy[k] + qy[k + 1] + (j > 0 ? qy[k - nx] + qy[k - nx + 1] : 0));
-        fn(k, k + 1, true, qx[k], i > 0 ? qx[k - 1] : 0, qx[k + 1], c);
-      }
-      if (j < ny - 1) {
-        const c = 0.25 * (qx[k] + qx[k + nx] + (i > 0 ? qx[k - 1] + qx[k + nx - 1] : 0));
-        fn(k, k + nx, false, qy[k], j > 0 ? qy[k - nx] : 0, qy[k + nx], c);
+      for (const isX of [true, false]) {
+        if (isX ? i === nx - 1 : j === ny - 1) continue;
+        const a = isX ? 1 : nx, b = isX ? nx : 1; // steps along and across the flow
+        const q = isX ? s.qx : s.qy, u = isX ? s.ux : s.uy, v = isX ? s.qy : s.qx;
+        const low = isX ? i > 0 : j > 0; // is there a previous face along the flow?
+        const under = isX ? j > 0 : i > 0; // is there a face alongside, low side?
+        const over = isX ? j < ny - 1 : i < nx - 1;
+        fn(k, k + a, isX, {
+          hL: s.h[k], hR: s.h[k + a], dz: z[k + a] - z[k], n: 0.5 * (n[k] + n[k + a]),
+          q0: q[k], qm: low ? q[k - a] : 0, qp: q[k + a],
+          u0: u[k], um: low ? u[k - a] : 0, up: u[k + a],
+          vT: 0.5 * (v[k] + v[k + a]), vB: under ? 0.5 * (v[k - b] + v[k - b + a]) : 0,
+          uT: over ? u[k + b] : 0, uB: under ? u[k - b] : 0,
+        });
       }
     }
 }
 
 /** One step of the discrete adjoint: maps sensitivities after the step to before it. */
 export function adjointStep(
-  t: Terrain, s: State, after: State, adj: State, dt: number,
-  p: Numerics = DEFAULT_NUMERICS,
+  t: Terrain, s: State, after: State, adj: State, dt: number, p: Numerics = DEFAULT_NUMERICS,
 ): { before: State; dSource: Float64Array; dInfil: Float64Array } {
-  const { nx, ny, dx, z, n, outlet } = t;
+  const { nx, ny, dx, z, outlet } = t;
   const m = nx * ny;
   const b = zeroState(t);
   // Reverse of the mass update. a = sensitivity of J to the pre-infiltration depth.
@@ -236,31 +288,39 @@ export function adjointStep(
     b.h[l.b] += w * db;
   }
   // Reverse of the momentum update.
-  const fp: FacePartials = { q: 0, dhL: 0, dhR: 0, dq0: 0, dqm: 0, dqp: 0, dc: 0 };
-  forEachFace(t, s, (k, r, isX, q0, qm, qp, c) => {
-    const mu = (isX ? adj.qx : adj.qy)[k] + (dt / dx) * (a[r] - a[k]);
-    if (mu === 0) return;
-    face(s.h[k], s.h[r], z[k], z[r], q0, qm, qp, c, 0.5 * (n[k] + n[r]), dt, dx, p, fp);
-    b.h[k] += mu * fp.dhL;
-    b.h[r] += mu * fp.dhR;
-    const along = isX ? b.qx : b.qy, cross = isX ? b.qy : b.qx;
+  const o = newOut();
+  forEachFace(t, s, (k, r, isX, fi) => {
+    const lu = (isX ? adj.ux : adj.uy)[k];
+    const lq = (isX ? adj.qx : adj.qy)[k] + (dt / dx) * (a[r] - a[k]);
+    if (lq === 0 && lu === 0) return;
+    face(fi, dt, dx, p, o);
+    if (o.hf === 0) return;
+    const mu = lq + lu / o.hf; // u' = q'/hf passes its sensitivity on to q' and to hf
+    const e = (-lu * o.u) / o.hf;
+    b.h[k] += mu * o.dhL + e * o.dfL;
+    b.h[r] += mu * o.dhR + e * o.dfR;
+    const i = k % nx, j = Math.floor(k / nx);
     const st = isX ? 1 : nx, sc = isX ? nx : 1;
-    const first = isX ? k % nx === 0 : k < nx;
-    const firstCross = isX ? k < nx : k % nx === 0;
-    along[k] += mu * fp.dq0;
-    if (!first) along[k - st] += mu * fp.dqm;
-    along[k + st] += mu * fp.dqp;
-    const w = 0.25 * mu * fp.dc;
-    cross[k] += w;
-    cross[k + st] += w;
-    if (!firstCross) {
-      cross[k - sc] += w;
-      cross[k - sc + st] += w;
+    const low = isX ? i > 0 : j > 0, under = isX ? j > 0 : i > 0, over = isX ? j < ny - 1 : i < nx - 1;
+    const Q = isX ? b.qx : b.qy, U = isX ? b.ux : b.uy, V = isX ? b.qy : b.qx;
+    Q[k] += mu * o.dq0;
+    U[k] += mu * o.du0;
+    Q[k + st] += mu * o.dqp;
+    U[k + st] += mu * o.dup;
+    if (low) {
+      Q[k - st] += mu * o.dqm;
+      U[k - st] += mu * o.dum;
     }
+    V[k] += 0.5 * mu * o.dvT;
+    V[k + st] += 0.5 * mu * o.dvT;
+    if (under) {
+      V[k - sc] += 0.5 * mu * o.dvB;
+      V[k - sc + st] += 0.5 * mu * o.dvB;
+      U[k - sc] += mu * o.duB;
+    }
+    if (over) U[k + sc] += mu * o.duT;
   });
-  const dSource = a.map((v) => v * dt);
-  const dInfil = a.map((v) => -v * dt);
-  return { before: b, dSource, dInfil };
+  return { before: b, dSource: a.map((v) => v * dt), dInfil: a.map((v) => -v * dt) };
 }
 
 export interface Storm {
@@ -340,7 +400,7 @@ export function gradient(
     const a = adjointStep(t, st[i], st[i + 1], adj, storm.dts?.[i] ?? storm.dt, p);
     for (let k = 0; k < m; k++) {
       grad.source[k] += a.dSource[k];
-      grad.rain[k] += a.dSource[k] * rate;
+      grad.rain[k] += a.dSource[k] * rate * (t.rainMap ? t.rainMap[k] : 1);
       grad.infil[k] += a.dInfil[k];
     }
     adj = a.before;
