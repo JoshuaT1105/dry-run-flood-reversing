@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Rehearse a flood on a real town, then find the cheapest places to dig to stop it.",
+  "description": "Rehearse a flood on a real town, then find where extra rain does the most damage and which small dams would help.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
