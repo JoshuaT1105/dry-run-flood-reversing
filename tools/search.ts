@@ -2,14 +2,14 @@
  * Looks for the dams that save the most for a budget, on the 8 m grid and the 2016 storm.
  *   node tools/search.ts --budget 40 --minutes 120 --out plan.json [--from plan.json|cheapest]
  *
- * 1. Find every dam the ground allows, and keep those that also fit on the 4 m grid.
+ * 1. Find every dam the ground allows, and keep those that also fit on the 4 m grid, on the same stream.
  * 2. Build up: a backward run through the present plan prices every site left. The most promising are
  *    built, the whole storm is run again for each, and the one that saves most per dollar stays. Each trial
  *    also corrects the estimates for dams like it nearby, so that a stretch where dams fail is soon left alone.
  * 3. Try to beat it: add, drop or swap a dam, make one taller or shorter, change a pipe. Every try is a
  *    full run. What counts is damage + worth x cost, under the budget, with little new damage anywhere.
  * 4. Put the dams in order, so that any smaller budget gets a sensible plan too.
- * 5. Pick dams by simpler rules for the same money, with pipes sized the same way, for comparison.
+ * 5. Pick dams by simpler rules for the same money, with pipes sized by one backward run, for comparison.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -44,10 +44,11 @@ process.env.OMP_NUM_THREADS = arg('all', '4');
 process.env.OMP_WAIT_POLICY = 'passive';
 
 // ---------------------------------------------------------------- sites
-const found = findSites(s, roads, s.drain), fitFile = CACHE + keyOf('fits') + '.fits';
+const found = findSites(s, roads, s.drain), fitFile = CACHE + keyOf('fits on the same stream') + '.fits';
 if (!existsSync(fitFile)) {
   const f = town(4, storm), r4 = roadsOf(f.s);
-  writeFileSync(fitFile, JSON.stringify(found.filter((q) => place(wish(q, 1, s, rows), f.s, f.rows, r4)).map((q) => q.id)));
+  // Near a meeting of streams a dam could land on the bigger one. Then the land draining to it gives it away.
+  writeFileSync(fitFile, JSON.stringify(found.filter((q) => { const p = place(wish(q, 1, s, rows), f.s, f.rows, r4); return p && Math.abs(Math.log(p.hectares / q.hectares)) < 0.5; }).map((q) => q.id)));
 }
 const fits = new Set(JSON.parse(readFileSync(fitFile, 'utf8')) as string[]), all = found.filter((q) => fits.has(q.id)), byId = new Map(all.map((q) => [q.id, q]));
 const places = new Set(all.map((q) => q.cell)).size;
@@ -71,13 +72,15 @@ const budget = Number(arg('budget', '40')) * M, end = performance.now() + Number
 const worth = Number(arg('worth', '0.05'));
 let now: Pick[] = [], have: Outcome = { usd: bare, worse: 0 };
 const tell = (what: string) => console.log(`${what}: ${now.length} dams, $${(cost(now) / M).toFixed(1)}M, damage $${(have.usd / M).toFixed(2)}M of ${(bare / M).toFixed(2)}, new harm $${(have.worse / 1000).toFixed(0)}k  [${tries.size} runs, ${backs} back]`);
-const file = (extra: object = {}) => writeFileSync(out, JSON.stringify({ storm: '2016', res: 8, start: bare, damage: have.usd, places, dams: all.length, floods: tries.size, backs, tries: [...tries], picks: now.map((w) => wish(byId.get(w.id)!, w.cda, s, rows)), ...extra }, null, 1));
+const file = (extra: object = {}) => writeFileSync(out, JSON.stringify({ storm: '2016', res: 8, start: bare, damage: have.usd, places, dams: all.length, floods: tries.size, backs, tries: [...tries], taught, picks: now.map((w) => wish(byId.get(w.id)!, w.cda, s, rows)), ...extra }, null, 1));
 
 /** What the trial floods have taught so far: real saving over estimated saving, at each place tried. */
-const lessons: { x: number; y: number; volume: number; ratio: number }[] = [];
+const lessons: { x: number; y: number; volume: number; ratio: number }[] = [], taught: [string, number, number][] = [];
 const spot = (q: { cell: number }) => ({ x: (q.cell % s.nx) * s.dx, y: Math.floor(q.cell / s.nx) * s.dx });
 function learn(id: string, guessed: number, real: number): void {
-  const q = byId.get(id)!;
+  const q = byId.get(id);
+  if (!q) return; // from an earlier run with other sites
+  taught.push([id, Math.round(guessed), Math.round(real)]);
   if (guessed > 0) lessons.push({ ...spot(q), volume: q.volume, ratio: Math.min(2, Math.max(0, real / guessed)) });
 }
 /** How much of an estimate to believe: 0.6 where nothing is known, else what dams like it nearby really did. */
@@ -119,7 +122,8 @@ const byVolume = [...all].sort((a, b) => b.volume / b.cost - a.volume / a.cost);
 const from = arg('from', '');
 if (from === 'cheapest') { now = sized(fill(byVolume, budget)); have = await run(now); tell('start from the cheapest storage'); }
 else if (from) {
-  const j = JSON.parse(readFileSync(from, 'utf8')) as { picks: Wish[]; tries?: string[]; backs?: number };
+  const j = JSON.parse(readFileSync(from, 'utf8')) as { picks: Wish[]; tries?: string[]; backs?: number; taught?: [string, number, number][] };
+  j.taught?.forEach((q) => learn(...q));
   j.tries?.forEach((n) => tries.add(n));
   backs += j.backs ?? 0;
   now = j.picks.filter((p) => { if (!byId.has(p.id)) console.log(`no such dam any more: ${p.id}`); return byId.has(p.id); }).map((p) => ({ id: p.id, cda: p.cda }));
@@ -200,6 +204,14 @@ if (!process.argv.includes('--no-order')) {
   while (left.length > 1) {
     const tries = await Promise.all(left.map(async (w, i) => { const l = left.filter((_, j) => j !== i), o = await run(l); return { w, l, o, lost: (o.usd - at) / byId.get(w.id)!.cost }; }));
     const least = tries.reduce((a, b) => (b.lost < a.lost ? b : a));
+    // Dams built later can take the work of an earlier one. If it no longer pays its share, it goes for good.
+    if (!order.length && least.lost < worth && least.o.worse <= MAX_HARM) {
+      now = left = least.l;
+      have = least.o;
+      at = have.usd;
+      tell(`${least.w.id} no longer pays and is dropped`);
+      continue;
+    }
     order.unshift(least.w);
     left = least.l;
     at = least.o.usd;
