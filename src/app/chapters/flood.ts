@@ -25,7 +25,7 @@ export function floodChapter(app: App): Chapter {
     cost.replaceChildren(usd(app.costAt(flood.head, m)), h('small', {}, 'in the model so far'));
   };
   player.onTime = show;
-  deep.replaceChildren(`${deepest.toFixed(1)} m`, h('small', {}, `${feet(deepest)}, lower Main Street`));
+  deep.replaceChildren(`${deepest.toFixed(1)} m`, h('small', {}, `${feet(deepest)}, at the flood's peak`));
 
   void (async () => {
     // Start a little before the streets fill, so the first seconds already move.

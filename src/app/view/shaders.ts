@@ -245,24 +245,22 @@ float noise(vec2 p) {
 void main(void) {
   if (vDepth < 0.02 || uWater <= 0.0) discard;
   vec2 dir = vRun;
-  float s = length(dir);
-  vec2 along = s > 1e-4 ? dir / s : vec2(1.0, 0.0);
-  float speed = sqrt(clamp(s, 0.0, 0.25)) * 2.0;
-  // Ripples stretched along the flow, carried downstream in two overlapping phases.
-  vec2 uv = vec2(dot(vMap, along), dot(vMap, vec2(-along.y, along.x)));
-  float eps = 0.35, n0 = 0.0, nx = 0.0, ny = 0.0, foam = 0.0;
+  float s = length(dir), speed = sqrt(clamp(s, 0.0, 0.25)) * 2.0;
+  // Ripples carried downstream in two overlapping phases. The pattern stays fixed to the map and only
+  // slides, so it holds together where the current turns.
+  vec2 slide = dir / (s + 0.01) * (0.4 + 2.6 * speed);
+  float eps = 0.35, nx = 0.0, ny = 0.0, foam = 0.0;
   for (int k = 0; k < 2; k++) {
     float ph = fract(uTime * 0.35 + 0.5 * float(k)), wt = 1.0 - abs(2.0 * ph - 1.0);
-    vec2 q = vec2(uv.x * 0.16 - ph * (1.0 + 5.0 * speed), uv.y * 0.42) + 17.0 * float(k);
+    vec2 q = vMap * 0.24 - slide * (ph - 0.5) + 17.0 * float(k);
     float a = noise(q) + 0.5 * noise(q * 2.3);
-    n0 += wt * a;
     nx += wt * (noise(q + vec2(eps, 0.0)) + 0.5 * noise(q * 2.3 + vec2(eps, 0.0)) - a);
     ny += wt * (noise(q + vec2(0.0, eps)) + 0.5 * noise(q * 2.3 + vec2(0.0, eps)) - a);
     foam += wt * smoothstep(0.98, 1.35, a);
   }
   vec3 view = normalize(uEye - vW);
-  float far = clamp(900.0 / length(uEye - vW), 0.0, 1.0);
-  vec2 g = (along * nx + vec2(-along.y, along.x) * ny) * (0.25 + 0.7 * speed) * far;
+  float far = clamp(900.0 / length(uEye - vW), 0.0, 1.0) * clamp(2.4 / (fwidth(vMap.x) + fwidth(vMap.y)), 0.0, 1.0);  // no ripples finer than a pixel
+  vec2 g = vec2(nx, ny) * (0.25 + 0.7 * speed) * far;
   vec3 n = normalize(vec3(-g.x + dir.x * 0.6, 1.0, g.y - dir.y * 0.6));
   float deep = 1.0 - exp(-vDepth * 0.85);
   vec3 c = mix(vec3(0.330, 0.560, 0.565), vec3(0.020, 0.170, 0.215), deep);
