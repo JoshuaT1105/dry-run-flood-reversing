@@ -100,6 +100,7 @@ for (let k = 0; k < s.nx * s.ny; k++)
 console.log(`  rain on the live area ${(fell / 1000).toFixed(0)} thousand m3; still on the ground at the end ${(left / 1000).toFixed(0)}`);
 
 const dump = arg('dump', '');
+out.gauge = { ft: feet(top[1]), at: top[0], over: over ? over[0] : null };
 if (dump) {
   mkdirSync(dump, { recursive: true });
   writeFileSync(`${dump}/meta.json`, JSON.stringify({ nx: s.nx, ny: s.ny, dx: res, ...out }));

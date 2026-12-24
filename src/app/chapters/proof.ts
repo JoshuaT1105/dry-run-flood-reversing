@@ -28,7 +28,7 @@ export function proofChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Where it is right, and where it is not.'),
-      h('p', {}, 'The model was tuned on the 2016 flood only. The 2018 flood was then run once with the same settings, as a test.'),
+      h('p', {}, 'The model was tuned on the 2016 flood only. The 2018 flood is the test: same settings, and nothing was changed to make it fit.'),
       ...(P ? [
         h('h3', {}, 'Peak flow, July 2016'),
         pairs(flows(2016), 'm³/s', 'Peak flow in 2016, model and record', 200, [0, 50, 100, 150, 200]),
@@ -51,6 +51,7 @@ export function proofChapter(app: App): Chapter {
       h('ul', {},
         h('li', {}, 'Storm drains under the streets. Culverts are cut open to their measured or assumed width, and they never clog.'),
         h('li', {}, 'Cars, debris and moving soil, which blocked bridges and dug holes in both floods.'),
+        h('li', {}, 'One setting, the width of the lower stream, was corrected to fit 2016 after an early 2018 run had been seen. No other setting was.'),
         h('li', {}, `The ground was surveyed in December 2018, after both floods. Some of it had changed.`),
         h('li', {}, 'Dollar damage comes from building size and standard depth curves, not from claims. It is good for comparing plans, not for pricing one shop.'),
         h('li', {}, 'Building a dam also needs land, soil tests, a safety review and the consent of the people who live there.')),

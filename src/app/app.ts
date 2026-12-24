@@ -306,8 +306,8 @@ export class App {
 
   /** The finished bucket map of the 2016 storm. */
   async loadBucket(): Promise<{ map: Uint8Array; facts: BucketFacts; grid: GridFrame }> {
-    const [map, facts, film] = await Promise.all([getBytes('bucket-2016.gzb'), getJson<BucketFacts>('bucket-2016.json'), this.film('back-2016.film')]);
-    return { map, facts, grid: film.head };
+    const [map, facts] = await Promise.all([getBytes('bucket-2016.gzb'), getJson<BucketFacts & GridFrame>('bucket-2016.json')]);
+    return { map, facts, grid: facts };
   }
 
   // ---------------------------------------------------------------- pointer

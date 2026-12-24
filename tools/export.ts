@@ -95,7 +95,7 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
   const rate = (a: number[]) => a.map((v) => v / 3.6e6);
   const r = runNative({
     nx: s.nx, ny: s.ny, dx: res, grid: build(s, s.grid, ponds), rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60, tEnd: minutes * 60,
-    curves: CURVES, gradient: back, snaps, probes: [street, bed], alpha: 0.7,
+    curves: CURVES, gradient: back, snaps, probes: [street, bed], alpha: 0.5,
   });
   // Damage so far at every frame: dollars, and the share of its value each building has lost.
   const top = new Float32Array(s.nx * s.ny), cost: number[] = [], hurt: Record<number, number[]> = {};
@@ -122,8 +122,22 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
   const total = (a: number[]) => a.slice(0, minutes).reduce((q, v) => q + v / 60, 0), mmA = total(storm.a), mmB = total(storm.b);
   const vol = Float32Array.from(s.ground, (_, k) => ((mmA * s.grid.rainMap![k] + mmB * s.grid.rainMapB![k]) / 1000) * res * res);
   const per = (a: Float32Array) => Uint8Array.from(a, (v, k) => (s.active[k] && vol[k] > 0 ? harmByte(v / vol[k]) : 0));
-  film(`back-${id}.film`, head, r.stain.map(per));
-  film(`wave-${id}.film`, head, r.wave.map((a, i) => Uint8Array.from(a, (v, k) => (r.snaps[i][k] > 0.03 ? harmByte(v / (res * res)) : 0))));
+  // The moving pictures of the backward run are kept on 8 m cells to save download; the final map is not.
+  const half = res === 4, nx = half ? Math.ceil(s.nx / 2) : s.nx, ny = half ? Math.ceil(s.ny / 2) : s.ny;
+  const small = (f: (k: number) => number, on: (k: number) => boolean) => {
+    if (!half) return Uint8Array.from(s.ground, (_, k) => (on(k) ? harmByte(f(k)) : 0));
+    const o = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        let sum = 0, n = 0;
+        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const c = 2 * i + a, d = 2 * j + b, k = d * s.nx + c; if (c < s.nx && d < s.ny && on(k)) { sum += Math.max(f(k), 0); n++; } }
+        if (n) o[j * nx + i] = harmByte(sum / n);
+      }
+    return o;
+  };
+  const coarse = { ...head, cols: nx, rows: ny, res: 8 };
+  film(`back-${id}.film`, coarse, r.stain.map((a) => small((k) => a[k] / vol[k], (k) => s.active[k] > 0 && vol[k] > 0)));
+  film(`wave-${id}.film`, coarse, r.wave.map((a, i) => small((k) => a[k] / (res * res), (k) => r.snaps[i][k] > 0.03)));
   save(`bucket-${id}.gzb`, pack(per(r.maps.rain)));
   // For the text: how unequal is it?
   const order = [...r.maps.rain.keys()].filter((k) => s.active[k]).sort((a, b) => r.maps.rain[b] / vol[b] - r.maps.rain[a] / vol[a]);
@@ -134,7 +148,7 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
     harm += r.maps.rain[k];
     if (i % Math.ceil(order.length / 100) === 0) share.push(+(harm / all).toFixed(4));
   });
-  save(`bucket-${id}.json`, JSON.stringify({ damage: r.J, total: all, volume, shareOfHarmByShareOfLand: share }));
+  save(`bucket-${id}.json`, JSON.stringify({ cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res, damage: r.J, total: all, volume, shareOfHarmByShareOfLand: share }));
 }
 
 if (process.argv[1].endsWith('export.ts')) {

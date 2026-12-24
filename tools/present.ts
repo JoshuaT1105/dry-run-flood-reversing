@@ -58,13 +58,13 @@ function place(w: Wish, scene: Scene): Pond | null {
 let baseMax: Float32Array | null = null;
 /** Runs a storm with these ponds, or fetches the kept result. */
 function flood(id: string, ponds: Pond[], label: string): Result {
-  const key = createHash('sha1').update(JSON.stringify([res, id, ponds.map((p) => [p.id, p.crest, +p.cda.toFixed(4)])])).digest('hex').slice(0, 12), file = CACHE + key;
+  const key = createHash('sha1').update(JSON.stringify([res, 0.5, id, ponds.map((p) => [p.id, p.crest, +p.cda.toFixed(4)])])).digest('hex').slice(0, 12), file = CACHE + key;
   if (!existsSync(file + '.json')) {
     const storm = storms[id], t0 = performance.now(), rate = (a: number[]) => a.map((v) => v / 3.6e6);
     setRain(s, rows, storm);
     const r = runNative({
       nx: s.nx, ny: s.ny, dx: res, grid: build(s, s.grid, ponds), rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60,
-      tEnd: Math.min(storm.minutes, id === '2016' ? 145 : 200) * 60, curves: CURVES, alpha: 0.7, probes: [street],
+      tEnd: Math.min(storm.minutes, id === '2016' ? 145 : 200) * 60, curves: CURVES, alpha: 0.5, probes: [street],
     });
     const d = damage(s, r.hMax), hurt: Record<string, number> = {};
     d.share.forEach((v, i) => { if (v > 0.01) hurt[i] = Math.round(100 * v); });

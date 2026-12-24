@@ -1,0 +1,78 @@
+/**
+ * Collects every check the Proof chapter shows into public/data/proof.json. Nothing is typed in by hand.
+ *   node tools/validate.ts --storm 2016 --res 4 --dump out/v16 && node tools/validate.ts --storm 2018 --res 4 --dump out/v18
+ *   node tests/browser/run.mjs > out/gpu.txt
+ *   node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { gradient, run } from '../src/solver/reference.ts';
+import { HUDSON_GAUGE } from '../src/town/records.ts';
+import { readStorms } from '../src/town/storms.ts';
+import { rng, town as testTown } from '../tests/scenes.ts';
+import { json } from './load.ts';
+import { town } from './plan.ts';
+import { record } from './sites.ts';
+
+const arg = (k: string, d: string) => {
+  const i = process.argv.indexOf('--' + k);
+  return i < 0 ? d : process.argv[i + 1];
+};
+interface Dump { J: number; flows: { name: string; model: number; seen: number | null; at: number }[]; depths: { place: string; model: number; seen: number; note: string }[]; gauge: { ft: number; at: number; over: number | null } }
+const read = (dir: string) => JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8')) as Dump;
+const storms = readStorms(json('storms.json')), v = { 2016: read(arg('v16', '')), 2018: read(arg('v18', '')) };
+const clock = (id: string, sec: number) => {
+  const m = Math.round(storms[id].startMinute + sec / 60), h = Math.floor(m / 60) % 24;
+  return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+};
+
+const flows = ([2016, 2018] as const).flatMap((year) => v[year].flows.filter((f) => f.seen).map((f) => ({ name: f.name, year, model: f.model, seen: f.seen! })));
+const depths = v[2016].depths.map(({ place, model, seen, note }) => ({ place, model, seen, note }));
+const timing = [
+  { what: 'Hudson Branch gauge, highest level 2016, ft', model: v[2016].gauge.ft.toFixed(1), seen: HUDSON_GAUGE.peakFt2016.toFixed(1) },
+  { what: 'Hudson Branch gauge, highest level 2018, ft', model: v[2018].gauge.ft.toFixed(1), seen: HUDSON_GAUGE.peakFt2018.toFixed(1) },
+  { what: 'Time of that level in 2018', model: clock('2018', v[2018].gauge.at), seen: '5:53 pm' },
+];
+
+// Extra water in single cells, small town, double precision: backward run against re-running.
+const { t, storm, dmg } = testTown(), g = gradient(t, storm, dmg), m = t.nx * t.ny, r = rng(3);
+let worst = 0, checked = 0;
+for (let c = 0; c < 200 && checked < 12; c++) {
+  const k = Math.floor(r() * m);
+  if (Math.abs(g.grad.source[k]) < 1e6) continue;
+  const e = 1e-9, f = (s: number) => { const src = new Float64Array(m); src[k] = s; return run(t, storm, dmg, false, undefined, undefined, src).J; };
+  worst = Math.max(worst, Math.abs((f(e) - f(-e)) / (2 * e) / g.grad.source[k] - 1));
+  checked++;
+}
+const d = Float64Array.from({ length: m }, () => r() / 3.6e6), gd = d.reduce((s, q, k) => s + q * g.grad.source[k], 0);
+const miss = [2.5e-2, 1.25e-2].map((e) => Math.abs(run(t, storm, dmg, false, undefined, undefined, d.map((q) => q * e)).J - g.J - e * gd)), rate = Math.log2(miss[0] / miss[1]);
+console.log(`single cells: worst ${(100 * worst).toFixed(4)}% of ${checked}; Taylor rate ${rate.toFixed(2)}`);
+
+// The whole real town: a little more and a little less rain everywhere.
+const s16 = storms['2016'], T = town(8, s16), base = record(T.s, s16, T.s.grid, [], true), eps = 0.003, x = T.s.grid;
+let total = 0; // dJ for a unit change of scale: the two rain maps times their price
+for (let k = 0; k < base.maps.rain.length; k++) total += base.maps.rain[k];
+const up = record(T.s, s16, x, [], false, 1 + eps).J - base.J, down = record(T.s, s16, x, [], false, 1 - eps).J - base.J;
+console.log(`whole town: backward ${(eps * total).toFixed(0)}, +${up.toFixed(0)}, ${down.toFixed(0)}`);
+
+const gpu = JSON.parse(readFileSync(arg('gpu', ''), 'utf8').replace(/^[^{]*/, '').replace(/}[^}]*$/, '}')) as { peak: { rel: number }; source: { rel: number } };
+const usd = (q: number) => `$${Math.round(Math.abs(q) / 1000)},000`, pct = (q: number) => (100 * q < 0.01 ? 'under 0.01%' : `${(100 * q).toFixed(100 * q < 0.1 ? 3 : 2)}%`);
+const tests = [
+  { name: `Price of water in ${checked} single cells of a test town, backward run against re-running the flood: worst difference`, result: pct(worst) },
+  { name: 'Halve the change, and the leftover error should fall 4 times: it falls', result: `${(2 ** rate).toFixed(1)} times` },
+  { name: `${100 * eps}% more rain on the real valley: backward run says damage rises by ${usd(eps * total)}. Re-running the flood says`, result: usd(up) },
+  { name: `${100 * eps}% less rain: backward run says damage falls by ${usd(eps * total)}. Re-running says`, result: usd(down) },
+  { name: 'Water depths, graphics card against slow double-precision code: difference', result: pct(gpu.peak.rel) },
+  { name: 'Water prices, graphics card against slow double-precision code: difference', result: pct(gpu.source.rel) },
+];
+
+const off = (f: { model: number; seen: number }) => f.model / f.seen - 1, by = flows.filter((f) => f.year === 2018), low = by.filter((f) => off(f) < -0.25).length;
+const err = depths.reduce((a, q) => a + Math.abs(q.model - q.seen), 0) / depths.length, bias = depths.reduce((a, q) => a + q.model - q.seen, 0) / depths.length;
+const list = by.map((f) => `${f.name} ${Math.abs(Math.round(100 * off(f)))}% ${off(f) < 0 ? 'low' : 'high'}`).join(', ');
+const out = {
+  flows, depths, timing, tests,
+  verdict2018: `In 2018 the model carries ${low === by.length ? 'too little water on every branch' : low ? `too little water on ${low} of ${by.length} branches` : 'flows inside the uncertainty of the records'}: ${list}. The highest water comes at ${timing[2].model}; the gauge says ${timing[2].seen}.`,
+  verdictDepths: `On average the model is ${err.toFixed(1)} m off at these doors, and ${Math.abs(bias) < 0.05 ? 'neither high nor low overall' : `${Math.abs(bias).toFixed(1)} m too ${bias > 0 ? 'deep' : 'shallow'} overall`}. The records are measured from shop floors, the model from the street outside.`,
+};
+writeFileSync(fileURLToPath(new URL('../public/data/proof.json', import.meta.url)), JSON.stringify(out, null, 1));
+console.log(out.verdict2018, '\n' + out.verdictDepths);

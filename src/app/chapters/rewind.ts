@@ -36,7 +36,7 @@ export function rewindChapter(app: App): Chapter {
       h('h3', {}, 'Now every patch of ground has a price.'),
       h('p', {}, 'It is the damage caused by one more 10-litre bucket of rain landing there during this storm. Point at the model to read it.'),
       dyeLegend(),
-      h('p', {}, `The darkest tenth of the land carries ${tenth}% of the harm. Rain that lands on some hills never matters, because it reaches Main Street after the peak has gone.`),
+      h('p', {}, `The darkest tenth of the land carries ${tenth}% of the harm. Rain on the palest ground hardly matters: it soaks in, or it reaches the town after the water has peaked.`),
     );
     after.hidden = false;
     status.hidden = true;
