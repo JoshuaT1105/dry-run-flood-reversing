@@ -1,0 +1,74 @@
+/**
+ * Records one shot of the demo video, frame by frame, on a clock it controls, so the picture is
+ * smooth however slow the machine is.
+ *   node tools/video/record.mjs <shot> <folder> [--url http://127.0.0.1:5199/] [--fps 30] [--from 0] [--to 99]
+ * Shots are in shots.mjs. Each sets the app up, then lists what happens at which second.
+ */
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { shots } from './shots.mjs';
+
+const { chromium } = createRequire(process.env.PLAYWRIGHT ?? '/usr/lib/node_modules/')('playwright');
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
+const [, , name, out] = process.argv, fps = Number(arg('fps', '30')), shot = shots[name], from = Number(arg('from', '0')), to = Math.min(Number(arg('to', '999')), shot.secs);
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--hide-scrollbars'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 654 }, deviceScaleFactor: 1.5 });
+page.on('pageerror', (e) => console.log('error', e.message));
+if (!shot.live) await page.clock.install({ time: new Date('2026-12-24T12:00:00Z') });
+await page.goto(arg('url', 'http://127.0.0.1:5199/'));
+const step = async (ms) => (shot.live ? page.waitForTimeout(ms) : page.clock.runFor(ms));
+for (let i = 0; !(await page.evaluate(() => window.ready === true)); i++) { if (i > 900) throw new Error('the app did not start'); await step(100); await new Promise((r) => setTimeout(r, 100)); }
+// Draw only the frames that are kept.
+const drawing = (on) => page.evaluate((v) => { dryrun.stage.app.autoRender = v; }, on);
+if (!shot.live) await drawing(false);
+for (let i = 0; i < 12; i++) await step(100); // past the loading screen
+
+// A pointer that can be seen, for shots with clicks.
+await page.evaluate(() => {
+  const c = document.createElement('div');
+  c.id = 'pointer';
+  c.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l15 11.5-7 .9 4 7.3-3 1.6-4-7.4-5 5z" fill="#13252a" stroke="#fff" stroke-width="1.6"/></svg>';
+  Object.assign(c.style, { position: 'fixed', left: '0', top: '0', zIndex: 99, pointerEvents: 'none', opacity: 0 });
+  document.body.append(c);
+});
+const hand = { x: 900, y: 400, on: false };
+const show = () => page.evaluate(({ x, y, on }) => Object.assign(document.querySelector('#pointer').style, { transform: `translate(${x}px, ${y}px)`, opacity: on ? 1 : 0 }), hand);
+let glide = null;
+const tools = {
+  page, hand,
+  run: (f, a) => page.evaluate(f, a),
+  /** waits in real time while the app's clock ticks slowly: for downloads and unpacking */
+  settle: async (n = 20) => { for (let i = 0; i < n; i++) { await step(16); await new Promise((r) => setTimeout(r, 60)); } },
+  /** moves the pointer over some seconds */
+  move: (x, y, secs = 0.8) => { glide = { x0: hand.x, y0: hand.y, x, y, t: 0, secs }; hand.on = true; },
+  click: async () => { await page.mouse.click(hand.x, hand.y); },
+  hide: () => { hand.on = false; },
+};
+await shot.setup?.(tools);
+const todo = [...(shot.at ?? [])].sort((a, b) => a[0] - b[0]);
+const total = Math.round(to * fps), t0 = Date.now();
+for (let i = 0; i < total; i++) {
+  const t = i / fps;
+  while (todo.length && todo[0][0] <= t) await todo.shift()[1](tools);
+  if (glide) {
+    glide.t += 1 / fps;
+    const u = Math.min(glide.t / glide.secs, 1), e = u * u * (3 - 2 * u);
+    hand.x = glide.x0 + (glide.x - glide.x0) * e;
+    hand.y = glide.y0 + (glide.y - glide.y0) * e;
+    await page.mouse.move(hand.x, hand.y);
+    if (u === 1) glide = null;
+  }
+  await show();
+  await shot.each?.(tools, t);
+  if (!shot.live) {
+    await page.clock.runFor(500 / fps);
+    await page.evaluate(() => { dryrun.stage.app.autoRender = false; dryrun.stage.app.renderNextFrame = true; });
+    await page.clock.runFor(500 / fps);
+  }
+  if (t >= from) await page.screenshot({ path: `${out}/${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 });
+  if (i % 60 === 0) console.log(`${name} ${t.toFixed(1)} s of ${to}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+}
+await browser.close();
+console.log(`${name} done: ${total} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s`);

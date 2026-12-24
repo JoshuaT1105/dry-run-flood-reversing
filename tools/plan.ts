@@ -1,38 +1,48 @@
-/**
- * Chooses ponds one at a time.
- *   node tools/plan.ts --storm 2016 --res 8 --budget 80 --try 4 --out plan.json
- * Each round: run the flood and its exact backward run, price every remaining site from that one
- * run, build the few that look best per dollar, run the flood again for each, keep the winner.
- */
-import { writeFileSync } from 'node:fs';
-import { build, findSites, type Pond } from '../src/plan/ponds.ts';
+/** What the dam search and the final check share: the town, how dams are compared, and stored flood runs. */
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { siteAt, type Pond, type Site } from '../src/plan/ponds.ts';
 import { damageMap } from '../src/town/damage.ts';
 import { buildScene, setRain, type Scene } from '../src/town/scene.ts';
-import { readStorms, type StormRecord } from '../src/town/storms.ts';
-import { json, loadTown } from './load.ts';
-import { price, record, roadsOf } from './sites.ts';
+import type { StormRecord } from '../src/town/storms.ts';
+import { loadTown } from './load.ts';
 
-const arg = (k: string, d: string) => {
-  const i = process.argv.indexOf('--' + k);
-  return i < 0 ? d : process.argv[i + 1];
-};
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+export const CACHE = ROOT + '.cache/';
+mkdirSync(CACHE, { recursive: true });
 
-/** Dollars of new damage in cells that a plan makes worse: more than $2,000 and more than 5 cm deeper. */
+/** Changes whenever the model, the maps, the storms or the rules for dams change, so no old run is ever mixed in. */
+export const FINGERPRINT = (() => {
+  const h = createHash('sha1'), out = ROOT + 'data-pipeline/out/';
+  for (const f of ['tools/native/flood.c', 'tools/native/flood', 'src/town/scene.ts', 'src/town/damage.ts', 'src/town/drainage.ts', 'src/town/storms.ts', 'src/plan/ponds.ts', 'tools/plan.ts']) h.update(readFileSync(ROOT + f));
+  const m = JSON.parse(readFileSync(out + 'manifest.json', 'utf8').replaceAll('NaN', 'null'));
+  for (const r of [4, 8]) for (const k of ['z16', 'building', 'surface', 'passage', 'watershed', 'water']) h.update(readFileSync(out + m.grids[r].layers[k].file));
+  for (const f of ['manifest.json', 'storms.json', 'buildings.json']) h.update(readFileSync(out + f));
+  return h.digest('hex');
+})();
+export const keyOf = (what: unknown) => createHash('sha1').update(FINGERPRINT + JSON.stringify(what)).digest('hex').slice(0, 14);
+
+/** Dollars of new damage: added up wherever water ends up more than 5 cm deeper than without the dams. */
 export function harmed(s: Scene, before: ArrayLike<number>, after: ArrayLike<number>): number {
   const a = damageMap(s, before), b = damageMap(s, after);
   let sum = 0;
-  for (let k = 0; k < a.length; k++) if (b[k] - a[k] > 2000 && after[k] - before[k] > 0.05) sum += b[k] - a[k];
+  for (let k = 0; k < a.length; k++) if (b[k] > a[k] && after[k] - before[k] > 0.05) sum += b[k] - a[k];
   return sum;
 }
+/** A plan may not cause more new damage than this anywhere in the town, all added up. */
+export const MAX_HARM = 50000;
 
 export const overlaps = (a: Pick<Pond, 'pool' | 'dam'>, b: Pick<Pond, 'pool' | 'dam'>) => {
   const seen = new Set([...a.pool, ...a.dam]);
   return b.dam.some((k) => seen.has(k)) || b.pool.some((k) => seen.has(k));
 };
 
-export const brief = (p: Pond, s: Scene, rows: number) => {
-  const c = p.cell % s.nx, r = Math.floor(p.cell / s.nx);
-  return { x: (c + s.col0 + 0.5) * s.dx, y: (rows - r - s.row0 - 0.5) * s.dx, height: p.height, volume: p.volume, cda: p.cda, hectares: p.hectares, cost: p.cost };
+export interface Wish { id: string; x: number; y: number; height: number; volume: number; cost: number; cda: number }
+export const wish = (q: Site, cda: number, s: Scene, rows: number): Wish => {
+  const c = q.cell % s.nx, r = Math.floor(q.cell / s.nx);
+  return { id: q.id, x: (c + s.col0 + 0.5) * s.dx, y: (rows - r - s.row0 - 0.5) * s.dx, height: q.height, volume: q.volume, cost: q.cost, cda };
 };
 
 export function town(res: 8 | 4, storm: StormRecord) {
@@ -41,38 +51,52 @@ export function town(res: 8 | 4, storm: StormRecord) {
   return { t, s, rows: t.layers.rows };
 }
 
-if (process.argv[1].endsWith('plan.ts')) {
-  const storm = readStorms(json('storms.json'))[arg('storm', '2016')], res = Number(arg('res', '8')) as 8 | 4;
-  const { s, rows } = town(res, storm), tries = Number(arg('try', '4')), budget = Number(arg('budget', '80')) * 1e6;
-  let sites = findSites(s, roadsOf(s), s.drain);
-  const picks: Pond[] = [], log: object[] = [], out = arg('out', '');
-  let spent = 0, start = 0, base: Float32Array | null = null;
-  console.log(`${sites.length} sites`);
-  for (let round = 1; round <= Number(arg('rounds', '14')); round++) {
-    const t0 = performance.now(), grid = build(s, s.grid, picks), r = record(s, storm, grid, sites, true);
-    if (!base) { base = r.hMax; start = r.J; }
-    const priced = price(s, sites, r).filter((p) => p.saves > 0 && spent + p.pond.cost <= budget);
-    priced.sort((a, b) => b.saves / b.pond.cost - a.saves / a.pond.cost);
-    // Best few, no two of which overlap much: different valleys, or clearly different sizes.
-    const field: typeof priced = [];
-    for (const p of priced) {
-      if (field.length === tries) break;
-      if (!field.some((q) => q.pond.cell === p.pond.cell || (overlaps(q.pond, p.pond) && Math.abs(q.pond.volume / p.pond.volume - 1) < 0.5))) field.push(p);
+/** How long to run each storm: until every building has seen its deepest water. */
+export const minutesOf = (storm: StormRecord) => Math.min(storm.minutes, storm.id === '2016' ? 145 : 200);
+
+/**
+ * The same dam on another grid: on the biggest stream within 20 m of where it was found, clear of the
+ * dams already placed. Null if the finer ground does not allow one that holds about as much.
+ */
+export function place(w: Pick<Wish, 'x' | 'y' | 'height' | 'volume' | 'cda'>, s: Scene, rows: number, roads: Uint8Array, placed: Pond[] = []): Pond | null {
+  const c = Math.floor(w.x / s.dx) - s.col0, r = rows - 1 - Math.floor(w.y / s.dx) - s.row0, R = Math.round(20 / s.dx);
+  const near: { k: number; a: number; d: number }[] = [];
+  for (let j = -R; j <= R; j++)
+    for (let i = -R; i <= R; i++) {
+      const k = (r + j) * s.nx + c + i;
+      if (s.active[k]) near.push({ k, a: s.drain.area[k], d: Math.hypot(i, j) });
     }
-    let best: { pond: Pond; saves: number; actual: number; worse: number } | null = null;
-    for (const p of field) {
-      const q = record(s, storm, build(s, s.grid, [...picks, p.pond]), [], false);
-      const actual = r.J - q.J, worse = harmed(s, base, q.hMax);
-      console.log(`    try ${p.pond.id} $${(p.pond.cost / 1e6).toFixed(1)}M ${(p.pond.volume / 1e3).toFixed(0)}k m3: predicted ${(p.saves / 1e6).toFixed(2)}, re-run ${(actual / 1e6).toFixed(2)}, makes worse ${(worse / 1e3).toFixed(0)}k`);
-      log.push({ round, ...brief(p.pond, s, rows), predicted: p.saves, actual, worse });
-      if (actual > 0 && worse < 50000 && (!best || actual / p.pond.cost > best.actual / best.pond.cost)) best = { ...p, actual, worse };
+  const most = Math.max(...near.map((q) => q.a));
+  let best: { p: Pond; miss: number } | null = null;
+  for (const q of near.filter((v) => v.a > 0.6 * most))
+    for (const dh of [0, 0.5, -0.5, 1, -1]) {
+      const site = siteAt(s, s.drain, q.k, w.height + dh, roads);
+      if (!site || placed.some((p) => overlaps(p, site))) continue;
+      const off = Math.abs(Math.log(site.volume / w.volume)), miss = off + q.d * s.dx * 0.004 + Math.abs(dh) * 0.05;
+      if (off < 0.35 && (!best || miss < best.miss)) best = { p: { ...site, cda: w.cda }, miss };
     }
-    if (!best) { console.log('no site left that helps'); break; }
-    picks.push(best.pond);
-    spent += best.pond.cost;
-    sites = sites.filter((q) => !overlaps(best.pond, q));
-    const b = brief(best.pond, s, rows);
-    console.log(`${round}. @${b.x},${b.y} ${b.height} m high ${(b.volume / 1000).toFixed(0)}k m3 $${(b.cost / 1e6).toFixed(1)}M: damage $${((r.J - best.actual) / 1e6).toFixed(2)}M of ${(start / 1e6).toFixed(2)}, spent $${(spent / 1e6).toFixed(1)}M  (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
-    if (out) writeFileSync(out, JSON.stringify({ storm: storm.id, res, start, picks: picks.map((p) => brief(p, s, rows)), log }, null, 1));
-  }
+  return best?.p ?? null;
+}
+
+/** Runs a script as `side` children at a time, each writing one file; finished files are not made again. */
+export function runner(script: string, side: number, threads: number) {
+  let busy = 0, made = 0;
+  const line: (() => void)[] = [];
+  const next = () => { if (busy < side) line.shift()?.(); };
+  return {
+    get made() { return made; },
+    run<T>(what: unknown, file: string): Promise<T> {
+      const read = () => JSON.parse(readFileSync(file, 'utf8')) as T;
+      if (existsSync(file)) return Promise.resolve(read());
+      return new Promise<T>((ok, no) => {
+        line.push(() => {
+          busy++;
+          writeFileSync(file + '.ask', JSON.stringify(what));
+          const p = spawn(process.execPath, [script, '--one', file], { env: { ...process.env, OMP_NUM_THREADS: String(threads), OMP_WAIT_POLICY: 'passive' }, stdio: ['ignore', 'ignore', 'inherit'] });
+          p.on('exit', (code) => { busy--; made++; next(); code === 0 && existsSync(file) ? ok(read()) : no(new Error(`run failed (${code}) for ${file}`)); });
+        });
+        next();
+      });
+    },
+  };
 }

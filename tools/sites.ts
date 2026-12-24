@@ -10,6 +10,7 @@ import { buildScene, CURVES, setRain, type Scene } from '../src/town/scene.ts';
 import { readStorms, type StormRecord } from '../src/town/storms.ts';
 import { json, loadTown } from './load.ts';
 import { faceCode, runNative, type NativeResult } from './native.ts';
+import { minutesOf } from './plan.ts';
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf('--' + k);
@@ -24,7 +25,7 @@ export function record(s: Scene, storm: StormRecord, grid: Scene['grid'], sites:
   const cells = [...new Set(sites.map((q) => q.cell))];
   return runNative({
     nx: s.nx, ny: s.ny, dx: s.dx, grid, rain: storm.a.map((v) => v * k), rainB: storm.b.map((v) => v * k), rainStep: 60,
-    tEnd: Math.min(storm.minutes, 200) * 60, curves: CURVES, gradient, alpha: 0.7, probes: cells,
+    tEnd: minutesOf(storm) * 60, curves: CURVES, gradient, alpha: 0.7, probes: cells,
     sections: sites.map((q) => q.faces.map(([a, b]) => {
       const lo = Math.min(a, b), hi = Math.max(a, b);
       return faceCode(lo, hi - lo === 1 ? 'x' : 'y', a > b);
@@ -41,7 +42,7 @@ export function price(s: Scene, sites: Site[], r: NativeResult): { pond: Pond; s
     const p = at.get(site.cell)!, harm = r.harm.map((h) => h[p] / m2), depth = r.series.map((e) => e[1 + p]);
     let best = { pond: { ...site, cda: 0 } as Pond, saves: -Infinity };
     for (const share of PIPE_SHARES) {
-      const cda = pipeFor(site, share * peak), saves = estimate(route(site, cda, inflow, depth, dts, s.dx), harm, dts);
+      const cda = pipeFor(site, share * peak), saves = estimate(route(site, cda, inflow, depth, dts), harm, dts);
       if (saves > best.saves) best = { pond: { ...site, cda }, saves };
     }
     return best;

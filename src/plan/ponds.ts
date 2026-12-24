@@ -14,6 +14,8 @@ export interface Pond {
   cell: number;
   /** cells raised to the crest */
   dam: number[];
+  /** length along the crest, m */
+  length: number;
   crest: number;
   height: number;
   /** cells that can hold water */
@@ -41,20 +43,30 @@ const MAX_LINE = 200, MAX_POOL_M2 = 60000;
  */
 export const STORAGE_USD = 330, FILL_USD = 75;
 
-export function pondCost(volume: number, dam: number[], z: ArrayLike<number>, crest: number, dx: number): number {
+export function pondCost(volume: number, dam: number[], z: ArrayLike<number>, crest: number, length: number): number {
   let fill = 0;
   for (const k of dam) {
     const h = Math.max(crest - z[k], 0);
-    fill += dx * h * (4 + 2.5 * h); // 4 m wide top, sides 1 in 2.5
+    fill += (length / dam.length) * h * (4 + 2.5 * h); // 4 m wide top, sides 1 in 2.5
   }
   return volume * STORAGE_USD + fill * FILL_USD;
 }
 
 const DIRS: [number, number][] = [[1, 0], [0, 1], [1, 1], [1, -1]];
 
-/** Tries to build a dam of the given height at stream cell k; null if the ground does not allow it. */
+/** Water this deep against a building (m) at full pool rules a site out. */
+const AT_WALL = 0.15;
+
+/**
+ * Tries to build a dam of the given height at stream cell k; null if the ground does not allow it.
+ * A dam has to stand between natural slopes: not in a culvert, not against a road bank (which is no
+ * dam and must not be used as one), not on or beside a building.
+ */
 export function siteAt(s: Scene, d: Drainage, k: number, height: number, roads: Uint8Array): Site | null {
-  const { nx, ny, dx, ground: z, building, active } = s;
+  const { nx, ny, dx, ground: z, building, active, passage, value } = s;
+  if (passage[k]) return null;
+  const made = (q: number) => roads[q] || passage[q] || building[q];
+  const around = (q: number) => [q - 1, q + 1, q - nx, q + nx];
   // Direction of flow over a few cells either side.
   let b = k, a = k;
   for (let i = 0; i < 4 && d.down[b] >= 0; i++) b = d.down[b];
@@ -66,7 +78,7 @@ export function siteAt(s: Scene, d: Drainage, k: number, height: number, roads: 
   for (let i = 0; i < 4; i++) { const u = upstreamOf(a); if (u < 0) return null; a = u; }
   const fx = (b % nx) - (a % nx), fy = Math.floor(b / nx) - Math.floor(a / nx), fl = Math.hypot(fx, fy) || 1;
   const crest = z[k] + height;
-  let dam: number[] | null = null;
+  let dam: number[] | null = null, length = Infinity;
   for (const [ex, ey] of DIRS) {
     const el = Math.hypot(ex, ey);
     if (Math.abs((ex * fx + ey * fy) / (el * fl)) > 0.72) continue;
@@ -77,16 +89,21 @@ export function siteAt(s: Scene, d: Drainage, k: number, height: number, roads: 
         const x = (k % nx) + sgn * i * ex, y = Math.floor(k / nx) + sgn * i * ey;
         if (x < 1 || y < 1 || x >= nx - 1 || y >= ny - 1 || !active[y * nx + x] || i * el * dx > MAX_LINE) { ok = false; break; }
         const q = y * nx + x;
-        if (z[q] >= crest) break;
+        if (z[q] >= crest) {
+          // The slope the dam ties into, two cells deep.
+          if (made(q) || made(q + sgn * (ey * nx + ex))) ok = false;
+          break;
+        }
         line.push(q);
       }
       if (!ok) break;
     }
-    if (ok && line.length * el * dx <= MAX_LINE && (!dam || line.length * el < dam.length)) dam = line;
+    const long = line.length * el * dx;
+    if (ok && long <= MAX_LINE && long < length) { dam = line; length = long; }
   }
   if (!dam) return null;
   const inDam = new Set(dam);
-  if (dam.some((c) => building[c] || roads[c])) return null;
+  if (dam.some((c) => made(c) || around(c).some((q) => building[q]))) return null;
   // The pool: everything below the crest that connects to the stream above the dam.
   let up = upstreamOf(k);
   while (up >= 0 && inDam.has(up)) up = upstreamOf(up);
@@ -99,7 +116,8 @@ export function siteAt(s: Scene, d: Drainage, k: number, height: number, roads: 
     const c = pool[i];
     if (c === below || !active[c] || building[c] || pool.length * dx * dx > MAX_POOL_M2) return null;
     if (roads[c] && ++roadCells > 3) return null;
-    for (const q of [c - 1, c + 1, c - nx, c + nx]) if (!seen.has(q) && !inDam.has(q) && z[q] < crest) { seen.add(q); pool.push(q); }
+    if (crest - z[c] > AT_WALL && around(c).some((q) => building[q] && value[building[q] - 1] > 0)) return null;
+    for (const q of around(c)) if (!seen.has(q) && !inDam.has(q) && z[q] < crest) { seen.add(q); pool.push(q); }
   }
   const zs = pool.map((c) => z[c]).sort((p, q) => p - q);
   const stage = { z: [] as number[], v: [] as number[] };
@@ -114,8 +132,8 @@ export function siteAt(s: Scene, d: Drainage, k: number, height: number, roads: 
   const faces: [number, number][] = [];
   for (const c of dam) for (const q of [c - 1, c + 1, c - nx, c + nx]) if (seen.has(q)) faces.push([q, c]);
   return {
-    id: `${k}:${height}`, cell: k, dam, crest, height, pool, volume, up, below, faces, stage,
-    hectares: (d.area[k] * dx * dx) / 1e4, cost: pondCost(volume, dam, z, crest, dx),
+    id: `${k}:${height}`, cell: k, dam, length, crest, height, pool, volume, up, below, faces, stage,
+    hectares: (d.area[k] * dx * dx) / 1e4, cost: pondCost(volume, dam, z, crest, length),
   };
 }
 
@@ -157,8 +175,8 @@ const WEIR = 1.7;
  * line and water `depth` there. Returns the flow held back (+) or given back (-) in each interval,
  * m3/s. The valley floor already holds water during a flood, so only storage beyond that counts.
  */
-export function route(site: Site, cda: number, flow: ArrayLike<number>, depth: ArrayLike<number>, dts: ArrayLike<number>, dx: number): Float64Array {
-  const cut = new Float64Array(flow.length), length = site.dam.length * dx;
+export function route(site: Site, cda: number, flow: ArrayLike<number>, depth: ArrayLike<number>, dts: ArrayLike<number>): Float64Array {
+  const cut = new Float64Array(flow.length), length = site.length;
   let v = 0, before = 0;
   for (let i = 0; i < flow.length; i++) {
     const natural = volumeOf(site.stage, depth[i]), inflow = flow[i] + (natural - before) / dts[i];

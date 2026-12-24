@@ -1,0 +1,106 @@
+# How Dry Run works
+
+This is the technical report behind the app. It is written to be checked: every number in it can be produced
+again with the commands at the end.
+
+## 1. The question
+
+A flood map says where water ends up. It does not say which rain did the damage, and that is what you need to
+know before deciding where to catch it. The usual way to find out is to switch the rain off in one part of town
+at a time and run the flood again. A study of Newcastle did this for 37 squares with 37 model runs
+([Vercruysse et al. 2019](https://eprints.whiterose.ac.uk/id/eprint/149868/17/SourceToImpact_accepted_V1.pdf)).
+
+Dry Run gets an answer for every cell of the map from one forward run and one backward run. The answer is a
+price: the dollars of extra damage caused by one more bucket (10 litres) of rain landing on that cell.
+
+## 2. The flood model
+
+**Equations.** Full two-dimensional shallow-water equations on a square grid. Water depth sits in the cells and
+flow on the faces between them (Bates et al. 2010, de Almeida et al. 2012), with an upwind advection term capped
+at 5 m/s² (after SFINCS, Leijnse et al. 2021) and friction taken half-implicitly. Flow is limited to Froude
+number 2. The step length follows the fastest wave: 0.5 of the grid limit for the results on the 4 m grid, 0.7
+for the search on the 8 m grid.
+
+**Rain.** Weather radar gives where and when. The town's rain gauge gives how much. The storm is stored as two
+maps with one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step.
+
+**Ground.** USGS lidar at 1 m, flown in December 2018, averaged to 4 m and 8 m. Culverts and covered streams are
+cut open along their mapped lines. Buildings are solid blocks: water goes around them.
+
+**Damage.** For every wall that a building shows to open ground, the deepest water beside it is read against US
+Army Corps of Engineers depth-damage curves and multiplied by that wall's share of the building's value (Hazus
+6.1 replacement costs carried to 2026). Only buildings on the valley floor count: within 120 m of a stream and
+less than 4 m above it. The model has no storm drains, so a puddle against an uphill house means nothing.
+
+**What was tuned.** Three things, on the 2016 flood only:
+
+1. open ground soaks up water at three times the constant rate in the soil table, which stands in for the larger
+   early losses of dry July soil;
+2. the stream below the meeting of the Hudson and Tiber branches is 8 m wide (16 m on the coarse grid) instead
+   of one cell;
+3. the valley-floor rule above.
+
+The second was changed after an early 2018 run had been seen. The reason was 2016: with a narrow slot the model
+left 2.5 m of water at shops that recorded 0.15 to 0.6 m. Still, the 2018 test is not perfectly blind, and we say so.
+
+## 3. The backward run
+
+The model is a long chain of simple steps. If one step takes the state `x` to `F(x)`, then a small change `dx`
+becomes `F'(x) dx`. The backward run multiplies by the transpose of every `F'`, from the last step to the first.
+It starts from the slope of the damage curves at the deepest water beside each wall, and ends with the change in
+total damage for a small change in rain on every cell. This is the discrete adjoint: the derivative of the program
+itself, not of the equations on paper, so it can be checked to many digits.
+
+The forward run has to be known at every step of the way back. Storing all of it would take about 80 GB on the
+coarse grid. So the state is saved every 512 steps, and each stretch is run again when the backward run needs it,
+first saving every 32 steps and then every one. The price is computing each forward step three times.
+
+The solver is written three times: in plain double precision to be easy to read (`src/solver/reference.ts`), in
+WebGL 2 for graphics cards (`src/solver/gpu.ts`) and in C for long searches (`tools/native/flood.c`). Tests hold
+the three together.
+
+**What the price means.** It is a marginal price: the cost of the *next* bucket. A dam holds back millions of
+buckets, and each one it stops makes the next one a little cheaper. So the price is used to decide where to look,
+and every plan is then checked by running the whole storm again.
+
+## 4. Finding the dams
+
+1. **Where one fits.** At 40 m steps along every stream that drains 15 hectares or more, the program tries dams 3 to 7 m
+   high in four directions. A site is dropped if the dam or its pool would touch a building, if the dam would
+   cross a road, or if it would be more than 200 m long.
+2. **What it costs.** $330 per m³ of storage, from Howard County's two finished ponds, plus $75 per m³ of earth
+   in the dam.
+3. **What it might save.** The backward run records the price of water at each site at every moment. The flow
+   recorded there is routed through the pond and its pipe; flow held back is credited at the price of that
+   moment, and flow let out later is charged at the later price. One backward run prices every site.
+4. **Search.** Start from the best site per dollar. Then try to beat the plan: add a dam, drop one, swap one,
+   change a height or a pipe. The backward run through the current plan says which changes look promising. Each
+   change tried is built and the whole storm is run again. It is kept only if that run is better and causes no
+   more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper.
+
+The estimate in step 3 ranks sites well but is too hopeful: over 16 sites checked by full runs, the correlation
+was 0.76 and the estimates added up to 1.56 times the real savings. That is why nothing in the app is quoted
+from it.
+
+## 5. Is the arithmetic right?
+
+| Check | Pass mark | Where |
+|---|---|---|
+| Still water over rough ground stays still | movement below 1e-9 | `tests/benchmarks.test.ts` |
+| No water is made or lost | 1 part in 10 billion | same |
+| Rain on a slope against the kinematic wave | error below 3% of the peak | same |
+| Steady flow settles at the Manning depth | within 2% | same |
+| Flood wave over dry ground (Hunter et al. 2005) | exact behind the front, and the front converges | same |
+| Dam break (Ritter) | error below 4% of the starting depth | same |
+| Backward run against re-running, single cells | within 0.2% | `tests/adjoint.test.ts` |
+| Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
+| C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
+| Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
+
+**Step length.** On the 8 m grid the storm was run with steps of 0.7, 0.5, 0.35 and 0.2 of the limit. Damage was
+$16.6 million every time. Against the shortest step, peak depths differ by 1.3 cm (root mean square over wet cells)
+at 0.7 and by 0.02 cm at 0.5. On the 4 m grid 0.7 and 0.5 differ by 2.9 cm, and damage is $25.2 million with both.
+
+**Cell size.** This matters more. The same storm does $16.6 million of damage on 8 m cells and $25.2 million on
+4 m cells, because streets and gaps between buildings are drawn more truly. The app quotes the 4 m figures. The
+live model in the Build chapter uses 8 m, and there the app compares each run only with its own run without dams.
