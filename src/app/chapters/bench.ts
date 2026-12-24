@@ -30,8 +30,13 @@ export interface BenchPlace {
   tallest: number;
   /** dams to set as soon as the model is ready, such as those of a link */
   load?: Spot[];
-  /** the finished plan, for a button that sets it */
+  /** dams of the link that could not be read; -1 if none of it could */
+  lost?: number;
+  /** called when they are set */
+  loaded?: () => void;
+  /** the finished plan, for a button that sets it, and how many dams it has in full */
   plan?: Spot[];
+  whole?: number;
   /** the address of this storm with these dams */
   hash?: (dams: Spot[]) => string;
 }
@@ -39,8 +44,13 @@ export interface BenchPlace {
 export interface Bench {
   parts: HTMLElement[];
   go: HTMLButtonElement;
+  /** the storm was changed */
+  moved: () => void;
   leave: () => void;
 }
+
+/** Not every dam of the plan fits the coarser ground of the live model. Says so, or nothing. */
+export const shorter = (fits: number, whole = fits) => (fits < whole ? `Only ${fits} of the plan's ${whole} dams fit the coarser ground of the live model.` : '');
 
 export function bench(app: App, P: BenchPlace): Bench {
   const { stage, live, dams, bare } = P;
@@ -197,20 +207,22 @@ export function bench(app: App, P: BenchPlace): Bench {
     }
   };
   /** Sets these dams in place of any others. */
-  const set = async (l: Spot[]) => {
+  const set = async (l: Spot[], more = '') => {
     go.disabled = plan.disabled = true;
     const got = await live.put(l);
     if (!alive) return;
     go.disabled = plan.disabled = false;
+    // Back brings the visitor's own dams again.
+    if (settled && dams.length && P.hash) address(location.hash, true);
     dams.splice(0, dams.length, ...got);
     turn++;
     ghost(null);
     settled = true;
     refresh();
     const lost = l.length - got.length;
-    say(`${count(got.length, 'dam')} set.${lost ? ` ${count(lost, 'dam')} did not fit this ground and ${lost > 1 ? 'were' : 'was'} left out.` : ''} Change the storm if you like, then run it.`);
+    say(`${count(got.length, 'dam')} set.${lost ? ` ${count(lost, 'dam')} did not fit this ground and ${lost > 1 ? 'were' : 'was'} left out.` : ''}${more} Change the storm if you like, then run it.`);
   };
-  const plan = h('button', { type: 'button', class: 'btn dam', hidden: !P.plan, disabled: true, onclick: () => { if (!busy) void set(P.plan!); } }, 'Set Dry Run’s own plan');
+  const plan = h('button', { type: 'button', class: 'btn dam', hidden: !P.plan?.length, disabled: true, onclick: () => { if (!busy) void set(P.plan!, ' ' + shorter(P.plan!.length, P.whole)); } }, 'Set Dry Run’s own plan');
 
   void (async () => {
     say('Starting the flood model on your graphics card.');
@@ -241,21 +253,24 @@ export function bench(app: App, P: BenchPlace): Bench {
       refresh();
     };
     app.placing(true);
-    if (P.load?.length) await set(P.load);
+    if (P.load?.length) await set(P.load, P.lost ? ` Part of the link could not be read, so ${count(P.lost, 'dam')} ${P.lost > 1 ? 'are' : 'is'} missing.` : '');
+    else if (P.lost) say('The dams in this link could not be read. Ask for it again, or set your own.', 'note');
+    if (!alive) return;
+    P.loaded?.();
     settled = true;
     link();
   })();
   refresh();
 
   return {
-    go,
+    go, moved: link,
     parts: [
       ...P.controls,
       h('div', { class: 'field' }, h('label', { for: 'backwards', class: 'check' }, back, 'Run it backwards too, to price the rain')),
       status, when, progress, result,
       h('h3', {}, 'Dams'), list, total, copy, plan,
       h('div', { class: 'field' }, h('label', { for: 'dam-height' }, 'Tallest dam allowed', heightOut), heightIn),
-      suggest, h('p', { class: 'small after' }, 'Suggestions need a backward run first.'),
+      suggest, h('p', { class: 'small after' }, 'Suggestions need a backward run first. They stop at $20 million or 12 dams.'),
     ],
     leave: () => {
       alive = false;

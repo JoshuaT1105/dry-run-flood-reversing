@@ -2,6 +2,10 @@
 
 **Rehearse the flood before the rain does.**
 
+[Open the live demo](⟨DEMO⟩) or [watch the video](⟨VIDEO⟩). It needs a browser with WebGL 2. There is nothing to install.
+
+![The valley above Ellicott City, stained by the damage that one more bucket of rain would do](docs/images/price-map.jpg)
+
 A flood map shows where the water ends up. Dry Run asks where extra rain does the most damage. It replays a real flash
 flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets back
 to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain landing there.
@@ -12,15 +16,18 @@ it asks two public map archives for the square you choose. The flood model runs 
 WebGL 2. Build and Anywhere run it live. Flood, Rewind and Catch play runs made beforehand with the C version of the same
 model on finer 4 m cells.
 
-The case study is Ellicott City, Maryland, which flooded in July 2016 and again in May 2018. The model was tuned on the
-2016 flood and tested on 2018. One setting, the width of the lower stream, was changed after an early 2018 run had been
-seen, for a reason that came from 2016.
+The case study is Ellicott City, Maryland, which flooded in July 2016 and again in May 2018. The model was tuned on 2016
+and tested on 2018. The 2018 test is not fully blind, and the Proof chapter says why.
+
+## What it found
+
+⟨RESULT⟩
 
 > **Please read this first.** Dry Run is a screening study made by a student. It is not an engineering design, not a
 > flood warning and not a flood map to rely on. Do not use it for safety decisions. What it gets wrong is listed in the
 > Proof chapter of the app and in [docs/METHODS.md](docs/METHODS.md).
 
-## Try it
+## Run it on your own computer
 
 ```
 npm install
@@ -93,7 +100,7 @@ The technical report also quotes three checks that the app does not show:
 
 ```
 node tools/windows.ts --out out/windows.json                   # the price map patch by patch, on small pieces of the valley
-node tools/sites.ts --storm 2016 --check 16 --out out/check.json   # the quick estimate against full runs
+node tools/sites.ts --storm 2016 --check 16 --res 4 --out out/check.json   # the quick estimate against full runs
 PLAYWRIGHT=/path/to/playwright node tests/browser/live.mjs 25 65 out/live.json
 node tools/livecheck.ts out/live.json 25 65                        # the live model against the C version
 ```

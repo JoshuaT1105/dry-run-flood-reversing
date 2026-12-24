@@ -25,7 +25,7 @@ interface Answer { J: number; price?: Record<string, number>; whole?: number }
 
 const one = arg('one', ''), ask = one ? (JSON.parse(readFileSync(one + '.ask', 'utf8')) as Ask) : null, res = ask?.res ?? (Number(arg('res', '8')) as 4 | 8);
 const storm = readStorms(json('storms.json'))['2016'], { s, rows } = town(res, storm), rate = (a: number[]) => a.map((v) => v / 3.6e6);
-const metres = (a: number[]) => rate(a).reduce((p, q) => p + q, 0) * 60, mA = metres(storm.a), mB = metres(storm.b);
+const metres = (a: number[]) => rate(a).slice(0, minutesOf(storm)).reduce((p, q) => p + q, 0) * 60, mA = metres(storm.a), mB = metres(storm.b);
 const nameOf = (k: number) => `${Math.floor((((k % s.nx) + s.col0 + 0.5) * res) / WIDE)},${Math.floor(((rows - Math.floor(k / s.nx) - s.row0 - 0.5) * res) / WIDE)}`;
 const water = (k: number) => (s.active[k] ? (s.grid.rainMap![k] * mA + s.grid.rainMapB![k] * mB) * res * res : 0);
 

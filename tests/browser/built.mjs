@@ -13,12 +13,13 @@ p.on('console', (m) => { if (m.type() !== 'log' && !m.text().includes('GPU stall
 p.on('pageerror', (e) => bad.push(`error: ${e.message.slice(0, 300)}`));
 p.on('requestfailed', (r) => bad.push(`failed: ${r.url()}`));
 await p.goto(url);
-await p.waitForFunction('window.ready === true', null, { timeout: 90000 });
+// waitForFunction would need eval, which the policy forbids.
+for (let i = 0; !(await p.evaluate(() => window.ready === true)); i++) { if (i > 300) throw new Error('the page did not start'); await p.waitForTimeout(300); }
 for (const [chapter, wait] of [['flood', 2000], ['rewind', 2500], ['catch', 2500], ['proof', 2500], ['anywhere', 2000], ['build', 16000]]) {
   await p.evaluate(async (c) => { dryrun.playing(0); dryrun.touched = true; await dryrun.go(c); }, chapter);
   await p.waitForTimeout(wait);
   const text = await p.evaluate(() => document.querySelector('.body').innerText);
-  if (text.length < 80 || /did not (load|download)|undefined|NaN/.test(text)) bad.push(`${chapter}: ${text.slice(0, 200)}`);
+  if (text.length < 80 || /did not (load|download)|cannot run here|undefined|NaN/.test(text) || (chapter === 'build' && !/Ready\./.test(text))) bad.push(`${chapter}: ${text.slice(0, 200)}`);
   // An icon that lost its size to the policy would grow to the width of the panel.
   const big = await p.evaluate(() => [...document.querySelectorAll('.keys svg, button svg')].filter((e) => e.getBoundingClientRect().width > 40).length);
   if (big) bad.push(`${chapter}: ${big} icons are too big`);

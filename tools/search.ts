@@ -161,7 +161,7 @@ if (from !== 'cheapest') for (let priced = appraise(now), idle = 0, since = 0, a
   if (!good.length) { idle++; continue; }
   good.sort((a, b) => rate(b) - rate(a));
   // The best, and others nearly as good on other streams, if they are as good together.
-  const extra = good.slice(1).reduce<typeof good>((l, g) => (rate(g) > 0.75 * rate(good[0]) && [good[0], ...l].every((q) => !joined(byId.get(q.w.id)!, byId.get(g.w.id)!)) && cost(now) + cost([good[0].w, ...l.map((q) => q.w), g.w]) <= budget ? [...l, g] : l), []);
+  const extra = good.slice(1).reduce<typeof good>((l, g) => (rate(g) > 0.75 * rate(good[0]) && [good[0], ...l].every((q) => { const a = byId.get(q.w.id)!, b = byId.get(g.w.id)!; return !joined(a, b) && !overlaps(a, b); }) && cost(now) + cost([good[0].w, ...l.map((q) => q.w), g.w]) <= budget ? [...l, g] : l), []);
   let add = [good[0]], o = good[0].o;
   if (extra.length) {
     const l = [good[0], ...extra], sum = l.reduce((a, g) => a + have.usd - g.o.usd, 0), both = await run([...now, ...l.map((g) => g.w)]);

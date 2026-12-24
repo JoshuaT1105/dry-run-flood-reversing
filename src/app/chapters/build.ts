@@ -1,12 +1,14 @@
 /** Chapter 4: place dams by hand, change the storm, and run the real model on this computer. */
 import { type App, type Chapter, VIEWS } from '../app.ts';
 import { h } from '../ui/dom.ts';
-import { hashOf, planIn } from '../link.ts';
+import { address, hashOf, type Plan, planIn } from '../link.ts';
 import { bench, type BenchPlace } from './bench.ts';
 
 /** Kept between visits to the chapter. */
 const kept: Pick<BenchPlace, 'dams' | 'bare'> = { dams: [], bare: new Map() };
 let storm = '2016', scale = 1;
+/** Dams asked for that are not set yet: the visitor may leave while the model starts, and come back. */
+let due: Plan | null = null;
 
 export function buildChapter(app: App): Chapter {
   const { stage, player, live } = app;
@@ -20,8 +22,11 @@ export function buildChapter(app: App): Chapter {
   stage.showDamage(0);
 
   // A link, or the Catch chapter, may ask for a storm and dams.
-  const asked = app.ask ?? planIn(location.hash);
+  const link = planIn(location.hash);
+  if (app.ask) address(hashOf(app.ask));
+  const asked = app.ask ?? link ?? due;
   app.ask = null;
+  due = asked;
   if (asked) { storm = asked.storm; scale = asked.scale; }
 
   const scaleOut = h('output', {});
@@ -31,16 +36,17 @@ export function buildChapter(app: App): Chapter {
     scaleOut.textContent = pc ? `${Math.abs(pc)}% ${pc > 0 ? 'more' : 'less'}` : 'as recorded';
   };
   scaleIn.addEventListener('input', () => { scale = Number(scaleIn.value); word(); });
+  scaleIn.addEventListener('change', () => b.moved());
   word();
   const pick = (id: string, name: string) => {
     const i = h('input', { type: 'radio', name: 'storm', value: id });
     i.checked = id === storm;
-    i.addEventListener('change', () => { storm = id; });
+    i.addEventListener('change', () => { storm = id; b.moved(); });
     return h('label', {}, i, name);
   };
 
   const b = bench(app, {
-    stage, live, ...kept, tallest: 4, load: asked?.dams, plan: app.plans?.live, hash: (dams) => hashOf({ storm: storm as '2016' | '2018', scale, dams }),
+    stage, live, ...kept, tallest: 4, load: asked?.dams, lost: asked?.lost ?? (location.hash.startsWith('#build/') && !link ? -1 : 0), loaded: () => { due = null; }, plan: app.plans?.live, whole: app.plans?.ponds.length, hash: (dams) => hashOf({ storm: storm as '2016' | '2018', scale, dams }),
     view: { x: 2150, y: 3400, dist: 5200, yaw: 290, pitch: 47 }, close: VIEWS.valley,
     street: { name: 'Lower Main Street', x: 3228, y: 3290 },
     storm: () => ({

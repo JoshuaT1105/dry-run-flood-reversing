@@ -17,7 +17,7 @@ const TRY: Place[] = [
   { name: 'Montpelier', where: 'Vermont, United States', lat: 44.2601, lon: -72.5754 },
   { name: 'Manitou Springs', where: 'Colorado, United States', lat: 38.8597, lon: -104.9172 },
   { name: 'Todmorden', where: 'England, United Kingdom', lat: 53.7136, lon: -2.0967 },
-  { name: 'Bad Münstereifel', where: 'Germany', lat: 50.5533, lon: 6.7661 },
+  { name: 'Triberg', where: 'Germany', lat: 48.1317, lon: 8.2332 },
 ];
 
 let places: Promise<Place[]> | null = null;
@@ -187,12 +187,12 @@ export function anywhereChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Now try your own town.'),
-      h('p', {}, 'Dry Run can build a model of almost any town from open maps, in this browser, and run a storm over it forwards and backwards.'),
+      h('p', {}, 'Dry Run can build a model of almost any town from open maps, in this browser. Run a storm over it, forwards and backwards. Then set dams there, or let it suggest some, and run the storm again.'),
       h('div', { class: 'field' }, h('label', { for: 'town' }, 'Where'), h('div', { class: 'combo' }, field, found), hint),
       h('p', { class: 'small' }, 'Or try ', ...TRY.flatMap((p, i) => [i ? (i === TRY.length - 1 ? ' or ' : ', ') : '', h('button', { type: 'button', class: 'link', onclick: () => void build(p) }, p.name)]), '.'),
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
-        h('p', { class: 'small' }, 'This is a first look, not a flood map. Outside Ellicott City nothing has been checked against a real flood. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
+        h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. There, dams chosen on 8 m cells did about half as much good on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
         h('p', { class: 'small' }, 'Your search stays on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Town names come from GeoNames.')),
     ],
     foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],

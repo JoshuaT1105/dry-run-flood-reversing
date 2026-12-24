@@ -74,7 +74,7 @@ const out = {
     list: fine.blocks.map((b) => ({ water: Math.round(b.water), says: cent(b.limited), more: cent(b.more), less: cent(b.less) })).sort((p, q) => q.says - p.says),
   },
   verdict2018: `In 2018 the model carries ${low === by.length ? 'too little water on every branch' : low ? `too little water on ${low} of ${by.length} branches` : 'flows inside the uncertainty of the records'}: ${list}. The highest water comes at ${timing[2].model}; the gauge says ${timing[2].seen}.`,
-  verdictDepths: `On average the model is ${err.toFixed(1)} m off at these doors, and ${Math.abs(bias) < 0.05 ? 'neither high nor low overall' : `${Math.abs(bias).toFixed(1)} m too ${bias > 0 ? 'deep' : 'shallow'} overall`}. The records are measured from shop floors, the model from the street outside.`,
+  verdictDepths: `On average the model is ${err.toFixed(1)} m off at these doors, and ${Math.abs(bias) < 0.05 ? 'neither high nor low overall' : `${Math.abs(bias).toFixed(1)} m too ${bias > 0 ? 'deep' : 'shallow'} overall`}. Nine of the ten records are measured from shop floors, the model from the street outside.`,
 };
 writeFileSync(fileURLToPath(new URL('../public/data/proof.json', import.meta.url)), JSON.stringify(out, null, 1));
 console.log(out.verdict2018, '\n' + out.verdictDepths);

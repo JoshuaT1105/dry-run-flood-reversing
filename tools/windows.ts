@@ -51,7 +51,7 @@ function test(piece: Piece): Result {
     nx: N, ny: N, dx: 4, rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60, tEnd: minutesOf(storm) * 60, curves: CURVES, alpha: 0.5, gradient,
     grid: { ...grid, rainMap: A.map((v, k) => (patch(k) === p ? v * (1 + by) : v)), rainMapB: B.map((v, k) => (patch(k) === p ? v * (1 + by) : v)) },
   });
-  const metres = (a: number[]) => rate(a).reduce((p, q) => p + q, 0) * 60, mA = metres(storm.a), mB = metres(storm.b);
+  const metres = (a: number[]) => rate(a).slice(0, minutesOf(storm)).reduce((p, q) => p + q, 0) * 60, mA = metres(storm.a), mB = metres(storm.b);
   const kept = go(-1, 0, true), exact = go(-1, 0, 'exact'), all = Array.from({ length: P * P }, (): Patch => ({ water: 0, more: 0, less: 0, exact: 0, kept: 0 }));
   for (let k = 0; k < N * N; k++) {
     if (outlet[k]) continue;

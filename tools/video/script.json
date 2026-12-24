@@ -26,9 +26,9 @@
     { "shot": "anywhere", "to": 13, "lines": [
       { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds the place from open maps, ready for a first look.", "show": "It is not only for one town. Type a name,| and Dry Run builds the place from open maps, ready for a first look." }
     ] },
-    { "shot": "proof", "to": 16, "lines": [
-      { "id": "proof1", "at": 0.5, "say": "How far can you trust it? The model was tuned on the flood of twenty sixteen and tested on the flood of May twenty eighteen.", "show": "How far can you trust it?| The model was tuned on the flood of 2016 and tested on the flood of May 2018." },
-      { "id": "proof2", "at": 8.4, "say": "In that test the model has too little water. The app shows that too, next to what was measured.", "show": "In that test the model has too little water.| The app shows that too, next to what was measured." }
+    { "shot": "proof", "to": 22, "lines": [
+      { "id": "proof1", "at": 0.5, "say": "Is the price map right? We ran the whole storm sixty two more times, with more and with less rain on each part of the valley. The map was BLOCKS percent off.", "show": "Is the price map right? We ran the whole storm 62 more times, with more and with less rain| on each part of the valley. The map was BLOCKS% off." },
+      { "id": "proof2", "at": 10.8, "say": "The flood itself is harder. The model was tuned on twenty sixteen and tested on May twenty eighteen. There it has too little water, and the app shows that too.", "show": "The flood itself is harder. The model was tuned on 2016 and tested on May 2018.| There it has too little water, and the app shows that too." }
     ] },
     { "shot": "end", "to": 7, "lines": [
       { "id": "end1", "at": 0.8, "say": "Dry Run. Rehearse the flood, before the rain does.", "show": "Dry Run. Rehearse the flood before the rain does." }

@@ -156,7 +156,13 @@ async function links() {
   const plan = await p.evaluate(() => dryrun.plans.live?.length ?? 0);
   if (plan) {
     await p.click('text=Set Dry Run’s own plan');
-    check('the finished plan can be set', await p.until(`dryrun.body.querySelectorAll('.picks li').length === ${plan}`), String(plan));
+    const set = `dryrun.body.querySelectorAll('.picks li').length === `;
+    check('the finished plan can be set', await p.until(set + plan), String(plan));
+    await p.click('text=Remove');
+    await p.click('text=Set Dry Run’s own plan');
+    await p.until(set + plan);
+    await p.goBack();
+    check('Back brings the dams that were there before', await p.until(set + (plan - 1)), p.url());
   } else console.log('     (no finished plan to set)');
   check('no errors on the page', p.errors.length === 0, p.errors.join('; '));
   await p.context().close();
@@ -168,9 +174,19 @@ async function links() {
   await p.until(says('Link copied.'));
   const link = await p.evaluate(() => navigator.clipboard.readText());
   check('the copied link is the same plan', link.endsWith(`#build/2018/120/${at}`), link);
+  await p.click('label:has(input[value="2016"])');
+  check('the address follows the storm', await p.until(`location.hash === "#build/2016/120/${at}"`), p.url());
+  check('Alt and an arrow are left to the browser', await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }); document.querySelector('canvas').dispatchEvent(e); return !e.defaultPrevented; }));
   await p.click('text=Remove');
   check('no dams, no plan in the address', await p.until('location.hash === "#build"'), p.url());
   check('no errors on the page', p.errors.length === 0, p.errors.join('; '));
+  await p.context().close();
+
+  // A link that lost its tail, and a visitor who looks at another chapter before the model has started.
+  p = await open({}, undefined, `#build/2018/120/${at}_12-1).`);
+  await p.go('proof');
+  await p.go('build');
+  check('dams asked for are not lost by leaving early', await p.until(says('1 dam set. Part of the link could not be read, so 1 dam is missing.'), 90000), await p.text());
   await p.context().close();
 }
 

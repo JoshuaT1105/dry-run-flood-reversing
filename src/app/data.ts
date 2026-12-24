@@ -12,7 +12,9 @@ export interface TownFile {
   storms: any;
 }
 
-export const DATA = import.meta.env.BASE_URL + 'data/';
+/** The folder of the page. A worker has an address of its own, and once built it lives one folder down, in assets/. */
+const home = typeof document === 'undefined' ? new URL(import.meta.env.DEV ? '/' : '../', location.href) : document.baseURI;
+export const DATA = new URL('data/', home).href;
 
 export async function gunzip(b: ArrayBuffer | Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
   const s = new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));

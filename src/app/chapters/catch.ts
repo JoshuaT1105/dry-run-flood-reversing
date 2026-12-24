@@ -4,7 +4,7 @@ import { getBytes } from '../data.ts';
 import { bars } from '../ui/charts.ts';
 import { curve } from '../ui/curve.ts';
 import { against, count, feet, h, usd } from '../ui/dom.ts';
-import { DYE } from './rewind.ts';
+import { shorter } from './bench.ts';
 
 const million = (v: number) => `$${(v / 1e6).toFixed(1)}M`, words = (v: number) => `$${(v / 1e6).toFixed(1)} million`;
 
@@ -128,7 +128,6 @@ export function catchChapter(app: App): Chapter {
 
   void show();
   if (!app.touched) void stage.rig.fly(VIEWS.all, 3);
-  void DYE;
 
   return {
     body: [
@@ -138,9 +137,9 @@ export function catchChapter(app: App): Chapter {
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), left), h('div', {}, h('dt', {}, 'Dams'), dams), h('div', {}, h('dt', {}, 'Lower Main Street'), deep)),
       watch, note,
       h('h3', {}, 'How it chose them'),
-      h('p', {}, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. A backward run prices all of them at once. The promising ones were then built in the model and the whole storm was run again for each. With putting the dams in order and testing the simpler rules, that took ${P.floods} full floods and ${P.backs} backward runs.`),
+      h('p', {}, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. One backward run estimates how much damage each of them would avoid. The promising ones were then built in the model and the whole storm was run again for each. In all, that took ${P.floods} full floods and ${P.backs} backward runs. The count includes putting the dams in order and testing the simpler rules.`),
       h('h3', {}, 'Would a simpler rule do as well?'),
-      h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. The simpler rules get pipes sized by one backward run. Dry Run also adjusts its pipes as it goes, with full floods.`),
+      h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. All of them choose from the same dams. Dry Run has one advantage: it also adjusted its pipes as it went, with full floods.`),
       bars(rows.map((q) => ({ name: q.name, value: Math.max(0, q.value), text: q.value < 0 ? 'none' : million(q.value), strong: q.strong, more: q.more })), 'Damage avoided by each way of spending the money'),
       h('p', {}, verdict),
       ...(P.soak ? [
@@ -150,13 +149,13 @@ export function catchChapter(app: App): Chapter {
       ] : []),
       h('h3', {}, 'Does it work on a storm it never saw?'),
       h('p', {}, `The dams were chosen on the 2016 storm only. In the storm of 27 May 2018 they ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''}`),
-      ...(P.live ? [h('p', {}, h('button', { type: 'button', class: 'link', onclick: () => { app.ask = { storm: '2018', scale: 1, dams: P.live! }; void app.go('build'); } }, 'Set these dams in Build'), ' and try them yourself in either storm, with more rain or less.')] : []),
+      ...(P.live?.length ? [h('p', {}, h('button', { type: 'button', class: 'link', onclick: () => { app.ask = { storm: '2018', scale: 1, dams: P.live! }; void app.go('build'); } }, 'Set these dams in Build'), ' and try them yourself in either storm, with more rain or less.', P.live.length < P.ponds.length ? ` ${shorter(P.live.length, P.ponds.length)}` : '')] : []),
       h('p', {}, `Holding water back can make it deeper somewhere else. Counting every place that ends up more than 5 cm deeper, the new damage is ${moved(spent.worse)} in the 2016 storm and ${moved(T.worse)} in the 2018 storm. The totals above already include it.`),
       h('h3', {}, 'What if a dam overflows?'),
-      h('p', {}, `${tops(2016) || tops(2018) ? `In the model, water runs over the top of ${tops(2016)} of the ${count(P.ponds.length, 'dam')} in the 2016 storm and ${tops(2018)} in the 2018 storm.` : 'In the model, no dam is topped in either storm.'} The model lets that water pass and the dam holds. A real bank of earth can wash out, and that could be worse than having no dam. A real design needs a safe way over or around each one.`),
+      h('p', {}, `${tops(2016) || tops(2018) ? `In the model, water runs over the top of ${tops(2016)} of the ${count(P.ponds.length, 'dam')} in the 2016 storm and ${tops(2018)} in the 2018 storm.` : 'In the model, no dam is topped in either storm.'}${thin ? ' The real flows in 2018 were higher than the model\'s, so more dams could have been topped.' : ''} The model lets that water pass and the dam holds. A real bank of earth can wash out, and that could be worse than having no dam. A real design needs a safe way over or around each one.`),
       h('h3', {}, 'Is it worth the money?'),
-      h('p', {}, `In this one storm the dams avoid ${words(saved)} of damage and cost ${words(spent.cost)}. They would still be there for the next one, and lives are not in this sum.`),
-      h('p', { class: 'small' }, 'The cost rule is $330 for each m³ a dam holds, plus the earth in the bank. Ponds in the county have cost from about $220 to $470 for each m³, so the real price could be a good deal lower or higher.'),
+      h('p', {}, `In this one storm the dams avoid ${words(saved)} of damage and cost ${words(spent.cost)}. The Weather Service puts the chance of rain like that of July 2016 at this gauge at 1 in 1,000 or less in any year, though a second such storm came 22 months later. Whether the dams would pay for themselves also depends on what they save in smaller, more common storms, and we have not worked that out. Lives are not in this sum.`),
+      h('p', { class: 'small' }, 'The cost rule is $330 for each m³ a dam holds, plus the earth in the bank. Two finished ponds in the county cost about $290 and $340 for each m³. Reports on a third disagree, from about $220 to $470.'),
       h('p', { class: 'small' }, 'This is a screening study by a student, not an engineering design. Land ownership, soils, dam safety and what the town wants are not in it. The ground is as surveyed in December 2018. Since then the county has finished three storm ponds in this valley, and they are not in the model.'),
     ],
     foot: [app.next('build', 'Build your own')],

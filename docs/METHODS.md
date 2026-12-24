@@ -1,6 +1,6 @@
 # How Dry Run works
 
-This is the technical report behind the app. It is written to be checked: the commands that make its numbers again
+This is the technical report behind the app. It is written to be checked: the commands that make most of its numbers again
 are in the [README](../README.md).
 
 ## 1. The question
@@ -25,7 +25,8 @@ number 2. The step length follows the fastest wave: 0.5 of the grid limit for th
 maps with one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step.
 
 **Ground.** USGS lidar at 1 m, flown in December 2018, averaged to 4 m and 8 m. Culverts and covered streams are
-cut open along their mapped lines. Buildings are solid blocks: water goes around them.
+cut open along their mapped lines. Where a stream or a hollow is blocked by a road or railway bank and no culvert is
+mapped, the pipeline infers one: 68 of the 111 openings in the watershed. Buildings are solid blocks: water goes around them.
 
 **Damage.** For every wall that a building shows to open ground, the deepest water beside it is read against US
 Army Corps of Engineers depth-damage curves and multiplied by that wall's share of the building's value (Hazus
@@ -64,8 +65,9 @@ is unstable: ripples grow, and then they stop growing. The exact backward run se
 so a price can double again and again on its way back. The effect is known from climate models
 ([Lea et al. 2000](https://doi.org/10.3402/tellusa.v52i5.12283)). On the 4 m grid this showed first as 149 cells with prices
 above $200 per m³, some far beyond any sense. It also spoilt the slopes above them without looking wrong. On one hillside
-behind lower Main Street the map said $54 per m³; running the storm again gave almost nothing: -$3 with more rain there,
-$2 with less.
+behind lower Main Street the map said $59 per m³. Running the storm again with 40% more rain there gave -$3, and with 40%
+less $2. With only 1% more or less the answer jumps between -$13 and $70, so there the exact price holds for the tiniest
+changes and for nothing a town could do.
 
 So the backward run has a limiter, like the ones many flood models use going forward. Water moves less than one cell in a
 step, so its price should be some mix of the prices around it one step later. Where the exact step gives a price well outside
@@ -75,13 +77,13 @@ prices of momentum on the faces of that cell are scaled down by the same share. 
 the range.
 
 That tenth was chosen by trying nine values on the 8 m tests in section 5, so those tests are not blind to it. On the whole
-valley the map is off by 2% to 3% for any value from 0.03 to 0.5, and by 6% with no slack at all. On single streets it is a
+valley the map is off by 1.5% to 3% for any value from 0.03 to 0.5, and by 6% with no slack at all. On single streets it is a
 compromise: more slack makes most of them better and one of them worse, and at 1 the prices run away again. The 4 m re-runs in
 section 5 were not used to choose it.
 
 Our first try only cut each price off at the lowest and highest nearby. It passed on small pieces of the valley and failed
 on the whole of it: momentum prices kept growing in the big streams and pushed the highest price outward until every cell
-had it. With the limiter the hillside above gives ⟨STREET⟩ per m³. All three versions of the solver have it, and the exact form is
+had it. With the limiter the hillside above gives $0.20 per m³. All three versions of the solver have it, and the exact form is
 kept for the tests that need it. Section 5 shows what it does to the errors.
 
 **What the price means.** It is a marginal price: the cost of the *next* bucket. A dam holds back millions of
@@ -93,7 +95,7 @@ and every plan is then checked by running the whole storm again.
 1. **Where one fits.** At 40 m steps along every stream that drains 15 hectares or more, the program tries dams 3 to 7 m
    high in four directions. Both ends must run into a natural slope. A site is dropped if the dam would stand in
    a culvert, on or against a road bank, or beside a building, if water would stand more than 15 cm deep against a
-   building, or if the dam would be more than 200 m long.
+   building that counts for damage (small sheds and garages do not), if the pool would cover more than three road cells, or if the dam would be more than 200 m long.
 2. **What it costs.** $330 per m³ of storage, from two of Howard County's finished ponds, plus $75 per m³ of earth
    in the dam.
 3. **What it might save.** The backward run records the price of water at each site at every moment. The flow
@@ -103,9 +105,9 @@ and every plan is then checked by running the whole storm again.
    promising are built in the model, the whole storm is run again for each, and the one that saves most per dollar
    stays, with others nearly as good that neither sit above it nor below it. Then try to beat the plan: add a dam, drop
    one, swap one, change a height or a pipe, each with a full run. A change is kept only if the run is better and causes
-   no more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper. A dam must save at least 5 cents in this one storm for every
-   dollar it costs when it is added, or the money is left unspent. Last, the dams are put in building order, those
-   missed most per dollar first, so that any smaller budget pays for the first few of them.
+   no more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper. A dam must save at
+   least 5 cents in this one storm for every dollar it costs when it is added, or the money is left unspent. Last, the
+   dams are put in building order, those missed most per dollar first, so that any smaller budget pays for the first few.
 5. **Learning from failure.** The first version of the search kept trying dams on one stretch of stream where the
    estimate was high and every full run showed no saving. Now each trial corrects the estimate for dams of a like
    size within a few hundred metres, so a stretch where dams fail is soon left alone.
@@ -113,8 +115,8 @@ and every plan is then checked by running the whole storm again.
    results. Those runs are the ones shown. They report the new damage for every budget and for the 2018 storm.
 
 **Search on the grid you trust.** The first search ran on 8 m cells, because a flood there takes about an eighth of the time. Two
-searches from different starts met at the same answer: 15 dams for $20 million, which took 20% off the damage on that grid. Built
-on 4 m cells, the same dams took 10.5% off, no better for the money than simply buying the cheapest storage. The two grids
+searches from different starts met at nearly the same answer: 15 dams for $20 million, 12 of them the same, which took 20% off
+the damage on that grid. Built on 4 m cells, the same dams took 10.5% off, no better for the money than simply buying the cheapest storage. The two grids
 do not agree on which dams work. So the search now runs on 4 m cells from the start, on the dams that fit that ground.
 
 **The simpler rules** get the same money, the same list of possible dams and pipes sized by one backward run. Dry Run also
@@ -139,7 +141,7 @@ the bed filling at a steady 88 mm an hour, and once taking in up to 250 mm an ho
 | No water is made or lost | 1 part in 10 billion | same |
 | Rain on a slope against the kinematic wave | error below 3% of the peak | same |
 | Steady flow settles at the Manning depth | within 2% | same |
-| Flood wave over dry ground (Hunter et al. 2005) | exact behind the front, and the front converges | same |
+| Flood wave over dry ground (Hunter et al. 2005) | within 2 mm behind the front, and the front converges | same |
 | Dam break onto shallow water (Stoker 1957) | error below 4% of the starting depth | same |
 | Backward run against re-running, single cells | within 0.2% | `tests/adjoint.test.ts` |
 | Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
@@ -183,10 +185,11 @@ is just outside.
 **In 2018 the model carries too little water on every branch:** 27% low on the Hudson, 57% on the Tiber and 46% on New Cut. One
 likely reason is the tuning itself. The ground was made to soak up three times the rate in the soil table to match a July
 storm, and the same setting was kept for the May storm. The timing is better: the highest water at the Rogers Avenue gauge
-comes at 5:51 pm in the model and at 5:53 pm in the record, 261.2 ft against 261.1 ft.
+comes at 5:51 pm in the model and at 5:53 pm in the record, 261.2 ft against 261.1 ft. In 2016 the model is a foot too high there: 262.0 ft
+against 261.0 ft.
 
-**At the doors** of ten addresses on Main Street in 2016 the model is 0.5 m off on average, and 0.4 m too deep overall. The
-records are measured from shop floors, the model from the street outside. The worst is 8095 Main Street: 2.7 m in the
+**At the doors** of ten addresses on Main Street in 2016 the model is 0.5 m off on average, and 0.4 m too deep overall. Nine of
+the ten records are measured from shop floors, the model from the street outside. The worst is 8095 Main Street: 2.7 m in the
 model, about 1.5 m in the record.
 
 ## 7. What it leaves out

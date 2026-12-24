@@ -1,5 +1,6 @@
 laspy==2.7.0
 lazrs==0.8.2
+mapbox-vector-tile==2.3.0
 matplotlib==3.11.2
 metpy==1.7.1
 numba==0.68.1

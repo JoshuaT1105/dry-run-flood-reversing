@@ -16,6 +16,11 @@ const scroll = (y, secs) => ({ run }) => run(({ y, secs }) => {
   const f = () => { const u = Math.min((performance.now() - t0) / (secs * 1000), 1), e = u * u * (3 - 2 * u); b.scrollTop = a + (y - a) * e; if (u < 1) requestAnimationFrame(f); };
   f();
 }, { y, secs });
+/** Scrolls the panel until the heading with these words is at the top. */
+const heading = (words, secs, up = 10) => async (t) => {
+  const y = await t.run(({ words, up }) => { const b = document.querySelector('.body'), e = [...b.querySelectorAll('h2, h3')].find((q) => q.textContent.includes(words)); return e ? e.offsetTop - b.offsetTop - up : 0; }, { words, up });
+  await scroll(y, secs)(t);
+};
 
 export const shots = {
   /** Main Street, 30 July 2016. */
@@ -165,10 +170,10 @@ export const shots = {
     },
     at: [[0, fly({ x: 1950, y: 3250, dist: 7700, yaw: 305, pitch: 40 }, 10)]],
   },
-  /** Model against record. */
+  /** The price map against new runs, then the model against the records. */
   proof: {
-    secs: 14,
+    secs: 23,
     setup: async (t) => { await go(t, 'proof'); await loaded(t, 'flood-2016.film'); await t.settle(20); },
-    at: [[1.5, scroll(330, 2.5)], [6, scroll(820, 2.5)], [10, scroll(1330, 2.5)]],
+    at: [[0.6, heading('Is the price map right?', 2.2)], [10.6, heading('Peak flow, July 2016', 2.4)], [15.5, heading('Peak flow, May 2018', 2)]],
   },
 };

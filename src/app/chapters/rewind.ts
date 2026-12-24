@@ -3,12 +3,12 @@ import type { Film } from '../data.ts';
 import { type App, type Chapter, REWIND_SPEED, VIEWS } from '../app.ts';
 import { h } from '../ui/dom.ts';
 
-/** Bytes shown as palest and darkest dye: about 1 cent and about $3 a bucket. */
-export const DYE = { lo: 56, hi: 222 };
+/** Bytes shown as palest and darkest dye: a little under 1 cent, and $1 a bucket. Hardly any ground costs more. */
+export const DYE = { lo: 56, hi: 192 };
 
 export function dyeLegend(): HTMLElement {
   return h('div', { class: 'legend' }, h('div', { class: 'bar' }),
-    h('div', { class: 'ends' }, h('span', {}, '1 cent'), h('span', {}, 'damage per bucket of rain'), h('span', {}, '$3')));
+    h('div', { class: 'ends' }, h('span', {}, '1 cent'), h('span', {}, 'damage per bucket of rain'), h('span', {}, '$1 or more')));
 }
 
 export function rewindChapter(app: App): Chapter {
@@ -99,7 +99,7 @@ export function rewindChapter(app: App): Chapter {
       h('details', {}, h('summary', {}, 'How this works'),
         h('p', { class: 'small' }, `The flood model is a long chain of arithmetic. Dry Run differentiates that chain step by step, from the last to the first (the discrete adjoint method). One backward run gives the price of rain on every patch of ground at once. Testing patches one by one would need one full flood run for each of them.`),
         h('p', { class: 'small' }, 'On steep ground small ripples in fast water make the exact answer run away to absurd prices. So a limiter keeps the price in each cell close to the prices around it one step later. The Proof chapter shows how close the result comes to the truth.'),
-        h('p', { class: 'small' }, `The price is for a small extra amount of rain. It says what the next bucket does, not what all the rain did. Ground where a bucket does less than 1 cent of damage is left unstained.`)),
+        h('p', { class: 'small' }, `The price is for a small extra amount of rain. It says what the next bucket does, not what all the rain did. Ground where a bucket does less than about half a cent of damage is left unstained.`)),
     ],
     foot: [app.next('catch', 'Catch that water'), h('button', { type: 'button', class: 'btn plain', onclick: () => void app.go('rewind') }, 'Watch again')],
     leave: () => {

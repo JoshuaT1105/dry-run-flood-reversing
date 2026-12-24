@@ -1,13 +1,14 @@
 /**
  * Addresses inside the page: `#proof` opens a chapter, and `#build/2016/120/1148-3948-30-85_…` opens Build with a
  * storm (120% of its rain) and dams (x, y and height in tenths of a metre, pipe opening in hundredths of a m²).
- * A link can come from anyone, so everything in it is read as a number within limits.
+ * A link can come from anyone, so everything in it is read as a number within limits. One that was cut off or picked up
+ * a bracket on its way is read as far as it goes, and what could not be read is counted.
  */
 import type { StepId } from './app.ts';
 
 /** x, y, height in metres, and the pipe opening in m² (0: let the model choose) */
 export type Spot = [number, number, number, number];
-export interface Plan { storm: '2016' | '2018'; scale: number; dams: Spot[] }
+export interface Plan { storm: '2016' | '2018'; scale: number; dams: Spot[]; /** dams of the link that could not be read */ lost?: number }
 
 const CHAPTERS: StepId[] = ['flood', 'rewind', 'catch', 'build', 'anywhere', 'proof'], MOST = 40;
 
@@ -16,14 +17,14 @@ export function chapterIn(hash: string): StepId | null {
 }
 
 export function planIn(hash: string): Plan | null {
-  const m = /^#build\/(2016|2018)\/(\d{2,3})\/([\d_-]{1,1200})$/.exec(hash);
+  const m = /^#build\/(2016|2018)\/(\d{2,3})\/([\d_-]{1,1200})(?![\d_-])/.exec(hash);
   if (!m) return null;
-  const dams: Spot[] = [];
-  for (const one of m[3].split('_').slice(0, MOST)) {
+  const dams: Spot[] = [], all = m[3].split('_').filter(Boolean);
+  for (const one of all.slice(0, MOST)) {
     const q = /^(\d{1,5})-(\d{1,5})-(\d{2})-(\d{1,5})$/.exec(one);
-    if (q && +q[3] >= 20 && +q[3] <= 70) dams.push([+q[1], +q[2], +q[3] / 10, +q[4] / 100]);
+    if (q && +q[3] >= 20 && +q[3] <= 80) dams.push([+q[1], +q[2], +q[3] / 10, +q[4] / 100]);
   }
-  return { storm: m[1] as Plan['storm'], scale: Math.min(1.4, Math.max(0.6, +m[2] / 100)), dams };
+  return { storm: m[1] as Plan['storm'], scale: Math.min(1.4, Math.max(0.6, +m[2] / 100)), dams, ...(all.length > dams.length && { lost: all.length - dams.length }) };
 }
 
 export function hashOf(p: Plan): string {

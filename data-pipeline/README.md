@@ -4,7 +4,8 @@ Turns open data into the model grids and map layers for the Ellicott City case
 study. Nothing here is hand-drawn: rerun it and you get the same files.
 
 ```
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
 export DRYRUN_RAW=/some/scratch/folder     # about 1 GB of downloads
 python 01_download.py        # USGS 1 m terrain, Overture Maps, ESA WorldCover
 python 02_lidar_points.py    # part of the December 2018 lidar point cloud
@@ -16,6 +17,7 @@ python 07_preview.py         # PNG previews in out/preview
 python 08_check.py           # checks; exits non-zero if one fails
 python 09_radar.py           # both storms from the Sterling weather radar
 python 10_storms.py          # radar pattern scaled to the rain gauge, for the model
+python 11_bake.py            # the ground picture and the shapes the app shows
 python 90_anytown_probe.py   # decodes one tile of each any-town source
 ```
 
@@ -33,7 +35,8 @@ const raw = await new Response(new Blob([buf]).stream().pipeThrough(new Decompre
 const z16 = new Uint16Array(raw)          // z = offset + scale * z16[i]
 ```
 
-Layers marked `"web": true` are the set the app needs.
+The app needs six of them, on the 8 m grid: `z16`, `building`, `surface`, `passage`, `water` and `watershed`.
+`tools/export.ts` copies them into `public/data`.
 
 ## What was done to the ground
 

@@ -39,6 +39,7 @@ export class Timeline {
     this.svg.addEventListener('pointermove', (e) => { if (e.buttons) seek(e); });
     this.svg.setAttribute('tabindex', '0');
     this.svg.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (d && this.data) { e.preventDefault(); this.onSeek?.(Math.min(Math.max(this.minute + d * (e.shiftKey ? 10 : 2), 0), this.data.minutes)); }
     });

@@ -12,6 +12,7 @@ import { floodChapter } from './chapters/flood.ts';
 import { proofChapter } from './chapters/proof.ts';
 import { rewindChapter } from './chapters/rewind.ts';
 import { h, perBucket, s } from './ui/dom.ts';
+import { hideHint } from './ui/charts.ts';
 import { Timeline, type TimelineData } from './ui/timeline.ts';
 import { type GridFrame, Stage, type StageData } from './view/stage.ts';
 import type { View } from './view/rig.ts';
@@ -209,7 +210,7 @@ export class App {
     for (const b of this.nav.values()) b.disabled = false;
     await stage.rig.fly(VIEWS.all, 0);
     addEventListener('popstate', () => void this.go(chapterIn(location.hash) ?? 'flood', false));
-    await this.go(chapterIn(location.hash) ?? 'flood', false);
+    await this.go(chapterIn(location.hash) ?? 'flood', false, false);
   }
 
   // ---------------------------------------------------------------- damage so far
@@ -348,11 +349,12 @@ export class App {
     };
   }
 
-  async go(id: StepId, focus = true): Promise<void> {
+  async go(id: StepId, push = true, focus = true): Promise<void> {
+    hideHint();
     this.chapter?.leave?.();
     this.chapter = null;
     this.step = id;
-    if (focus && chapterIn(location.hash) !== id) address(`#${id}`, true); // so that Back returns to the last chapter
+    if (push && chapterIn(location.hash) !== id) address(`#${id}`, true); // so that Back returns to the last chapter
     this.touched = false;
     this.onPick = this.onPoint = null;
     this.hover.hidden = true;
@@ -422,6 +424,7 @@ export class App {
     // From the keyboard the middle of the picture is the pointer.
     c.tabIndex = 0;
     c.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return; // the browser's own: back, and larger text
       const rig = this.stage.rig, k = e.key, side = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, up = k === 'ArrowUp' ? 1 : k === 'ArrowDown' ? -1 : 0;
       const x = c.clientWidth / 2, y = (c.clientHeight * (1 - rig.cover)) / 2;
       if (side || up || '+=-_'.includes(k)) rig.grab();
