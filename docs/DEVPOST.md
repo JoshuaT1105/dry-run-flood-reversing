@@ -29,7 +29,8 @@ Dry Run is a web page with six chapters.
 3. **Catch.** It uses those prices to look for small dry dams within a budget. Then it builds each choice in the model
    and runs the whole storm again to check.
 4. **Build.** You set your own dams, or start from Dry Run's plan, change the storm and run the flood model yourself, in the
-   browser. A link carries your dams and your storm to anyone you send it to.
+   browser. A link carries your dams and your storm to anyone you send it to, and a button saves the dams as a map file
+   (GeoJSON) for QGIS and other map programs.
 5. **Anywhere.** Type a town's name and it builds a rough model of that place from open maps. Run a storm you choose over
    it, forwards and backwards. Then set dams there, or ask it to suggest some, and run the storm again.
 6. **Proof.** It shows the model beside the records of both floods. In 2016, which it was tuned on, the peak flows are
@@ -114,7 +115,8 @@ county should have done.
 - A county compares the ground above a town: where would catching or soaking up the rain do the most, and where hardly
   anything?
 - A school or a residents' group tests its own ideas before a public meeting, and sends the others a link to them.
-- An engineer uses the price map to choose which sites deserve a proper study.
+- An engineer uses the price map to choose which sites deserve a proper study, and opens the dams in their own map program
+  with the place, height, storage, pipe and rough cost of each.
 
 ## What we learned
 

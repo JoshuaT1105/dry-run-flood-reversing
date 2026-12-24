@@ -174,6 +174,9 @@ async function links() {
   await p.until(says('Link copied.'));
   const link = await p.evaluate(() => navigator.clipboard.readText());
   check('the copied link is the same plan', link.endsWith(`#build/2018/120/${at}`), link);
+  const [file] = await Promise.all([p.waitForEvent('download'), p.click('text=Save these dams as a map file')]);
+  const saved = JSON.parse(readFileSync(await file.path(), 'utf8')), [lon, lat] = saved.features[0].geometry.coordinates[0];
+  check('the map file has the dam, in the right place on Earth', file.suggestedFilename() === 'dry-run-dams.geojson' && saved.features.length === 1 && lon > -76.835 && lon < -76.785 && lat > 39.237 && lat < 39.294, `${lon}, ${lat}`);
   await p.click('label:has(input[value="2016"])');
   check('the address follows the storm', await p.until(`location.hash === "#build/2016/120/${at}"`), p.url());
   check('Alt and an arrow are left to the browser', await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }); document.querySelector('canvas').dispatchEvent(e); return !e.defaultPrevented; }));

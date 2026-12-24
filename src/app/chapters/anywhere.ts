@@ -5,6 +5,7 @@ import { SUN } from '../anywhere/paint.ts';
 import type { App, Chapter } from '../app.ts';
 import { getBytes } from '../data.ts';
 import { Live } from '../live/live.ts';
+import { around } from '../mapfile.ts';
 import { h } from '../ui/dom.ts';
 import type { StageData } from '../view/stage.ts';
 import { bench, type Bench, type BenchPlace } from './bench.ts';
@@ -121,6 +122,7 @@ export function anywhereChapter(app: App): Chapter {
     B = bench(app, {
       stage, live: g, ...G.kept, tallest: 5, view: G.view, close: G.close,
       storm: () => ({ key: `${mm} ${hours}`, run: evenStorm(mm, hours * 60), scale: 1, minutes: hours * 60 + 60, start: null }),
+      at: around(G.place.lat, G.place.lon, SIDE), town: `${G.place.name}, ${G.place.where}`,
       streams: () => {
         const bytes = Uint8Array.from(g.streams!, (v) => (v ? 64 : 0));
         stage.setBed(g.grid!, g.ground!);

@@ -2,6 +2,7 @@
 import { type App, type Chapter, VIEWS } from '../app.ts';
 import { h } from '../ui/dom.ts';
 import { address, hashOf, type Plan, planIn } from '../link.ts';
+import { inEllicott } from '../mapfile.ts';
 import { bench, type BenchPlace } from './bench.ts';
 
 /** Kept between visits to the chapter. */
@@ -48,6 +49,7 @@ export function buildChapter(app: App): Chapter {
   const b = bench(app, {
     stage, live, ...kept, tallest: 4, load: asked?.dams, lost: asked?.lost ?? (location.hash.startsWith('#build/') && !link ? -1 : 0), loaded: () => { due = null; }, plan: app.plans?.live, whole: app.plans?.ponds.length, hash: (dams) => hashOf({ storm: storm as '2016' | '2018', scale, dams }),
     view: { x: 2150, y: 3400, dist: 5200, yaw: 290, pitch: 47 }, close: VIEWS.valley,
+    at: inEllicott, town: 'Ellicott City, Maryland',
     street: { name: 'Lower Main Street', x: 3228, y: 3290 },
     storm: () => ({
       key: `${storm} ${scale.toFixed(2)}`, run: storm, scale, minutes: storm === '2016' ? 145 : 200, start: app.town.file.storms.storms[storm].start_minute,

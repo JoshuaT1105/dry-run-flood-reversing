@@ -4,6 +4,7 @@ import type { App } from '../app.ts';
 import type { Live } from '../live/live.ts';
 import { address, type Spot } from '../link.ts';
 import type { PondBrief } from '../live/protocol.ts';
+import { mapFile, type Place } from '../mapfile.ts';
 import { against, clock, count, feet, h, usd } from '../ui/dom.ts';
 import type { Stage } from '../view/stage.ts';
 import type { View } from '../view/rig.ts';
@@ -37,6 +38,9 @@ export interface BenchPlace {
   /** the finished plan, for a button that sets it, and how many dams it has in full */
   plan?: Spot[];
   whole?: number;
+  /** where this ground is on Earth, for the map file */
+  at: Place;
+  town: string;
   /** the address of this storm with these dams */
   hash?: (dams: Spot[]) => string;
 }
@@ -69,6 +73,7 @@ export function bench(app: App, P: BenchPlace): Bench {
       h('button', { type: 'button', 'aria-label': `Remove dam ${i + 1}, ${p.height} metres high, holding ${(p.volume / 1000).toFixed(1)} million litres`, onclick: () => { if (busy) return; dams.splice(i, 1); turn++; ghost(null); refresh(); } }, 'Remove'))));
     total.textContent = dams.length ? `${count(dams.length, 'dam')}, about ${usd(dams.reduce((a, p) => a + p.cost, 0))} by the model's cost rule.` : app.finger ? 'No dams yet. Tap a stream to see the dam that fits there, then tap again to build it.' : 'No dams yet. Point at a stream and click to set one.';
     copy.hidden = !P.hash || !dams.length;
+    keep.hidden = !dams.length;
     link();
     draw();
   };
@@ -206,6 +211,13 @@ export function bench(app: App, P: BenchPlace): Bench {
       say('This browser did not allow copying. The address bar holds the link.', 'note');
     }
   };
+  const keep = h('button', { type: 'button', class: 'link', hidden: true, onclick: () => save() }, 'Save these dams as a map file');
+  const save = () => {
+    const a = h('a', { href: URL.createObjectURL(new Blob([mapFile(dams, P.at, P.town)], { type: 'application/geo+json' })), download: 'dry-run-dams.geojson' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    say('Saved as GeoJSON, which QGIS and most other map programs open. It has the place, height, storage, pipe and rough cost of each dam.');
+  };
   /** Sets these dams in place of any others. */
   const set = async (l: Spot[], more = '') => {
     go.disabled = plan.disabled = true;
@@ -268,7 +280,7 @@ export function bench(app: App, P: BenchPlace): Bench {
       ...P.controls,
       h('div', { class: 'field' }, h('label', { for: 'backwards', class: 'check' }, back, 'Run it backwards too, to price the rain')),
       status, when, progress, result,
-      h('h3', {}, 'Dams'), list, total, copy, plan,
+      h('h3', {}, 'Dams'), list, total, h('div', { class: 'links' }, copy, keep), plan,
       h('div', { class: 'field' }, h('label', { for: 'dam-height' }, 'Tallest dam allowed', heightOut), heightIn),
       suggest, h('p', { class: 'small after' }, 'Suggestions need a backward run first. They stop at $20 million or 12 dams.'),
     ],
