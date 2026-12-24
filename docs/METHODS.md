@@ -134,3 +134,38 @@ at 0.7 and by 0.02 cm at 0.5. On the 4 m grid 0.7 and 0.5 differ by 2.9 cm, and 
 the total has settled at 4 m, so trust the comparison between plans more than the dollar total. The app quotes the 4 m
 figures. The
 live model in the Build chapter uses 8 m, and there the app compares each run only with its own run without dams.
+
+## 6. Against the records
+
+These are the 4 m runs. The model was tuned on 2016; 2018 is the test.
+
+| Peak flow, m³/s | Model 2016 | Record 2016 | Model 2018 | Record 2018 |
+|---|---|---|---|---|
+| Hudson Branch | 83 | 78 | 62 | 85 |
+| Tiber Branch | 44 | 60 | 33 | 76 |
+| New Cut Branch | 115 | 94 | 94 | 174 |
+
+The USGS gives 25% as the uncertainty of its 2016 estimates. The Hudson and New Cut branches are inside that, and the Tiber
+is just outside.
+
+**In 2018 the model carries too little water on every branch:** 27% low on the Hudson, 57% on the Tiber and 46% on New Cut. One
+likely reason is the tuning itself. The ground was made to soak up three times the rate in the soil table to match a July
+storm, and the same setting was kept for the May storm. The timing is better: the highest water at the Rogers Avenue gauge
+comes at 5:51 pm in the model and at 5:53 pm in the record, 261.2 ft against 261.1 ft.
+
+**At the doors** of ten addresses on Main Street in 2016 the model is 0.5 m off on average, and 0.4 m too deep overall. The
+records are measured from shop floors, the model from the street outside. The worst is 8095 Main Street: 2.7 m in the
+model, about 1.5 m in the record.
+
+## 7. What it leaves out
+
+- Storm drains under the streets.
+- The real size of the culverts. Each one is an open cut one cell wide, wider on the lower stream. It has no roof to hold
+  water back and never clogs. Most real culverts carry less.
+- Cars, debris and moving soil, which blocked bridges and dug holes in both floods.
+- What was built since the ground was surveyed in December 2018, including three storm ponds the county has finished.
+- Dams that fail when water runs over them.
+- Land, soil tests, safety reviews and the people who live there, all of which a real dam needs.
+
+The dollars come from building size and standard depth curves, not from claims. They are good for comparing plans, not for
+pricing one shop.
