@@ -97,6 +97,13 @@ from it.
 | Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
 | C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
 | Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
+| The live model in a browser against the C code, 25 minutes of the real storm on the whole town | see below | `tools/livecheck.ts` |
+
+**The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,843. The deepest
+water agrees at all 27,483 wet cells. The prices agree at 99.8% of 83,151 cells. The other 149 cells hold 0.2% of the
+total price. The largest group is a patch of ten cells that is right at a tipping point: running the storm again with
+a little more rain there costs about $31 per m³, and with a little less it saves about $17. The price jumps at that
+point, so the two programs may land on either side of it.
 
 **Step length.** On the 8 m grid the storm was run with steps of 0.7, 0.5, 0.35 and 0.2 of the limit. Damage was
 $16.6 million every time. Against the shortest step, peak depths differ by 1.3 cm (root mean square over wet cells)

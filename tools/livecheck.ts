@@ -37,13 +37,18 @@ const harm = (v: number) => {
   return Math.min(255, 1 + Math.round((254 * Math.log(v / HARM_LO)) / Math.log(HARM_HI / HARM_LO)));
 };
 let priced = 0, bad = 0, top = 0;
+const odd: { k: number; c: number; a: number; b: number; h: number }[] = [];
 r.maps.rain.forEach((v, k) => {
   const vol = (A * s.grid.rainMap![k] + B * s.grid.rainMapB![k]) * 64; // m3
   if (!s.active[k] || vol <= 0) return;
   const a = harm(v / vol), b = live.map[k];
   if (a <= 20 && b <= 20) return;
   priced++;
-  if (Math.abs(a - b) > 3) bad++;
+  if (Math.abs(a - b) > 3) { bad++; odd.push({ k, c: v / vol, a, b, h: r.hMax[k] }); }
   top = Math.max(top, Math.abs(a - b));
 });
 console.log(`price map: ${priced} priced cells, ${bad} differ by more than 3 steps in 255, worst ${top}`);
+odd.sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
+const total = r.maps.rain.reduce((q, v) => q + Math.abs(v), 0), part = odd.reduce((q, o) => q + Math.abs(r.maps.rain[o.k]), 0);
+console.log(`those cells hold ${(100 * part / total).toFixed(3)}% of the total price`);
+for (const o of odd.slice(0, 8)) console.log(`  cell ${o.k % s.nx},${Math.floor(o.k / s.nx)}: C ${o.c.toFixed(4)} $/m3 (step ${o.a}), live step ${o.b}, deepest water ${o.h.toFixed(2)} m, culvert ${s.passage?.[o.k] ?? '?'}, beside a building ${[1, -1, s.nx, -s.nx].some((d) => !s.active[o.k + d])}`);
