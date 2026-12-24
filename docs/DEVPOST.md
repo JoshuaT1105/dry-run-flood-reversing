@@ -111,8 +111,9 @@ county should have done.
   sees them grow. We found it by running the whole storm again with a little more rain on one hillside. So we gave
   the backward run a limiter, as flood models have going forward: a price must stay close to the prices around it one
   step later. ⟨BLOCKS⟩
-- **Cell size matters more than we expected.** The same storm does $16.6 million of damage on 8 m cells and $25.2 million
-  on 4 m cells. We search on the coarse grid and check on the fine one, and we say which is which.
+- **Search on the grid you trust.** To save time, our first dam search ran on coarse 8 m cells. Its plan looked strong there,
+  taking 20% off the damage. On the 4 m cells whose results we show, the same dams took off 10.5%, no better for the money
+  than simply buying the cheapest storage. We threw the plan away and searched again on 4 m cells, which took all night.
 ⟨RULES⟩
 
 ## Built with

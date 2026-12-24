@@ -93,7 +93,7 @@ and every plan is then checked by running the whole storm again.
 1. **Where one fits.** At 40 m steps along every stream that drains 15 hectares or more, the program tries dams 3 to 7 m
    high in four directions. Both ends must run into a natural slope. A site is dropped if the dam would stand in
    a culvert, on or against a road bank, or beside a building, if water would stand more than 15 cm deep against a
-   building, or if the dam would be more than 200 m long. Each dam must also fit the finer 4 m ground.
+   building, or if the dam would be more than 200 m long.
 2. **What it costs.** $330 per m³ of storage, from two of Howard County's finished ponds, plus $75 per m³ of earth
    in the dam.
 3. **What it might save.** The backward run records the price of water at each site at every moment. The flow
@@ -101,21 +101,25 @@ and every plan is then checked by running the whole storm again.
    moment, and flow let out later is charged at the later price. One backward run prices every site.
 4. **Search.** Build up one dam at a time. A backward run through the plan so far prices every site left. The most
    promising are built in the model, the whole storm is run again for each, and the one that saves most per dollar
-   stays. Then try to beat the plan: add a dam, drop one, swap one, change a height or a pipe, each with a full
-   run. A change is kept only if the run is better and causes no more than $50,000 of new damage in all, counted
-   wherever water ends up more than 5 cm deeper. A dam must save at least 5 cents in this one storm for every
-   dollar it costs when it is added, or the money is left unspent. Last, the dams are put in building order, so that
-   any smaller budget pays for the first few of them.
+   stays, with others nearly as good that neither sit above it nor below it. Then try to beat the plan: add a dam, drop
+   one, swap one, change a height or a pipe, each with a full run. A change is kept only if the run is better and causes
+   no more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper. A dam must save at least 5 cents in this one storm for every
+   dollar it costs when it is added, or the money is left unspent. Last, the dams are put in building order, those
+   missed most per dollar first, so that any smaller budget pays for the first few of them.
 5. **Learning from failure.** The first version of the search kept trying dams on one stretch of stream where the
    estimate was high and every full run showed no saving. Now each trial corrects the estimate for dams of a like
    size within a few hundred metres, so a stretch where dams fail is soon left alone.
-6. **Check on the fine grid.** The search runs on 8 m cells, and so does its limit on new damage. Every step of the finished
-   plan, and every simpler rule, is then built on the 4 m ground and run again. Those runs are the ones shown. They report
-   the new damage for every budget and for the 2018 storm.
+6. **Check.** Every step of the finished plan, and every simpler rule, is run once more with the shorter time step of all our
+   results. Those runs are the ones shown. They report the new damage for every budget and for the 2018 storm.
+
+**Search on the grid you trust.** The first search ran on 8 m cells, because a flood there takes about an eighth of the time. Two
+searches from different starts met at the same answer: 15 dams for $20 million, which took 20% off the damage on that grid. Built
+on 4 m cells, the same dams took 10.5% off, no better for the money than simply buying the cheapest storage. The two grids
+do not agree on which dams work. So the search now runs on 4 m cells from the start, on the dams that fit that ground.
 
 **The simpler rules** get the same money, the same list of possible dams and pipes sized by one backward run. Dry Run also
-adjusts its pipes as it goes, with full floods. On 4 m cells the plans no longer cost exactly the same, so each rule is
-compared with the part of the plan that costs no more than the rule does.
+adjusts its pipes as it goes, with full floods. The plans do not cost exactly the same, so each rule is compared with the
+part of the plan that costs no more than the rule does.
 
 **Dams that overflow.** In the model, water that tops a dam runs over it and the dam holds. A real bank of earth can wash
 out, and that could be worse than having no dam. The Catch chapter says how many of the dams are topped in each storm.

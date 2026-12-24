@@ -36,7 +36,7 @@ export interface PlanStep {
   peak: string;
 }
 export interface PlansFile {
-  /** the dams were searched for on 8 m cells; the results here are full runs on this grid */
+  /** the results here are full runs on this grid */
   grid: GridFrame;
   /** dams tried in the search: how many, and at how many places on the streams */
   dams: number;
@@ -55,7 +55,7 @@ export interface PlansFile {
   others: { name: string; note: string; count: number; cost: number; storage: number; damage: number; depth: number; worse: number }[];
   /** the chosen plan on the storm it never saw */
   test: { storm: string; before: number; after: number; depthBefore: number; depthAfter: number; worse: number };
-  /** the same dams where the search found them, on the 8 m grid of the live model */
+  /** the same dams on the 8 m grid of the live model, as far as they fit there */
   live?: Spot[];
 }
 export interface ProofFile {

@@ -1,14 +1,16 @@
 /**
- * Looks for the dams that save the most for a budget, on the 8 m grid and the 2016 storm.
- *   node tools/search.ts --budget 40 --minutes 120 --out plan.json [--from plan.json|cheapest]
+ * Looks for the dams that save the most for a budget in the 2016 storm.
+ *   node tools/search.ts --res 4 --budget 20 --minutes 360 --out plan.json [--from plan.json|cheapest]
+ * With --res 8 it searches the coarse grid, which is about eight times faster but gives a different answer.
  *
- * 1. Find every dam the ground allows, and keep those that also fit on the 4 m grid, on the same stream.
+ * 1. Find every dam the ground allows.
  * 2. Build up: a backward run through the present plan prices every site left. The most promising are
- *    built, the whole storm is run again for each, and the one that saves most per dollar stays. Each trial
- *    also corrects the estimates for dams like it nearby, so that a stretch where dams fail is soon left alone.
+ *    built, the whole storm is run again for each, and the one that saves most per dollar stays, with any others
+ *    nearly as good on streams that do not meet it before the end. Each trial also corrects the estimates for
+ *    dams like it nearby, so that a stretch where dams fail is soon left alone.
  * 3. Try to beat it: add, drop or swap a dam, make one taller or shorter, change a pipe. Every try is a
  *    full run. What counts is damage + worth x cost, under the budget, with little new damage anywhere.
- * 4. Put the dams in order, so that any smaller budget gets a sensible plan too.
+ * 4. Put the dams in order, so that any smaller budget gets a sensible plan too: those missed most per dollar first.
  * 5. Pick dams by simpler rules for the same money, with pipes sized by one backward run, for comparison.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,7 +19,7 @@ import { build, findSites, siteAt, type Pond, type Site } from '../src/plan/pond
 import { damage } from '../src/town/damage.ts';
 import { readStorms } from '../src/town/storms.ts';
 import { json } from './load.ts';
-import { CACHE, harmed, keyOf, MAX_HARM, overlaps, place, runner, town, wish, type Wish } from './plan.ts';
+import { CACHE, harmed, keyOf, MAX_HARM, overlaps, runner, town, wish, type Wish } from './plan.ts';
 import { price, record, roadsOf } from './sites.ts';
 
 const arg = (k: string, d: string) => {
@@ -25,17 +27,18 @@ const arg = (k: string, d: string) => {
   return i < 0 ? d : process.argv[i + 1];
 };
 const storm = readStorms(json('storms.json'))['2016'], M = 1e6;
-const { s, rows } = town(8, storm), roads = roadsOf(s), BASE = CACHE + keyOf('base8') + '.max';
 interface Pick { id: string; cda: number }
+interface Ask { res: 4 | 8; picks: Pick[] }
 interface Outcome { usd: number; worse: number }
+const one = arg('one', ''), ask = one ? (JSON.parse(readFileSync(one + '.ask', 'utf8')) as Ask) : null, res = ask?.res ?? (Number(arg('res', '4')) as 4 | 8);
+const { s, rows } = town(res, storm), roads = roadsOf(s), BASE = CACHE + keyOf(`base${res}`) + '.max';
 const read = (f: string) => { const b = readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 
-if (arg('one', '')) {
+if (ask) {
   // Child: one full run of the storm with the dams in the .ask file.
-  const file = arg('one', ''), l = JSON.parse(readFileSync(file + '.ask', 'utf8')) as Pick[];
-  const ponds = l.map((p) => { const [k, h] = p.id.split(':').map(Number); return { ...siteAt(s, s.drain, k, h, roads)!, cda: p.cda } as Pond; });
+  const ponds = ask.picks.map((p) => { const [k, h] = p.id.split(':').map(Number); return { ...siteAt(s, s.drain, k, h, roads)!, cda: p.cda } as Pond; });
   const r = record(s, storm, build(s, s.grid, ponds), [], false);
-  writeFileSync(file, JSON.stringify({ usd: damage(s, r.hMax).usd, worse: harmed(s, read(BASE), r.hMax) } satisfies Outcome));
+  writeFileSync(one, JSON.stringify({ usd: damage(s, r.hMax).usd, worse: harmed(s, read(BASE), r.hMax) } satisfies Outcome));
   process.exit(0);
 }
 
@@ -44,35 +47,40 @@ process.env.OMP_NUM_THREADS = arg('all', '4');
 process.env.OMP_WAIT_POLICY = 'passive';
 
 // ---------------------------------------------------------------- sites
-const found = findSites(s, roads, s.drain), fitFile = CACHE + keyOf('fits on the same stream') + '.fits';
-if (!existsSync(fitFile)) {
-  const f = town(4, storm), r4 = roadsOf(f.s);
-  // Near a meeting of streams a dam could land on the bigger one. Then the land draining to it gives it away.
-  writeFileSync(fitFile, JSON.stringify(found.filter((q) => { const p = place(wish(q, 1, s, rows), f.s, f.rows, r4); return p && Math.abs(Math.log(p.hectares / q.hectares)) < 0.5; }).map((q) => q.id)));
-}
-const fits = new Set(JSON.parse(readFileSync(fitFile, 'utf8')) as string[]), all = found.filter((q) => fits.has(q.id)), byId = new Map(all.map((q) => [q.id, q]));
-const places = new Set(all.map((q) => q.cell)).size;
-console.log(`${found.length} dams fit the 8 m ground, ${all.length} of them also the 4 m ground, at ${places} places`);
+const all = findSites(s, roads, s.drain), byId = new Map(all.map((q) => [q.id, q])), places = new Set(all.map((q) => q.cell)).size;
+console.log(`${all.length} dams fit the ${res} m ground, at ${places} places`);
 
 const pond = (w: Pick): Pond => ({ ...byId.get(w.id)!, cda: w.cda });
 const cost = (l: Pick[]) => l.reduce((a, w) => a + byId.get(w.id)!.cost, 0);
-const nameOf = (l: Pick[]) => keyOf(['run8', [...l].map((w) => [w.id, +w.cda.toFixed(3)]).sort()]);
+const nameOf = (l: Pick[]) => keyOf([`run${res}`, [...l].map((w) => [w.id, +w.cda.toFixed(3)]).sort()]);
 /** Every plan tried by a full flood, also in the runs this one carries on from. */
 const tries = new Set<string>();
-const run = (l: Pick[]) => { tries.add(nameOf(l)); return pool.run<Outcome>(l, CACHE + nameOf(l) + '.r8'); };
-let backs = 0;
-const back = (l: Pick[], sites: Site[]) => { backs++; return record(s, storm, build(s, s.grid, l.map(pond)), sites, true); };
+const run = (l: Pick[]) => { tries.add(nameOf(l)); return pool.run<Outcome>({ res, picks: l } satisfies Ask, `${CACHE}${nameOf(l)}.s${res}`); };
+/** Every plan the storm was run back through. */
+const sweeps = new Set<string>();
+type Quote = ReturnType<typeof price>[number];
+/** Prices every site that does not touch the plan, with one backward run through the plan. The prices are kept. */
+function quotes(l: Pick[]): Quote[] {
+  const file = `${CACHE}${nameOf(l)}.q${res}`;
+  sweeps.add(nameOf(l));
+  if (!existsSync(file)) {
+    const free = all.filter((q) => !l.some((w) => overlaps(byId.get(w.id)!, q)));
+    writeFileSync(file, JSON.stringify(price(s, free, record(s, storm, build(s, s.grid, l.map(pond)), free, true)).map((q) => [q.pond.id, q.pond.cda, q.saves])));
+  }
+  return (JSON.parse(readFileSync(file, 'utf8')) as [string, number, number][]).map(([id, cda, saves]) => ({ pond: { ...byId.get(id)!, cda }, saves }));
+}
 
-const clear = record(s, storm, s.grid, [], false);
-writeFileSync(BASE, Buffer.from(clear.hMax.buffer, clear.hMax.byteOffset, clear.hMax.byteLength));
-const bare = damage(s, clear.hMax).usd;
+if (!existsSync(BASE)) { const r = record(s, storm, s.grid, [], false); writeFileSync(BASE, Buffer.from(r.hMax.buffer, r.hMax.byteOffset, r.hMax.byteLength)); }
+const clear = read(BASE), bare = damage(s, clear).usd;
 
 const budget = Number(arg('budget', '40')) * M, end = performance.now() + Number(arg('minutes', '60')) * 60000, out = arg('out', 'plan.json');
 /** Dollars a dam must save in this storm for each dollar it costs. */
 const worth = Number(arg('worth', '0.05'));
+/** A backward run takes as long as nine forward ones here, so the prices are renewed after this many changes. */
+const REPRICE = Number(arg('reprice', '3'));
 let now: Pick[] = [], have: Outcome = { usd: bare, worse: 0 };
-const tell = (what: string) => console.log(`${what}: ${now.length} dams, $${(cost(now) / M).toFixed(1)}M, damage $${(have.usd / M).toFixed(2)}M of ${(bare / M).toFixed(2)}, new harm $${(have.worse / 1000).toFixed(0)}k  [${tries.size} runs, ${backs} back]`);
-const file = (extra: object = {}) => writeFileSync(out, JSON.stringify({ storm: '2016', res: 8, start: bare, damage: have.usd, places, dams: all.length, floods: tries.size, backs, tries: [...tries], taught, picks: now.map((w) => wish(byId.get(w.id)!, w.cda, s, rows)), ...extra }, null, 1));
+const tell = (what: string) => console.log(`${what}: ${now.length} dams, $${(cost(now) / M).toFixed(1)}M, damage $${(have.usd / M).toFixed(2)}M of ${(bare / M).toFixed(2)}, new harm $${(have.worse / 1000).toFixed(0)}k  [${tries.size} runs, ${sweeps.size} back] ${new Date().toISOString().slice(11, 16)}`);
+const file = (extra: object = {}) => writeFileSync(out, JSON.stringify({ storm: '2016', res, start: bare, damage: have.usd, places, dams: all.length, floods: tries.size, backs: sweeps.size, tries: [...tries], sweeps: [...sweeps], taught, picks: now.map((w) => wish(byId.get(w.id)!, w.cda, s, rows)), ...extra }, null, 1));
 
 /** What the trial floods have taught so far: real saving over estimated saving, at each place tried. */
 const lessons: { x: number; y: number; volume: number; ratio: number }[] = [], taught: [string, number, number][] = [];
@@ -90,12 +98,12 @@ function trust(q: { cell: number; volume: number }): number {
   for (const l of lessons) { const w = Math.exp(-Math.hypot(l.x - x, l.y - y) / 200 - Math.abs(Math.log(q.volume / l.volume))); sum += w * l.ratio; weight += w; }
   return sum / weight;
 }
-type Quote = ReturnType<typeof price>[number];
 type Priced = Quote & { raw: number };
-/** Prices every site that does not touch the plan, with one backward run through the plan. */
-function appraise(l: Pick[]): Quote[] {
-  const free = all.filter((q) => !l.some((w) => overlaps(byId.get(w.id)!, q)));
-  return price(s, free, back(l, free)).filter((p) => p.saves > 0);
+const appraise = (l: Pick[]) => quotes(l).filter((p) => p.saves > 0);
+/** Does water from one of these dams run past the other? */
+function joined(a: Site, b: Site): boolean {
+  const hit = (p: Site, q: Site) => { const g = new Set([...q.pool, ...q.dam]); for (let k = p.cell; k >= 0; k = s.drain.down[k]) if (g.has(k)) return true; return false; };
+  return hit(a, b) || hit(b, a);
 }
 /** The same list with the lessons applied: the best per dollar and the best outright, taken in turn. */
 function ranked(l: Quote[]): Priced[] {
@@ -113,7 +121,7 @@ function fill(order: { id: string }[], money: number): string[] {
 }
 
 // ---------------------------------------------------------------- one backward run on its own
-const first = price(s, all, back([], all)), pipeOf = new Map(first.map((p) => [p.pond.id, p.pond.cda]));
+const first = quotes([]), pipeOf = new Map(first.map((p) => [p.pond.id, p.pond.cda]));
 const sized = (ids: string[]): Pick[] => ids.map((id) => ({ id, cda: pipeOf.get(id)! }));
 const byPrice = [...first].filter((p) => p.saves > 0).sort((a, b) => b.saves / b.pond.cost - a.saves / a.pond.cost).map((p) => p.pond);
 const byVolume = [...all].sort((a, b) => b.volume / b.cost - a.volume / a.cost);
@@ -122,15 +130,15 @@ const byVolume = [...all].sort((a, b) => b.volume / b.cost - a.volume / a.cost);
 const from = arg('from', '');
 if (from === 'cheapest') { now = sized(fill(byVolume, budget)); have = await run(now); tell('start from the cheapest storage'); }
 else if (from) {
-  const j = JSON.parse(readFileSync(from, 'utf8')) as { picks: Wish[]; tries?: string[]; backs?: number; taught?: [string, number, number][] };
+  const j = JSON.parse(readFileSync(from, 'utf8')) as { picks: Wish[]; tries?: string[]; sweeps?: string[]; taught?: [string, number, number][] };
   j.taught?.forEach((q) => learn(...q));
   j.tries?.forEach((n) => tries.add(n));
-  backs += j.backs ?? 0;
+  j.sweeps?.forEach((n) => sweeps.add(n));
   now = j.picks.filter((p) => { if (!byId.has(p.id)) console.log(`no such dam any more: ${p.id}`); return byId.has(p.id); }).map((p) => ({ id: p.id, cda: p.cda }));
   have = await run(now);
   tell('start');
 }
-if (from !== 'cheapest') for (let priced = appraise(now), idle = 0, asked = new Set<string>(); idle < 4 && performance.now() < end; ) {
+if (from !== 'cheapest') for (let priced = appraise(now), idle = 0, since = 0, asked = new Set<string>(); idle < 4 && performance.now() < end; ) {
   const field: { w: Pick; raw: number }[] = [];
   for (const p of ranked(priced)) {
     if (field.length === side * 2) break;
@@ -139,19 +147,33 @@ if (from !== 'cheapest') for (let priced = appraise(now), idle = 0, asked = new 
     if (field.some((f) => { const a = byId.get(f.w.id)!; return a.cell === p.pond.cell ? Math.abs(a.volume / p.pond.volume - 1) < 0.4 : overlaps(a, p.pond) && Math.abs(a.volume / p.pond.volume - 1) < 0.25; })) continue;
     field.push({ w: { id: p.pond.id, cda: p.pond.cda }, raw: p.raw });
   }
-  if (!field.length) break;
+  if (!field.length) {
+    if (!since) break;
+    priced = appraise(now); // the prices were from before the last dams
+    since = 0;
+    continue;
+  }
   const got = await Promise.all(field.map(async (f) => ({ ...f, o: await run([...now, f.w]) })));
   got.forEach((g) => { learn(g.w.id, g.raw, have.usd - g.o.usd); asked.add(g.w.id); });
   console.log(got.map((g) => `    ${g.w.id}: promised $${(g.raw / 1000).toFixed(0)}k, saves $${((have.usd - g.o.usd) / 1000).toFixed(0)}k for $${(byId.get(g.w.id)!.cost / M).toFixed(1)}M`).join('\n'));
   // A dam must pay back a set share of its cost in this one storm to be worth building.
   const rate = (g: (typeof got)[number]) => (have.usd - g.o.usd) / byId.get(g.w.id)!.cost, good = got.filter((g) => rate(g) > worth && g.o.worse < MAX_HARM);
   if (!good.length) { idle++; continue; }
-  const best = good.reduce((a, b) => (rate(b) > rate(a) ? b : a));
-  now = [...now, best.w];
-  have = best.o;
-  tell(`built ${best.w.id}`);
+  good.sort((a, b) => rate(b) - rate(a));
+  // The best, and others nearly as good on other streams, if they are as good together.
+  const extra = good.slice(1).reduce<typeof good>((l, g) => (rate(g) > 0.75 * rate(good[0]) && [good[0], ...l].every((q) => !joined(byId.get(q.w.id)!, byId.get(g.w.id)!)) && cost(now) + cost([good[0].w, ...l.map((q) => q.w), g.w]) <= budget ? [...l, g] : l), []);
+  let add = [good[0]], o = good[0].o;
+  if (extra.length) {
+    const l = [good[0], ...extra], sum = l.reduce((a, g) => a + have.usd - g.o.usd, 0), both = await run([...now, ...l.map((g) => g.w)]);
+    if (have.usd - both.usd > 0.85 * sum && both.worse < MAX_HARM) { add = l; o = both; }
+  }
+  now = [...now, ...add.map((g) => g.w)];
+  have = o;
+  tell(`built ${add.map((g) => g.w.id).join(', ')}`);
   file();
-  priced = appraise(now);
+  since += add.length;
+  if (since >= REPRICE) { priced = appraise(now); since = 0; }
+  else priced = priced.filter((q) => !add.some((g) => overlaps(byId.get(g.w.id)!, q.pond)));
   asked = new Set();
   idle = 0;
 }
@@ -161,10 +183,11 @@ const score = (o: Outcome, l: Pick[]) => (cost(l) > budget || o.worse > MAX_HARM
 const tried = new Set<string>([nameOf(now)]);
 let seed = Number(arg('seed', '1')), dry = 0;
 const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-let priced: Quote[] = [], fresh = false;
+/** changes since the last backward run */
+let priced: Quote[] = [], changed = Infinity;
 for (let round = 1; performance.now() < end && dry < 6; round++) {
-  if (!fresh) { priced = appraise(now); fresh = true; }
-  const top: Pick[] = [], order = ranked(priced), info = new Map(order.map((p) => [p.pond.id, p]));
+  if (changed >= REPRICE) { priced = appraise(now); changed = 0; }
+  const top: Pick[] = [], order = ranked(priced.filter((q) => !now.some((w) => overlaps(byId.get(w.id)!, q.pond)))), info = new Map(order.map((p) => [p.pond.id, p]));
   for (const p of order) { if (top.length >= 16) break; if (top.filter((u) => byId.get(u.id)!.cell === p.pond.cell).length < 2) top.push({ id: p.pond.id, cda: p.pond.cda }); }
   const moves: { name: string; l: Pick[]; guess: number; adds?: string }[] = [];
   const add = (name: string, l: Pick[], guess: number, adds?: string) => { if (cost(l) <= budget && !tried.has(nameOf(l))) moves.push({ name, l, guess, adds }); };
@@ -192,31 +215,26 @@ for (let round = 1; performance.now() < end && dry < 6; round++) {
   for (const g of got) if (g.m.adds) learn(g.m.adds, info.get(g.m.adds)!.raw, have.usd - g.o.usd);
   const was = score(have, now), better = got.filter((g) => score(g.o, g.m.l) < was - 5000).sort((a, b) => score(a.o, a.m.l) - score(b.o, b.m.l));
   console.log(got.map((g) => `    ${g.m.name}: $${(g.o.usd / M).toFixed(2)}M for $${(cost(g.m.l) / M).toFixed(1)}M${g.o.worse > MAX_HARM ? `, harms $${(g.o.worse / 1000).toFixed(0)}k` : ''}`).join('\n'));
-  if (better.length) { now = better[0].m.l; have = better[0].o; dry = 0; fresh = false; tell(`${round}. ${better[0].m.name}`); file(); } else dry++;
+  if (better.length) { now = better[0].m.l; have = better[0].o; dry = 0; changed++; tell(`${round}. ${better[0].m.name}`); file(); } else { dry++; if (changed) changed = Infinity; }
 }
 tell('best found');
+file();
+if (process.argv.includes('--draft')) process.exit(0); // to be carried on with --from
 
 // ---------------------------------------------------------------- order
 if (!process.argv.includes('--no-order')) {
-  // Take away the dam that is missed least per dollar, again and again; the last one left is the first to build.
-  let left = [...now], at = have.usd;
-  const order: Pick[] = [];
-  while (left.length > 1) {
-    const tries = await Promise.all(left.map(async (w, i) => { const l = left.filter((_, j) => j !== i), o = await run(l); return { w, l, o, lost: (o.usd - at) / byId.get(w.id)!.cost }; }));
-    const least = tries.reduce((a, b) => (b.lost < a.lost ? b : a));
-    // Dams built later can take the work of an earlier one. If it no longer pays its share, it goes for good.
-    if (!order.length && least.lost < worth && least.o.worse <= MAX_HARM) {
-      now = left = least.l;
-      have = least.o;
-      at = have.usd;
-      tell(`${least.w.id} no longer pays and is dropped`);
-      continue;
-    }
-    order.unshift(least.w);
-    left = least.l;
-    at = least.o.usd;
+  // Take each dam away in turn. One that no longer pays its share goes for good; the others are built in order of what is lost without them.
+  for (;;) {
+    const lost = await Promise.all(now.map(async (w, i) => { const o = await run(now.filter((_, j) => j !== i)); return { w, o, rate: (o.usd - have.usd) / byId.get(w.id)!.cost }; }));
+    lost.sort((a, b) => b.rate - a.rate);
+    const least = lost.at(-1)!;
+    now = lost.map((l) => l.w);
+    if (now.length < 2 || least.rate >= worth || least.o.worse > MAX_HARM) break;
+    now.pop();
+    have = least.o;
+    tell(`${least.w.id} no longer pays and is dropped`);
   }
-  now = [...left, ...order];
+  file();
 }
 // ---------------------------------------------------------------- simpler rules, same money, same pipes
 const money = cost(now), shuffled = () => all.map((q) => ({ q, v: rand() })).sort((a, b) => a.v - b.v).map((v) => v.q);
@@ -224,7 +242,7 @@ const rules = [
   { name: 'Backward run alone', note: 'The best prices from one backward run, with no trial floods.', picks: sized(fill(byPrice, money)) },
   { name: 'Cheapest storage first', note: 'Dams that hold the most water per dollar.', picks: sized(fill(byVolume, money)) },
   { name: 'Biggest streams first', note: 'Dams where the most land drains through.', picks: sized(fill([...all].sort((a, b) => b.hectares - a.hectares || b.volume - a.volume), money)) },
-  { name: 'Deepest water first', note: 'Dams where the flood map is deepest.', picks: sized(fill([...all].sort((a, b) => clear.hMax[b.cell] - clear.hMax[a.cell] || b.volume - a.volume), money)) },
+  { name: 'Deepest water first', note: 'Dams where the flood map is deepest.', picks: sized(fill([...all].sort((a, b) => clear[b.cell] - clear[a.cell] || b.volume - a.volume), money)) },
   ...[1, 2, 3].map((i) => ({ name: `Random ${i}`, note: '', picks: sized(fill(shuffled(), money)) })),
 ];
 for (const q of rules) { const o = await run(q.picks); console.log(`  ${q.name.padEnd(24)} ${q.picks.length} dams $${(cost(q.picks) / M).toFixed(1)}M: damage $${(o.usd / M).toFixed(2)}M, new harm $${(o.worse / 1000).toFixed(0)}k`); }

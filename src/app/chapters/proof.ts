@@ -44,7 +44,7 @@ export function proofChapter(app: App): Chapter {
           h('h3', {}, 'Is the price map right?'),
           h('p', {}, `We cut the valley into ${B.list.length} blocks, ${B.wide} m wide. For each one we ran the whole storm twice more, with 10% more rain on it and with 10% less, and compared the change in damage with what the map says.`),
           agree(B.list.map((q, i) => ({ ...q, about: `Block ${i + 1}, which gets ${Math.round(q.water / 1000).toLocaleString('en-US')} million litres of rain. ${q.less.toFixed(1)} with less rain, ${q.more.toFixed(1)} with more.` })), 'Price of rain on each block of the valley, from the map and from running the storm again'),
-          h('p', {}, `The map is ${share(B.off)} off on average${Math.abs(B.lean) >= 0.02 ? `, mostly too ${B.lean > 0 ? 'high' : 'low'}` : ''}. On the coarser 8 m cells of the dam search it is ${share(B.coarse)} off. The line through a dot shows how much the price changes between less rain and more.`),
+          h('p', {}, `The map is ${share(B.off)} off on average${Math.abs(B.lean) >= 0.02 ? `, mostly too ${B.lean > 0 ? 'high' : 'low'}` : ''}. On the coarser 8 m cells of the live model it is ${share(B.coarse)} off. The line through a dot shows how much the price changes between less rain and more.`),
           h('details', {}, h('summary', {}, 'The blocks as a table'),
             h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Block'), h('th', { class: 'n' }, 'Map'), h('th', { class: 'n' }, 'Less rain'), h('th', { class: 'n' }, 'More rain'))),
               h('tbody', {}, ...B.list.map((q, i) => h('tr', {}, h('td', {}, i + 1), ...[q.says, q.less, q.more].map((v) => h('td', { class: 'n' }, v.toFixed(1)))))))),

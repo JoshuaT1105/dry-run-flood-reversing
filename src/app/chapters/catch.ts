@@ -138,7 +138,7 @@ export function catchChapter(app: App): Chapter {
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), left), h('div', {}, h('dt', {}, 'Dams'), dams), h('div', {}, h('dt', {}, 'Lower Main Street'), deep)),
       watch, note,
       h('h3', {}, 'How it chose them'),
-      h('p', {}, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. A backward run prices all of them at once. The promising ones were then built in the model, on 8 m cells, and the whole storm was run again for each. With putting the dams in order and testing the simpler rules, that took ${P.floods} full floods and ${P.backs} backward runs. The results on this page come from new runs on 4 m cells.`),
+      h('p', {}, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. A backward run prices all of them at once. The promising ones were then built in the model and the whole storm was run again for each. With putting the dams in order and testing the simpler rules, that took ${P.floods} full floods and ${P.backs} backward runs.`),
       h('h3', {}, 'Would a simpler rule do as well?'),
       h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. The simpler rules get pipes sized by one backward run. Dry Run also adjusts its pipes as it goes, with full floods.`),
       bars(rows.map((q) => ({ name: q.name, value: Math.max(0, q.value), text: q.value < 0 ? 'none' : million(q.value), strong: q.strong, more: q.more })), 'Damage avoided by each way of spending the money'),

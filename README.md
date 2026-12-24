@@ -78,8 +78,8 @@ follow [data-pipeline/README.md](data-pipeline/README.md) and build the C versio
 node tools/export.ts town                                      # the ground, buildings and storms
 node tools/export.ts flood 2016 --res 4                        # the flood film
 node tools/export.ts back 2016 --res 4                         # the backward run and the bucket map
-node tools/search.ts --budget 20 --minutes 80 --out plan.json  # the dam search
-node tools/present.ts --plan plan.json                         # every step of the plan, run again on 4 m cells
+node tools/search.ts --budget 20 --minutes 360 --out plan.json # the dam search
+node tools/present.ts --plan plan.json                         # every step of the plan, run again for the app
 node tools/validate.ts --storm 2016 --res 4 --dump out/v16     # the model against the records
 node tools/validate.ts --storm 2018 --res 4 --dump out/v18
 PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs > out/gpu.txt

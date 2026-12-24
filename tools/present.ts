@@ -1,21 +1,21 @@
 /**
- * Checks a finished plan on the fine grid and writes what the app shows about it.
+ * Checks a finished plan with shorter time steps and writes what the app shows about it.
  *   node tools/present.ts --plan plan.json [--res 4] [--side 2] [--threads 2] [--no-film]
- * The plan was searched on 8 m cells. Here every step of it, and every simpler way of spending the
- * same money, is built again on 4 m cells and the whole storm is re-run. Finished runs are kept in
+ * Every step of the plan, and every simpler way of spending the same money, is built again and the whole
+ * storm is re-run. A plan searched on 8 m cells is first moved to the 4 m ground. Finished runs are kept in
  * .cache under a name made from the model, the maps and the dams, so the job can be stopped and started.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { build, type Pond } from '../src/plan/ponds.ts';
+import { build, siteAt, type Pond } from '../src/plan/ponds.ts';
 import { damage } from '../src/town/damage.ts';
 import { cellAt, CURVES, setRain } from '../src/town/scene.ts';
 import { readStorms } from '../src/town/storms.ts';
 import { depthByte, filmOf } from './export.ts';
 import { json } from './load.ts';
 import { runNative } from './native.ts';
-import { CACHE, harmed, keyOf, MAX_HARM, minutesOf, place, runner, town, type Wish } from './plan.ts';
+import { CACHE, harmed, keyOf, MAX_HARM, minutesOf, overlaps, place, runner, town, type Wish } from './plan.ts';
 import { roadsOf } from './sites.ts';
 
 const arg = (k: string, d: string) => {
@@ -23,9 +23,9 @@ const arg = (k: string, d: string) => {
   return i < 0 ? d : process.argv[i + 1];
 };
 const DATA = fileURLToPath(new URL('../public/data/', import.meta.url));
-interface Plan { picks: Wish[]; rules: { name: string; note: string; picks: Wish[] }[]; places: number; dams: number; floods: number; backs: number }
+interface Plan { res: 4 | 8; picks: Wish[]; rules: { name: string; note: string; picks: Wish[] }[]; places: number; dams: number; floods: number; backs: number }
 /** One run: a storm and dams in the order they are built, as found by the search. */
-interface Ask { id: string; res: 4 | 8; picks: Wish[] }
+interface Ask { id: string; res: 4 | 8; from: 4 | 8; picks: Wish[] }
 interface Kept { usd: number; depth: number; hurt: Record<string, number> }
 
 const one = arg('one', ''), ask = one ? (JSON.parse(readFileSync(one + '.ask', 'utf8')) as Ask) : null;
@@ -34,11 +34,18 @@ const { s, rows } = town(res, storms['2016']), roads = roadsOf(s);
 /** The street in the middle of lower Main Street. */
 const street = cellAt(s, rows, 3228, 3290);
 
-/** The same dams on this grid, built in order, each clear of the ones before it. */
+const plan = ask ? null : (JSON.parse(readFileSync(arg('plan', ''), 'utf8')) as Plan), from = ask?.from ?? plan!.res;
+/** A dam on this grid, clear of the others: the very same one if it was found on this grid, else the nearest like it. */
+function put(w: Wish, others: Pond[]): Pond | null {
+  if (from !== res) return place(w, s, rows, roads, others);
+  const [k, h] = w.id.split(':').map(Number), q = siteAt(s, s.drain, k, h, roads);
+  return q && !others.some((p) => overlaps(p, q)) ? { ...q, cda: w.cda } : null;
+}
+/** The same dams on this grid, built in order. */
 function dams(l: Wish[]): Pond[] {
   const out: Pond[] = [];
   for (const w of l) {
-    const p = place(w, s, rows, roads, out);
+    const p = put(w, out);
     if (!p) throw new Error(`the dam at ${Math.round(w.x)}, ${Math.round(w.y)} does not fit the ${res} m ground`);
     out.push(p);
   }
@@ -65,8 +72,8 @@ const wet = (f: string) => { const b = readFileSync(f + '.max'); return new Floa
 interface Result extends Kept { worse: number; file: string }
 /** Runs a storm with these dams, or fetches the kept result. */
 async function flood(id: string, picks: Wish[], label: string, bare?: Result): Promise<Result> {
-  const file = `${CACHE}${keyOf(['present', id, res, picks.map((w) => [w.x, w.y, w.height, +w.volume.toFixed(1), +w.cda.toFixed(4)])])}.r${res}`;
-  const r = await pool.run<Kept>({ id, res, picks } satisfies Ask, file), worse = bare ? harmed(s, wet(bare.file), wet(file)) : 0;
+  const file = `${CACHE}${keyOf(['present', id, res, ...(from === res ? ['same'] : []), picks.map((w) => [w.x, w.y, w.height, +w.volume.toFixed(1), +w.cda.toFixed(4)])])}.r${res}`;
+  const r = await pool.run<Kept>({ id, res, from, picks } satisfies Ask, file), worse = bare ? harmed(s, wet(bare.file), wet(file)) : 0;
   console.log(`  ${label.padEnd(34)} damage $${(r.usd / 1e6).toFixed(2)}M, ${r.depth.toFixed(2)} m on lower Main Street, new harm $${(worse / 1000).toFixed(0)}k`);
   return { ...r, worse, file };
 }
@@ -80,13 +87,13 @@ function ends(p: Pond): [number, number][] {
 }
 const cost = (l: Pond[]) => l.reduce((a, p) => a + p.cost, 0), storage = (l: Pond[]) => l.reduce((a, p) => a + p.volume, 0);
 
-const plan = JSON.parse(readFileSync(arg('plan', ''), 'utf8')) as Plan, picks = plan.picks, ponds = dams(picks), money = cost(ponds);
+const picks = plan!.picks, ponds = dams(picks), money = cost(ponds);
 ponds.forEach((p, i) => console.log(`  ${i + 1}. ${xy(p.cell).map(Math.round)} ${p.height} m high, ${(p.volume / 1000).toFixed(1)}k m3 (searched with ${(picks[i].volume / 1000).toFixed(1)}k), ${p.hectares.toFixed(0)} ha, $${(p.cost / 1e6).toFixed(1)}M (searched with $${(picks[i].cost / 1e6).toFixed(1)}M)`));
 // A rule's dams that do not fit the finer ground beside each other are left out, and said so.
-const rules = plan.rules.map((q) => {
+const rules = plan!.rules.map((q) => {
   const l: Wish[] = [], built: Pond[] = [];
   for (const w of q.picks) {
-    const p = place(w, s, rows, roads, built);
+    const p = put(w, built);
     if (p) { built.push(p); l.push(w); } else console.log(`  ${q.name}: a dam at ${Math.round(w.x)}, ${Math.round(w.y)} does not fit beside the others`);
   }
   return { ...q, picks: l, built };
@@ -112,15 +119,24 @@ const line = (name: string, note: string, l: { built: Pond[]; r: Result }[]) => 
 const lots = others.filter((q) => q.name.startsWith('Random')), named = others.filter((q) => !q.name.startsWith('Random'));
 const compared = [...named.map((q) => line(q.name, q.note, [q])), ...(lots.length ? [line('Scattered at random', `Average of ${lots.length} random draws from the same places.`, lots)] : [])];
 
+// The same dams on the 8 m ground of the live model in the browser, as far as they fit there.
+const T8 = town(8, storms['2016']), roads8 = roadsOf(T8.s), coarse: Pond[] = [];
+for (const [i, w] of picks.entries()) {
+  // Near a meeting of streams it could land on the bigger one. Then the land draining to it gives it away.
+  const p = place(w, T8.s, T8.rows, roads8, coarse);
+  if (p && Math.abs(Math.log(p.hectares / ponds[i].hectares)) < 0.5) coarse.push(p);
+  else console.log(`  the dam at ${Math.round(w.x)}, ${Math.round(w.y)} does not fit the live model's 8 m ground`);
+}
+
 // Files for the app.
 const pack = (file: string, name: string) => { writeFileSync(DATA + name, gzipSync(Uint8Array.from(wet(file), depthByte), { level: 9 })); return name; };
 const out = {
   grid: { cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res },
-  dams: plan.dams, places: plan.places, floods: plan.floods, backs: plan.backs,
+  dams: plan!.dams, places: plan!.places, floods: plan!.floods, backs: plan!.backs,
   ponds: ponds.map((p, i) => ({ x: xy(p.cell)[0], y: xy(p.cell)[1], height: p.height, crest: +p.crest.toFixed(2), volume: Math.round(p.volume), cost: Math.round(p.cost), cda: +p.cda.toFixed(3), hectares: Math.round(p.hectares), line: ends(p), cells: p.dam, over: over[i] })),
   steps: [base, ...steps].map((r, n) => ({ count: n, cost: cost(ponds.slice(0, n)), storage: storage(ponds.slice(0, n)), damage: r.usd, depth: r.depth, worse: r.worse, hurt: r.hurt, peak: pack(r.file, `peak-plan-${n}.gzb`) })),
   best: ponds.length, film: 'flood-plan.film', others: compared,
-  live: picks.map((w) => [Math.round(w.x), Math.round(w.y), w.height, +w.cda.toFixed(2)]),
+  live: coarse.map((p) => [((p.cell % T8.s.nx) + T8.s.col0 + 0.5) * 8, (T8.rows - Math.floor(p.cell / T8.s.nx) - T8.s.row0 - 0.5) * 8, p.height, +p.cda.toFixed(2)]),
   soak: (JSON.parse(readFileSync(DATA + 'bucket-2016.json', 'utf8')) as { soak?: object }).soak ?? null,
   test: { storm: '2018', before: base18.usd, after: test.usd, depthBefore: base18.depth, depthAfter: test.depth, worse: test.worse },
 };
