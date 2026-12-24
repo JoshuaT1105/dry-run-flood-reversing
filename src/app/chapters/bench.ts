@@ -39,7 +39,7 @@ export function bench(app: App, P: BenchPlace): Bench {
   const { stage, live, dams, bare } = P;
   let alive = true, height = P.tallest, busy = false, asking = false, priced = '', minute = '', next: { x: number; y: number } | null = null, cancel = () => {}, mapUp = false;
 
-  const list = h('ul', { class: 'picks' }), total = h('p', { class: 'small' }), status = h('div', { role: 'status' }), result = h('div', {}), when = h('p', { class: 'small', hidden: true });
+  const list = h('ul', { class: 'picks' }), total = h('p', { class: 'small' }), status = h('div', { role: 'status' }), result = h('div', { class: 'result' }), when = h('p', { class: 'small', hidden: true });
   const bar = h('i'), progress = h('div', { class: 'run', hidden: true }, bar);
   const go = h('button', { type: 'button', class: 'btn', disabled: true, onclick: () => (busy ? halt() : void run()) }, 'Run the storm');
   const say = (text: string, cls = 'small') => status.replaceChildren(h('p', { class: cls }, text));

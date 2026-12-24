@@ -89,6 +89,53 @@ export const shots = {
     },
     at: [[0, ({ run }) => run(() => { dryrun.playing(4.6); void dryrun.stage.rig.fly({ x: window.__dam.x, y: window.__dam.y, dist: 520, yaw: 285, pitch: 27 }, 11); })]],
   },
+  /** A visitor sets one dam and runs the real model. One picture is kept for each picture the model sends. */
+  build: {
+    secs: 17,
+    setup: async (t) => {
+      await go(t, 'build');
+      for (let i = 0; i < 400 && !(await t.run(() => !!dryrun.live.grid && !document.querySelector('.foot .btn')?.disabled)); i++) await t.settle(2);
+      // The biggest dam of the plan is a good place for a hand-set one.
+      await t.run(() => {
+        const p = dryrun.plans.ponds.reduce((a, b) => (b.volume > a.volume ? b : a));
+        window.__dam = p;
+        void dryrun.stage.rig.fly({ x: p.x - 200, y: p.y, dist: 1900, yaw: 285, pitch: 40 }, 0);
+      });
+      await t.settle(15);
+      const s = await t.run(() => { const r = document.querySelector('canvas').getBoundingClientRect(), q = dryrun.stage.project(window.__dam.x, window.__dam.y, 0); return { x: r.left + q.x, y: r.top + q.y }; });
+      t.spot = s;
+    },
+    at: [
+      [0.4, (t) => t.move(t.spot.x, t.spot.y, 1.6)],
+      [2.6, (t) => t.click()],
+      [3.6, async (t) => { const b = await t.page.locator('.foot .btn').first().boundingBox(); t.move(b.x + b.width / 2, b.y + b.height / 2, 1.1); }],
+      [5.0, (t) => t.click()],
+      [5.6, (t) => { t.hide(); }],
+      [6.0, fly({ x: 2650, y: 3300, dist: 2600, yaw: 288, pitch: 38 }, 9)],
+    ],
+    // Waits for the model, not for the clock.
+    each: async (t, s) => {
+      if (s < 5.4) return;
+      for (let i = 0; i < 600; i++) {
+        if (await t.run(() => !!dryrun.live.latest || !!document.querySelector('.result')?.childElementCount)) return;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    },
+  },
+  /** Another town, from its name. */
+  anywhere: {
+    secs: 13,
+    setup: async (t) => { await go(t, 'anywhere'); await t.page.locator('#town').focus(); await t.settle(20); },
+    at: [
+      ...[...'Todmorden'].map((c, i) => [0.5 + i * 0.13, (t) => t.page.keyboard.type(c)]),
+      [2.4, (t) => t.page.keyboard.press('Enter')],
+    ],
+    each: async (t, s) => {
+      if (s < 2.4) return;
+      if (!(await t.run(() => /buildings placed/.test(document.querySelector('.body').innerText)))) { await new Promise((r) => setTimeout(r, 450)); return; }
+      if (!t.flown) { t.flown = true; await t.run(() => { dryrun.touched = true; void dryrun.stage.rig.fly({ dist: 5200, yaw: 375, pitch: 33 }, 8); }); }
+    },
+  },
   /** Model against record. */
   proof: {
     secs: 14,

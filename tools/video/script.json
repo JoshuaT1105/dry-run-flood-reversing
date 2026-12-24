@@ -1,0 +1,16 @@
+{
+  "rate": 30,
+  "parts": [
+    { "shot": "flood", "to": 18, "lines": [
+      { "id": "flood1", "at": 0.7, "say": "On the thirtieth of July, twenty sixteen, six inches of rain fell on Ellicott City, Maryland, in two hours.", "show": "On 30 July 2016, six inches of rain fell on Ellicott City, Maryland,| in two hours." },
+      { "id": "flood2", "at": 7.2, "say": "Three small streams came down Main Street. Two people died." },
+      { "id": "flood3", "at": 11.8, "say": "A flood map shows where the water ends up. It does not show where the damage starts.", "show": "A flood map shows where the water ends up.| It does not show where the damage starts." }
+    ] },
+    { "shot": "rewind", "to": 34, "lines": [
+      { "id": "rewind1", "at": 0.4, "say": "Dry Run plays the flood backwards. Pink dye starts at the damaged buildings and climbs back up the streams.", "show": "Dry Run plays the flood backwards.| Pink dye starts at the damaged buildings and climbs back up the streams." },
+      { "id": "rewind2", "at": 8.0, "say": "This is not an animation trick. The flood model itself runs in reverse, one exact step at a time, until it reaches the falling rain.", "show": "This is not an animation trick. The flood model itself runs in reverse,| one exact step at a time, until it reaches the falling rain." },
+      { "id": "rewind3", "at": 17.0, "say": "What is left is a price for every patch of ground: the damage done by one more bucket of rain landing there.", "show": "What is left is a price for every patch of ground:| the damage done by one more bucket of rain landing there." },
+      { "id": "rewind4", "at": 25.2, "say": "Some ground costs cents a bucket. Some costs almost nothing." }
+    ] }
+  ]
+}
