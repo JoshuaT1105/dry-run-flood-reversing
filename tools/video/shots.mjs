@@ -138,6 +138,33 @@ export const shots = {
       if (!t.flown) { t.flown = true; await t.run(() => { dryrun.touched = true; void dryrun.stage.rig.fly({ dist: 5200, yaw: 375, pitch: 33 }, 8); }); }
     },
   },
+  /** The last picture: the priced town, turning, beside the name. */
+  end: {
+    secs: 9,
+    setup: async (t) => {
+      await loaded(t, 'flood-2016.film', 'back-2016.film', 'wave-2016.film');
+      await t.run(async () => { dryrun.touched = true; await dryrun.go('rewind'); });
+      for (let i = 0; i < 200 && !(await t.run(() => dryrun.player.speed < 0)); i++) await t.settle(1);
+      await t.run(() => { dryrun.playing(-60); });
+      for (let i = 0; i < 400 && !(await t.run(() => !!dryrun.bucket)); i++) await t.settle(2);
+      await fly({ x: 1950, y: 3250, dist: 8000, yaw: 285, pitch: 42 }, 0)(t);
+      await t.run(() => {
+        // Only the name stays in the panel.
+        const body = document.querySelector('.body');
+        for (const e of document.querySelectorAll('.top, .steps, .foot, .views, .timeline, .labels')) e.style.visibility = 'hidden';
+        body.innerHTML = '';
+        Object.assign(body.style, { display: 'flex', flexDirection: 'column', justifyContent: 'center' });
+        const name = document.createElement('h2'), line = document.createElement('p');
+        name.textContent = 'Dry Run';
+        line.textContent = 'Rehearse the flood before the rain does.';
+        Object.assign(name.style, { fontSize: '76px', margin: '0 0 14px' });
+        Object.assign(line.style, { fontSize: '25px', lineHeight: 1.3 });
+        body.append(name, line);
+      });
+      await t.settle(8);
+    },
+    at: [[0, fly({ x: 1950, y: 3250, dist: 7700, yaw: 305, pitch: 40 }, 10)]],
+  },
   /** Model against record. */
   proof: {
     secs: 14,
