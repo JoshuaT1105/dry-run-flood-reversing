@@ -16,6 +16,6 @@ console.log(JSON.stringify(c, null, 1));
 if (process.argv.includes('--speed')) for (const n of [256, 512, 1024]) console.log(await page.evaluate((n) => window.bench.speed(n, 2), n));
 await browser.close();
 await server.close();
-const ok = c.glError === 0 && c.peak.rel < 2e-3 && c.source.rel < 2e-2;
+const ok = c.glError === 0 && c.peak.rel < 2e-3 && c.source.rel < 2e-2 && c.limited.rel < 2e-2;
 console.log(ok ? 'PASS' : 'FAIL');
 process.exit(ok ? 0 : 1);

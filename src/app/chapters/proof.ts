@@ -1,7 +1,7 @@
 /** Chapter 6: model against record, checks of the backward run, limits, credits. */
 import { type App, type Chapter, VIEWS } from '../app.ts';
 import { pairs } from '../ui/charts.ts';
-import { h } from '../ui/dom.ts';
+import { h, usd } from '../ui/dom.ts';
 
 const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 
@@ -39,9 +39,16 @@ export function proofChapter(app: App): Chapter {
         h('h3', {}, 'Water at the door, July 2016'),
         pairs(P.depths.map((d) => ({ name: d.place, model: +d.model.toFixed(1), seen: +d.seen.toFixed(1), more: `County record: ${d.note}.` })), 'm', 'Water depth at ten addresses, model and record', 4, [0, 1, 2, 3, 4]),
         h('p', { class: 'small' }, P.verdictDepths),
-        h('h3', {}, 'Is the backward run exact?'),
+        h('h3', {}, 'Is the arithmetic right?'),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Check'), h('th', { class: 'n' }, 'Result'))),
           h('tbody', {}, ...P.tests.map((t) => h('tr', {}, h('td', {}, t.name), h('td', { class: 'n' }, t.result))))),
+        ...(P.patches ? [
+          h('h3', {}, 'Is the price map right?'),
+          h('p', {}, 'We changed the rain on one part of the real valley, ran the whole storm again, and compared the change in damage with what the map says.'),
+          h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Rain changed on'), h('th', { class: 'n' }, 'Map says'), h('th', { class: 'n' }, 'More rain'), h('th', { class: 'n' }, 'Less rain'))),
+            h('tbody', {}, ...P.patches.map((q) => h('tr', {}, h('td', {}, `${q.name}, by ${+(100 * q.share).toFixed(1)}%`), h('td', { class: 'n' }, usd(q.says)), h('td', { class: 'n' }, `+${usd(q.more)}`), h('td', { class: 'n' }, `\u2212${usd(q.less)}`))))),
+          P.blocks ? h('p', { class: 'small' }, `On 8 m cells we did this for the whole valley, cut into ${P.blocks.count} blocks ${P.blocks.wide} m wide: ${2 * P.blocks.count} more full floods. The backward run is ${Math.round(100 * P.blocks.off)}% off on average.`) : null,
+        ].filter((e) => e !== null) : []),
         h('details', {}, h('summary', {}, 'All numbers as a table'),
           h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Place'), h('th', { class: 'n' }, 'Model'), h('th', { class: 'n' }, 'Recorded'))),
             h('tbody', {}, ...P.flows.map((f) => h('tr', {}, h('td', {}, `${f.name}, ${f.year}, m³/s`), h('td', { class: 'n' }, f.model.toFixed(0)), h('td', { class: 'n' }, f.seen.toFixed(0)))),

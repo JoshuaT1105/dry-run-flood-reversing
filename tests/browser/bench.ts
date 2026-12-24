@@ -31,10 +31,13 @@ function compare() {
   gpu.start((s) => [rain(s), rainB(s)], 720, true);
   while (gpu.chunk());
   const st = gpu.readState();
-  const it = gpu.gradient({ home, business: home, step });
-  let r = it.next();
-  while (!r.done) r = it.next();
-  const maps = r.value;
+  const back = (exact: boolean) => {
+    const it = gpu.gradient({ home, business: home, step }, exact);
+    let r = it.next();
+    while (!r.done) r = it.next();
+    return r.value;
+  };
+  const maps = back(true), kept = back(false);
 
   // the reference uses the same float32 inputs and the same time steps
   const datum = Math.min(...grid.z);
@@ -45,7 +48,7 @@ function compare() {
   let acc = 0;
   const starts = dts.map((d) => { const a = acc; acc += d; return a; });
   const storm: Storm = { dt: dts[0], steps: dts.length, rain: (i) => rain(starts[i] + 0.5 * dts[i]), rainB: (i) => rainB(starts[i] + 0.5 * dts[i]), dts };
-  const ref = gradient(T, storm, dmg);
+  const ref = gradient(T, storm, dmg), held = gradient(T, storm, dmg, undefined, undefined, undefined, true);
   const err = (a: ArrayLike<number>, stride: number, off: number, b: ArrayLike<number>) => {
     let num = 0, den = 0, mx = 0;
     for (let k = 0; k < b.length; k++) { const d = a[stride * k + off] - b[k]; num += d * d; den += b[k] * b[k]; mx = Math.max(mx, Math.abs(d)); }
@@ -55,6 +58,7 @@ function compare() {
     steps: gpu.steps, dtMin: Math.min(...dts), dtMax: Math.max(...dts), J: ref.J, glError: gl.getError(),
     depth: err(st, 4, 0, ref.run.final.h), peak: err(st, 4, 1, ref.run.hMax),
     source: err(maps.source, 1, 0, ref.grad.source), rain: err(maps.rain, 1, 0, ref.grad.rain),
+    limited: err(kept.rain, 1, 0, held.grad.rain), moved: err(held.grad.rain, 1, 0, ref.grad.rain),
   };
 }
 

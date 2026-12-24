@@ -201,12 +201,12 @@ void main() {
 
 /** Reverse of the mass pass: sensitivity of each cell's depth, and of each face's discharge. */
 export const ADJ_MU_FS = HEAD + /* glsl */ `
-uniform sampler2D tA;         // adjoint of the depth
+uniform sampler2D tA;         // adjoint of the depth, and the share of momentum prices the limiter keeps
 uniform sampler2D tB;         // adjoint of qx, qy, ux, uy
 uniform sampler2D tHn;        // depth after the step
 uniform sampler2D tSeed;
 uniform float uStep;          // index of the state after the step
-out vec4 oM;                  // lambda_qx, lambda_qy, a
+out vec4 oM;                  // lambda_qx, lambda_qy, a, share kept
 float cell(ivec2 p) {
   if (AT(tS, p).w == 1.0 || AT(tHn, p).x <= 0.0) return 0.0;
   vec2 sd = AT(tSeed, p).xy;
@@ -217,9 +217,10 @@ void main() {
   float a = cell(p);
   vec4 B = AT(tB, p);
   float k = uDt / uDx;
-  oM = vec4(0.0, 0.0, a, 0.0);
-  if (p.x < uSize.x - 1) oM.x = B.x + k * (cell(p + ivec2(1, 0)) - a);
-  if (p.y < uSize.y - 1) oM.y = B.y + k * (cell(p + ivec2(0, 1)) - a);
+  float s = AT(tA, p).y;
+  oM = vec4(0.0, 0.0, a, s);
+  if (p.x < uSize.x - 1) oM.x = B.x * min(s, AT(tA, p + ivec2(1, 0)).y) + k * (cell(p + ivec2(1, 0)) - a);
+  if (p.y < uSize.y - 1) oM.y = B.y * min(s, AT(tA, p + ivec2(0, 1)).y) + k * (cell(p + ivec2(0, 1)) - a);
 }`;
 
 /**
@@ -281,8 +282,10 @@ void partials(float lq, float lu, float hL, float hR, float dz, float n, vec3 q3
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   o0 = o1 = o2 = vec4(0.0);
-  float lq = AT(tM, p).${isX ? 'x' : 'y'}, lu = AT(tB, p).${isX ? 'z' : 'w'};
-  if ((lq == 0.0 && lu == 0.0) || ${isX ? 'p.x == uSize.x - 1' : 'p.y == uSize.y - 1'}) return;
+  if (${isX ? 'p.x == uSize.x - 1' : 'p.y == uSize.y - 1'}) return;
+  vec4 M = AT(tM, p);
+  float lq = M.${isX ? 'x' : 'y'}, lu = AT(tB, p).${isX ? 'z' : 'w'} * min(M.w, AT(tM, p + ${isX ? 'ivec2(1, 0)' : 'ivec2(0, 1)'}).w);
+  if (lq == 0.0 && lu == 0.0) return;
   around(p);
   vec4 s = AT(tS, p), t = AT(tS, p + ${isX ? 'ivec2(1, 0)' : 'ivec2(0, 1)'});
   partials(lq, lu, AT(tH, p).x, AT(tH, p + ${isX ? 'ivec2(1, 0)' : 'ivec2(0, 1)'}).x, t.x - s.x, 0.5 * (s.y + t.y),
@@ -298,7 +301,9 @@ uniform sampler2D tH;         // state before the step
 uniform sampler2D tAcc;
 uniform sampler2D tW;
 uniform vec2 uRain;
-layout(location = 0) out float oA;  // adjoint of the depth
+uniform bool uLimited;        // see limitPrices() in reference.ts
+uniform sampler2D tQ;         // qx, qy, ux, uy before the step
+layout(location = 0) out vec2 oA;   // adjoint of the depth, and the share of momentum prices to keep on its faces
 layout(location = 1) out vec4 oB;   // adjoint of qx, qy, ux, uy
 layout(location = 2) out vec4 oAcc; // sum a dt, sum a dt rain, sum a dt while wet, largest a
 #define GET(t, ok, q) ((ok) ? AT(t, q) : vec4(0.0))
@@ -311,7 +316,21 @@ void main() {
   vec4 x2L = GET(tX2, L, p - X), x2T = GET(tX2, T, p + Y), x2B = GET(tX2, B, p - Y);
   vec4 y2B = GET(tY2, B, p - Y), y2R = GET(tY2, R, p + X), y2L = GET(tY2, L, p - X);
   vec4 x1L = GET(tX1, L, p - X), x1R = GET(tX1, R, p + X), y1B = GET(tY1, B, p - Y), y1T = GET(tY1, T, p + Y);
-  oA = a + x0.x + y0.x + GET(tX0, L, p - X).y + GET(tY0, B, p - Y).y;
+  float l0 = a + x0.x + y0.x + GET(tX0, L, p - X).y + GET(tY0, B, p - Y).y, keep = 1.0;
+  if (uLimited) {
+    float lo = a, hi = a;
+    for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+      float e = AT(tM, clamp(p + ivec2(i, j), ivec2(0), uSize - 1)).z;
+      lo = min(lo, e);
+      hi = max(hi, e);
+    }
+    vec4 u = AT(tQ, p);
+    vec4 out4 = 5.0 / 3.0 * uDt / uDx * max(vec4(R ? u.z : 0.0, L ? -AT(tQ, p - X).z : 0.0, T ? u.w : 0.0, B ? -AT(tQ, p - Y).w : 0.0), 0.0);
+    vec4 to = vec4(R ? AT(tM, p + X).z : a, L ? AT(tM, p - X).z : a, T ? AT(tM, p + Y).z : a, B ? AT(tM, p - Y).z : a) - a;
+    float mixed = a + dot(out4, to) / max(dot(out4, vec4(1.0)), 1.0), d = l0 - mixed, room = d > 0.0 ? hi - mixed : mixed - lo;
+    if (abs(d) > room) keep = max(room, 0.0) / abs(d);
+    l0 = mixed + keep * d;
+  }
   // qx at p is: own of x face p, next of p-X, previous of p+X; and the cross flow of y faces
   // p, p-Y (high side) and p+X, p+X-Y (low side). qy mirrors it.
   oB.x = x0.z + x1L.x + GET(tX0, R, p + X).w + y2.x + y2B.x + y2R.y + GET(tY2, R && B, p + X - Y).y;
@@ -322,8 +341,9 @@ void main() {
     vec4 l = AT(tL, p);
     ivec2 o = cellOf(l.x);
     vec3 f = linkOut(AT(tS, p).x, AT(tH, p).x, AT(tS, o).x, AT(tH, o).x, l);
-    oA += (AT(tM, o).z - a) * uDt / (uDx * uDx) * f.y;
+    l0 += (AT(tM, o).z - a) * uDt / (uDx * uDx) * f.y;
   }
+  oA = vec2(l0, keep);
   vec4 g = AT(tAcc, p);
   float hb = AT(tH, p).x;
   oAcc = vec4(g.x + a * uDt, g.y + a * uDt * dot(uRain, AT(tW, p).zw), g.z + (hb > 0.01 ? a * uDt : 0.0),

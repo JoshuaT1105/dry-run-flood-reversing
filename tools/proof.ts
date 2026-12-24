@@ -2,7 +2,9 @@
  * Collects every check the Proof chapter shows into public/data/proof.json. Nothing is typed in by hand.
  *   node tools/validate.ts --storm 2016 --res 4 --dump out/v16 && node tools/validate.ts --storm 2018 --res 4 --dump out/v18
  *   node tests/browser/run.mjs > out/gpu.txt
- *   node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt
+ *   node tools/patches.ts --out out/patches.json
+ *   node tools/blocks.ts --out out/blocks.json
+ *   node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt --patches out/patches.json --blocks out/blocks.json
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -48,20 +50,16 @@ const d = Float64Array.from({ length: m }, () => r() / 3.6e6), gd = d.reduce((s,
 const miss = [2.5e-2, 1.25e-2].map((e) => Math.abs(run(t, storm, dmg, false, undefined, undefined, d.map((q) => q * e)).J - g.J - e * gd)), rate = Math.log2(miss[0] / miss[1]);
 console.log(`single cells: worst ${(100 * worst).toFixed(4)}% of ${checked}; Taylor rate ${rate.toFixed(2)}`);
 
-// The whole real town: a little more and a little less rain everywhere.
-const s16 = storms['2016'], T = town(8, s16), base = record(T.s, s16, T.s.grid, [], true), eps = 0.003, x = T.s.grid;
-let total = 0; // dJ for a unit change of scale: the two rain maps times their price
-for (let k = 0; k < base.maps.rain.length; k++) total += base.maps.rain[k];
-const up = record(T.s, s16, x, [], false, 1 + eps).J - base.J, down = record(T.s, s16, x, [], false, 1 - eps).J - base.J;
-console.log(`whole town: backward ${(eps * total).toFixed(0)}, +${up.toFixed(0)}, ${down.toFixed(0)}`);
+// The real valley: a little more and a little less rain on a patch of it, from tools/patches.ts. And the same storm on 8 m cells.
+const patches = JSON.parse(readFileSync(arg('patches', ''), 'utf8')) as { name: string; share: number; hectares: number; extra: number; says: number; more: number; less: number }[];
+const blocks = JSON.parse(readFileSync(arg('blocks', ''), 'utf8')) as { count: number; wide: number; limited: { off: number } };
+const s16 = storms['2016'], T = town(8, s16), coarse = record(T.s, s16, T.s.grid, [], false).J;
 
 const gpu = JSON.parse(readFileSync(arg('gpu', ''), 'utf8').replace(/^[^{]*/, '').replace(/}[^}]*$/, '}')) as { peak: { rel: number }; source: { rel: number } };
-const usd = (q: number) => `$${Math.round(Math.abs(q) / 1000)},000`, pct = (q: number) => (100 * q < 0.01 ? 'under 0.01%' : `${(100 * q).toFixed(100 * q < 0.1 ? 3 : 2)}%`);
+const pct = (q: number) => (100 * q < 0.01 ? 'under 0.01%' : `${(100 * q).toFixed(100 * q < 0.1 ? 3 : 2)}%`);
 const tests = [
   { name: `Price of water in ${checked} single cells of a test town, backward run against re-running the flood: worst difference`, result: pct(worst) },
   { name: 'Halve the change, and the leftover error should fall 4 times: it falls', result: `${(2 ** rate).toFixed(1)} times` },
-  { name: `${100 * eps}% more rain on the real valley: backward run says damage rises by ${usd(eps * total)}. Re-running the flood says`, result: usd(up) },
-  { name: `${100 * eps}% less rain: backward run says damage falls by ${usd(eps * total)}. Re-running says`, result: usd(down) },
   { name: 'Water depths, graphics card against slow double-precision code: difference', result: pct(gpu.peak.rel) },
   { name: 'Water prices, graphics card against slow double-precision code: difference', result: pct(gpu.source.rel) },
 ];
@@ -70,7 +68,8 @@ const off = (f: { model: number; seen: number }) => f.model / f.seen - 1, by = f
 const err = depths.reduce((a, q) => a + Math.abs(q.model - q.seen), 0) / depths.length, bias = depths.reduce((a, q) => a + q.model - q.seen, 0) / depths.length;
 const list = by.map((f) => `${f.name} ${Math.abs(Math.round(100 * off(f)))}% ${off(f) < 0 ? 'low' : 'high'}`).join(', ');
 const out = {
-  flows, depths, timing, tests, totals: { fine: v[2016].J / 1e6, coarse: base.J / 1e6 },
+  flows, depths, timing, tests, totals: { fine: v[2016].J / 1e6, coarse: coarse / 1e6 },
+  patches, blocks: { count: blocks.count, wide: blocks.wide, off: blocks.limited.off },
   verdict2018: `In 2018 the model carries ${low === by.length ? 'too little water on every branch' : low ? `too little water on ${low} of ${by.length} branches` : 'flows inside the uncertainty of the records'}: ${list}. The highest water comes at ${timing[2].model}; the gauge says ${timing[2].seen}.`,
   verdictDepths: `On average the model is ${err.toFixed(1)} m off at these doors, and ${Math.abs(bias) < 0.05 ? 'neither high nor low overall' : `${Math.abs(bias).toFixed(1)} m too ${bias > 0 ? 'deep' : 'shallow'} overall`}. The records are measured from shop floors, the model from the street outside.`,
 };

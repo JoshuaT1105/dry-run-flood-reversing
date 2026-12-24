@@ -59,6 +59,25 @@ The solver is written three times: in plain double precision to be easy to read 
 WebGL 2 for graphics cards (`src/solver/gpu.ts`) and in C for long searches (`tools/native/flood.c`). Tests hold
 the three together.
 
+**Keeping prices in bounds.** On steep real ground the exact derivative is not good enough. Fast shallow water on a slope
+is unstable: ripples grow, and then they stop growing. The exact backward run sees them grow and never sees them stop,
+so a price can double again and again on its way back. On the 4 m grid this showed first as 149 cells with prices above
+$200 per m³, some far beyond any sense. It also spoilt the slopes above them without looking wrong. On one hillside behind
+lower Main Street the map said $54 per m³; running the storm again gave almost nothing: -$3 with 40% more rain
+there, $2 with 40% less.
+
+So the backward run has a limiter, like the ones many flood models use going forward. Water moves less than one cell in a
+step, so its price should be some mix of the prices around it one step later. Where the exact step gives a price outside the
+lowest and the highest found within two cells (as far as one step of the scheme reaches), it is blended with a plain mix that
+cannot leave them: the price of the cells the water is flowing to. It is blended just enough to come back inside, and the
+prices of momentum on the faces of that cell are scaled down by the same share. Under this rule a price rises only where a
+damaged wall adds to it, never by itself.
+
+Our first try only cut each price off at the lowest and highest nearby. It passed on small pieces of the valley and failed
+on the whole of it: momentum prices kept growing in the big streams and pushed the highest price outward until every cell
+had it. With the limiter the hillside above gives $1.7 per m³. All three versions of the solver have it, and the exact form is
+kept for the tests that need it. Section 5 shows what it does to the errors.
+
 **What the price means.** It is a marginal price: the cost of the *next* bucket. A dam holds back millions of
 buckets, and each one it stops makes the next one a little cheaper. So the price is used to decide where to look,
 and every plan is then checked by running the whole storm again.
@@ -114,9 +133,12 @@ the bed filling at a steady 88 mm an hour, and once taking in up to 250 mm an ho
 | Dam break onto shallow water (Stoker 1957) | error below 4% of the starting depth | same |
 | Backward run against re-running, single cells | within 0.2% | `tests/adjoint.test.ts` |
 | Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
+| The price map of the real valley against more and less rain on parts of it | see below | `tools/patches.ts`, `tools/blocks.ts`, `tools/windows.ts` |
 | C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
 | Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
 | The live model in a browser against the C code, 25 minutes of the real storm on the whole town | depth within one step of the display scale, price within about 12% | `tools/livecheck.ts` |
+
+⟨PATCHES⟩
 
 **The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,843. The two
 are compared in the steps in which the app stores them. The deepest water agrees within one step at all 27,483 wet cells

@@ -15,7 +15,8 @@ export interface NativeJob {
   rainStep: number;
   tEnd: number;
   curves: Curves;
-  gradient?: boolean;
+  /** also run backwards, with a limiter on the prices: see limitPrices() in reference.ts. 'exact' leaves that out. */
+  gradient?: boolean | 'exact';
   probes?: number[];
   snaps?: number[];
   /** gauging lines: the faces each one crosses, see faceCode() */
@@ -49,7 +50,7 @@ const EXE = fileURLToPath(new URL('./native/flood', import.meta.url));
 export function runNative(j: NativeJob): NativeResult {
   const m = j.nx * j.ny, links = j.grid.links ?? [], probes = j.probes ?? [], snaps = j.snaps ?? [], secs = j.sections ?? [];
   const head = new ArrayBuffer(80), dv = new DataView(head);
-  [0x444c4644, j.nx, j.ny, links.length, j.rain.length, j.gradient ? 1 : 0, probes.length, snaps.length, secs.length, secs.reduce((a, q) => a + q.length, 0)]
+  [0x444c4644, j.nx, j.ny, links.length, j.rain.length, j.gradient === 'exact' ? 1 : j.gradient ? 2 : 0, probes.length, snaps.length, secs.length, secs.reduce((a, q) => a + q.length, 0)]
     .forEach((v, i) => dv.setInt32(4 * i, v, true));
   [j.dx, j.tEnd, j.theta ?? 1, j.frMax ?? 2, j.hEps ?? 1e-4, j.alpha ?? 0.5, j.dtMax ?? 5, j.curves.step, j.rainStep, j.adv ?? 5]
     .forEach((v, i) => dv.setFloat32(40 + 4 * i, v, true));

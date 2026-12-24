@@ -23,6 +23,10 @@
  * water appears in this cell at this moment?" for every cell and every moment, at the cost of
  * a few forward runs instead of one run per cell.
  *
+ * On steep real ground fast shallow water is itself unstable: ripples grow, then stop growing. The
+ * exact adjoint sees them grow and never sees them stop, so its prices can run away. For maps of
+ * real towns it therefore has a limiter: see limitPrices().
+ *
  * Index convention: cell (i,j) -> k = j*nx + i. qx[k] is the flux through the face between
  * (i,j) and (i+1,j); qy[k] through the face between (i,j) and (i,j+1). Domain edges are walls;
  * water leaves through cells marked as outlets.
@@ -274,9 +278,47 @@ function forEachFace(t: Terrain, s: State, fn: FaceFn): void {
     }
 }
 
+/**
+ * Limiter for the backward run. Water moves less than one cell in a step, so its price should be some mix
+ * of the prices around it one step later. Where the exact step gives a price outside the lowest and the
+ * highest found within two cells, it is blended with a plain mix that cannot leave them (the price where
+ * the water flows to), just enough to come back inside. The prices of momentum on the faces of that cell
+ * are scaled down by the same share. So a price rises only where a damaged wall adds to it, never by itself.
+ */
+export function limitPrices(before: State, later: Float64Array, s: State, nx: number, ny: number, dtdx: number): void {
+  const keep = new Float64Array(nx * ny).fill(1), kin = (5 / 3) * dtdx; // a flood wave runs at 5/3 of the water's speed
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i, a = later[k];
+      let lo = a, hi = a;
+      for (let r = Math.max(j - 2, 0); r <= Math.min(j + 2, ny - 1); r++)
+        for (let c = Math.max(i - 2, 0); c <= Math.min(i + 2, nx - 1); c++) {
+          lo = Math.min(lo, later[r * nx + c]);
+          hi = Math.max(hi, later[r * nx + c]);
+        }
+      const out = [ // [cell the water flows to, share that gets there]
+        [k + 1, i < nx - 1 ? s.ux[k] : 0], [k - 1, i > 0 ? -s.ux[k - 1] : 0],
+        [k + nx, j < ny - 1 ? s.uy[k] : 0], [k - nx, j > 0 ? -s.uy[k - nx] : 0],
+      ].filter(([, u]) => u > 0).map(([q, u]) => [q, u * kin]);
+      const all = Math.max(out.reduce((q, [, w]) => q + w, 0), 1);
+      const mix = out.reduce((q, [c, w]) => q + (w / all) * (later[c] - a), a);
+      const d = before.h[k] - mix, room = d > 0 ? hi - mix : mix - lo;
+      if (Math.abs(d) > room) keep[k] = Math.max(room, 0) / Math.abs(d);
+      before.h[k] = mix + keep[k] * d;
+    }
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i, x = i < nx - 1 ? Math.min(keep[k], keep[k + 1]) : keep[k], y = j < ny - 1 ? Math.min(keep[k], keep[k + nx]) : keep[k];
+      before.qx[k] *= x;
+      before.ux[k] *= x;
+      before.qy[k] *= y;
+      before.uy[k] *= y;
+    }
+}
+
 /** One step of the discrete adjoint: maps sensitivities after the step to before it. */
 export function adjointStep(
-  t: Terrain, s: State, after: State, adj: State, dt: number, p: Numerics = DEFAULT_NUMERICS,
+  t: Terrain, s: State, after: State, adj: State, dt: number, p: Numerics = DEFAULT_NUMERICS, limited = false,
 ): { before: State; dSource: Float64Array; dInfil: Float64Array } {
   const { nx, ny, dx, z, outlet } = t;
   const m = nx * ny;
@@ -285,12 +327,6 @@ export function adjointStep(
   const a = new Float64Array(m);
   for (let k = 0; k < m; k++) a[k] = !outlet[k] && after.h[k] > 0 ? adj.h[k] : 0;
   b.h.set(a);
-  for (const l of t.links ?? []) {
-    const { da, db } = linkFlow(l, z, s.h, dt, dx);
-    const w = ((a[l.b] - a[l.a]) * dt) / (dx * dx);
-    b.h[l.a] += w * da;
-    b.h[l.b] += w * db;
-  }
   // Reverse of the momentum update.
   const o = newOut();
   forEachFace(t, s, (k, r, isX, fi) => {
@@ -324,6 +360,13 @@ export function adjointStep(
     }
     if (over) U[k + sc] += mu * o.duT;
   });
+  if (limited) limitPrices(b, a, s, nx, ny, dt / dx);
+  for (const l of t.links ?? []) {
+    const { da, db } = linkFlow(l, z, s.h, dt, dx);
+    const w = ((a[l.b] - a[l.a]) * dt) / (dx * dx);
+    b.h[l.a] += w * da;
+    b.h[l.b] += w * db;
+  }
   return { before: b, dSource: a.map((v) => v * dt), dInfil: a.map((v) => -v * dt) };
 }
 
@@ -385,9 +428,9 @@ export interface Gradient {
   infil: Float64Array;
 }
 
-/** Full reverse sweep. Stores every state, so only for small grids and tests. */
+/** Full reverse sweep, exact unless `limited`. Stores every state, so only for small grids and tests. */
 export function gradient(
-  t: Terrain, storm: Storm, dmg: Damage, p: Numerics = DEFAULT_NUMERICS, init?: State, src?: Float64Array,
+  t: Terrain, storm: Storm, dmg: Damage, p: Numerics = DEFAULT_NUMERICS, init?: State, src?: Float64Array, limited = false,
 ): { J: number; grad: Gradient; run: RunResult } {
   const m = t.nx * t.ny;
   const r = run(t, storm, dmg, true, p, init, src);
@@ -402,7 +445,7 @@ export function gradient(
     // Damage depends on the peak depth, so its sensitivity enters at the moment of the peak.
     for (let k = 0; k < m; k++) if (seed[k] && r.tMax[k] === i + 1) adj.h[k] += seed[k];
     const ra = storm.rain(i), rb = storm.rainB?.(i) ?? 0;
-    const a = adjointStep(t, st[i], st[i + 1], adj, storm.dts?.[i] ?? storm.dt, p);
+    const a = adjointStep(t, st[i], st[i + 1], adj, storm.dts?.[i] ?? storm.dt, p, limited);
     for (let k = 0; k < m; k++) {
       grad.source[k] += a.dSource[k];
       grad.rain[k] += a.dSource[k] * rainOn(t, k, ra, rb);

@@ -122,24 +122,25 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
   // $ per m3 of rain that landed on the cell
   const total = (a: number[]) => a.slice(0, minutes).reduce((q, v) => q + v / 60, 0), mmA = total(storm.a), mmB = total(storm.b);
   const vol = Float32Array.from(s.ground, (_, k) => ((mmA * s.grid.rainMap![k] + mmB * s.grid.rainMapB![k]) / 1000) * res * res);
-  const per = (a: Float32Array) => Uint8Array.from(a, (v, k) => (s.active[k] && vol[k] > 0 ? harmByte(v / vol[k]) : 0));
+  const rained = Uint8Array.from(vol, (v, k) => (s.active[k] && v > 0 ? 1 : 0)), perRain = (a: Float32Array) => a.map((v, k) => (rained[k] ? v / vol[k] : 0));
+  const price = perRain(r.maps.rain);
   // The moving pictures of the backward run are kept on 8 m cells to save download; the final map is not.
   const half = res === 4, nx = half ? Math.ceil(s.nx / 2) : s.nx, ny = half ? Math.ceil(s.ny / 2) : s.ny;
-  const small = (f: (k: number) => number, on: (k: number) => boolean) => {
-    if (!half) return Uint8Array.from(s.ground, (_, k) => (on(k) ? harmByte(f(k)) : 0));
+  const small = (a: Float32Array, on: (k: number) => boolean) => {
+    if (!half) return Uint8Array.from(a, (v, k) => (on(k) ? harmByte(v) : 0));
     const o = new Uint8Array(nx * ny);
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
         let sum = 0, n = 0;
-        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const c = 2 * i + a, d = 2 * j + b, k = d * s.nx + c; if (c < s.nx && d < s.ny && on(k)) { sum += Math.max(f(k), 0); n++; } }
+        for (let q = 0; q < 4; q++) { const c = 2 * i + (q & 1), d = 2 * j + (q >> 1), k = d * s.nx + c; if (c < s.nx && d < s.ny && on(k)) { sum += Math.max(a[k], 0); n++; } }
         if (n) o[j * nx + i] = harmByte(sum / n);
       }
     return o;
   };
   const coarse = { ...head, cols: nx, rows: ny, res: 8 };
-  film(`back-${id}.film`, coarse, r.stain.map((a) => small((k) => a[k] / vol[k], (k) => s.active[k] > 0 && vol[k] > 0)));
-  film(`wave-${id}.film`, coarse, r.wave.map((a, i) => small((k) => a[k] / (res * res), (k) => r.snaps[i][k] > 0.03)));
-  save(`bucket-${id}.gzb`, pack(per(r.maps.rain)));
+  film(`back-${id}.film`, coarse, r.stain.map((a) => small(perRain(a), (k) => rained[k] > 0)));
+  film(`wave-${id}.film`, coarse, r.wave.map((a, i) => small(a.map((v) => v / (res * res)), (k) => r.snaps[i][k] > 0.03)));
+  save(`bucket-${id}.gzb`, pack(Uint8Array.from(price, harmByte)));
   // The same backward run prices soaking capacity. Rebuild the best million dollars of car park and run the storm again.
   // A real bed takes the first 212 mm as fast as it comes and is then full. The model has no memory of that, so it runs
   // twice: with the bed filling evenly over the storm, and taking in water as fast as it comes with no limit.
@@ -152,15 +153,15 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
   const soak = { area: lots.length * res * res, cost: lots.length * res * res * SOAK_COST, saved: soaked(soakRate(minutes * 60)), most: soaked(SOAK_FASTEST) };
   console.log(`permeable car parks: ${(soak.area / 1e4).toFixed(2)} ha for $${(soak.cost / 1e6).toFixed(2)}M save $${(soak.saved / 1e3).toFixed(0)}k to $${(soak.most / 1e3).toFixed(0)}k`);
   // For the text: how unequal is it?
-  const order = [...r.maps.rain.keys()].filter((k) => s.active[k]).sort((a, b) => r.maps.rain[b] / vol[b] - r.maps.rain[a] / vol[a]);
+  const order = [...price.keys()].filter((k) => rained[k]).sort((a, b) => price[b] - price[a]);
   let harm = 0, all = 0, volume = 0;
-  for (const k of order) { all += r.maps.rain[k]; volume += vol[k]; }
+  for (const k of order) { all += price[k] * vol[k]; volume += vol[k]; }
   const share: number[] = [];
   order.forEach((k, i) => {
-    harm += r.maps.rain[k];
+    harm += price[k] * vol[k];
     if (i % Math.ceil(order.length / 100) === 0) share.push(+(harm / all).toFixed(4));
   });
-  save(`bucket-${id}.json`, JSON.stringify({ cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res, damage: r.J, total: all, volume, soak, shareOfHarmByShareOfLand: share }));
+  save(`bucket-${id}.json`, JSON.stringify({ cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res, damage: r.J, total: all, volume, cells: order.length, steps: r.dts.length * 64, soak, shareOfHarmByShareOfLand: share }));
 }
 
 if (process.argv[1].endsWith('export.ts')) {

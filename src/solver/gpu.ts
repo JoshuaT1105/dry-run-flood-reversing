@@ -328,8 +328,9 @@ export class FloodGpu {
   /**
    * Reverse sweep over the run just finished (which must have been started with record = true).
    * Yields progress from 0 to 1 so the page stays responsive, and returns the maps.
+   * Prices are kept in bounds (see limitPrices() in reference.ts) unless `exact`.
    */
-  *gradient(curves: Curves): Generator<number, GradientMaps, void> {
+  *gradient(curves: Curves, exact = false): Generator<number, GradientMaps, void> {
     if (!this.recording || !this.done) throw new Error('Run the storm with recording on first.');
     const gl = this.gl, { nx, ny } = this;
     const F4 = gl.RGBA32F, F2 = gl.RG32F;
@@ -347,7 +348,7 @@ export class FloodGpu {
 
     const seed = tgt(F2), M = tgt(F4);
     const X = [tgt(F4), tgt(F4), tgt(F4)], Y = [tgt(F4), tgt(F4), tgt(F4)];
-    const A = [tgt(gl.R32F), tgt(gl.R32F)], B = [tgt(F4), tgt(F4)], acc = [tgt(F4), tgt(F4)];
+    const A = [tgt(F2), tgt(F2)], B = [tgt(F4), tgt(F4)], acc = [tgt(F4), tgt(F4)];
     const fbX = this.multi(X.map((t) => t.t)), fbY = this.multi(Y.map((t) => t.t));
     const fbGather = [0, 1].map((i) => this.multi([A[i].t, B[i].t, acc[i].t]));
 
@@ -366,9 +367,9 @@ export class FloodGpu {
       gl.uniform2fv(sp.u['uCurve[0]'], cv);
       gl.uniform1f(sp.u.uCurveStep, curves.step);
       this.draw(seed.fb);
-      for (const t of [A[0], B[0], acc[0]]) {
+      for (const [t, v] of [[A[0], [0, 1, 0, 0]], [B[0], [0, 0, 0, 0]], [acc[0], [0, 0, 0, 0]]] as const) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
-        gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+        gl.clearBufferfv(gl.COLOR, 0, v as unknown as number[]);
       }
 
       const pm = this.use('mu', ADJ_MU_FS);
@@ -424,6 +425,8 @@ export class FloodGpu {
             this.bind(pg, 'tL', 10, this.L);
             this.bind(pg, 'tW', 11, this.W);
             this.setRain(pg, this.midTime(s));
+            this.bind(pg, 'tQ', 12, before.q);
+            gl.uniform1i(pg.u.uLimited, exact ? 0 : 1);
             this.draw(fbGather[1 - x]);
             x = 1 - x;
           }

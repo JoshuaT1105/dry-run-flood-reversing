@@ -292,7 +292,7 @@ int main(int ac, char **av) {
   if (H.gradient && H.nsnap) { stain = calloc((size_t)m * H.nsnap, 4); wave = calloc((size_t)m * H.nsnap, 4); }
   if (H.gradient) {
     St ring[RING + 1], mid[BLOCK / RING + 1], tmp[2] = {mk(), mk()}, A[2] = {mk(), mk()};
-    float *a = arr(), *X[12], *Y[12]; int x = 0;
+    float *a = arr(), *X[12], *Y[12], *rl = arr(), *rh = arr(), *keep = arr(); int x = 0; const int limited = H.gradient == 2;
     for (int i = 0; i < 12; i++) { X[i] = arr(); Y[i] = arr(); }
     for (int i = 0; i <= RING; i++) ring[i] = mk();
     for (int i = 0; i <= BLOCK / RING; i++) mid[i] = mk();
@@ -309,7 +309,7 @@ int main(int ac, char **av) {
         long r0 = s0 + r * RING, r1 = r0 + RING < s1 ? r0 + RING : s1; St st[RING + 1]; st[0] = starts[r];
         for (long q = r0; q < r1; q++) { step(st[q - r0], ring[q - r0], DT(q), RAIN(q), 0, 0, 0, 0); st[q - r0 + 1] = ring[q - r0]; }
         for (long q = r1 - 1; q >= r0; q--) {
-          Rn rn = RAIN(q); float dt = DT(q), idx = 1 / H.dx, kk = dt * idx, si1 = q + 1; const Nm M = {dt, idx, H.theta, H.frMax, H.hEps, H.adv};
+          Rn rn = RAIN(q); float dt = DT(q), idx = 1 / H.dx, kk = dt * idx, si1 = q + 1; const Nm M = {dt, idx, H.theta, H.frMax, H.hEps, H.adv}; const float kin = kk * (5.f / 3);
           St S = st[q - r0]; float *hn = st[q - r0 + 1].h; St P = A[x], N = A[1 - x];
 #pragma omp parallel
           {
@@ -335,6 +335,17 @@ int main(int ac, char **av) {
                 if (hi[j] == W) { int i = W - 1; Y2(1, 0) }
               }
             }
+            if (limited) { /* lowest and highest price within two cells along the row */
+#pragma omp for schedule(static)
+              for (int j = 0; j < ny; j++) {
+                const float *p = a + j * nx; float *l = rl + j * nx, *g_ = rh + j * nx; const int e0 = lo[j] > 2 ? lo[j] - 2 : 0, e1 = hi[j] < nx - 2 ? hi[j] + 2 : nx;
+#define NEAR(F, i, A, B) F(F(F(p[(i) - (A)], p[(i) - (A > 0)]), p[i]), F(p[(i) + (B > 0)], p[(i) + (B)]))
+                for (int i = e0; i < e1 && i < 2; i++) { int B = nx - 1 - i < 2 ? nx - 1 - i : 2; l[i] = NEAR(fminf, i, i, B); g_[i] = NEAR(fmaxf, i, i, B); }
+#pragma omp simd
+                for (int i = e0 > 2 ? e0 : 2; i < (e1 < nx - 2 ? e1 : nx - 2); i++) { l[i] = NEAR(fminf, i, 2, 2); g_[i] = NEAR(fmaxf, i, 2, 2); }
+                for (int i = e0 > nx - 2 ? e0 : nx - 2; i < e1; i++) if (i >= 2) { int B = nx - 1 - i; l[i] = NEAR(fminf, i, 2, B); g_[i] = NEAR(fmaxf, i, 2, B); }
+              }
+            }
 #pragma omp for schedule(static)
             for (int j = 0; j < ny; j++) {
               int o = j * nx;
@@ -347,6 +358,29 @@ int main(int ac, char **av) {
                 N.ux[k] = X[5][k] + l * X[7][k - 1] + r * X[6][k + 1] + X[10][k - nx] + X[11][k + nx];
                 N.uy[k] = Y[5][k] + Y[7][k - nx] + Y[6][k + nx] + l * Y[10][k - 1] + r * Y[11][k + 1];
                 g[0][k] += av * dt; g[1][k] += av * dt * (rn.a * rm[k] + rn.b * rmB[k]); g[2][k] += S.h[k] > 0.01f ? av * dt : 0; g[3][k] = fabsf(av) > fabsf(g[3][k]) ? av : g[3][k];
+              }
+              if (limited) { /* see limitPrices() in reference.ts */
+                const float *L_[5], *H_[5], *A_ = a + o, *AT_ = A_ + nx, *AB_ = A_ - nx; ROWS(S); float *K = keep + o;
+                for (int e = -2; e <= 2; e++) { int w = j + e < 0 ? 0 : j + e > ny - 1 ? ny - 1 : j + e; L_[e + 2] = rl + w * nx; H_[e + 2] = rh + w * nx; }
+#pragma omp simd
+                for (int i = lo[j]; i < hi[j]; i++) {
+                  float mn = fminf(fminf(fminf(L_[0][i], L_[1][i]), L_[2][i]), fminf(L_[3][i], L_[4][i]));
+                  float mx = fmaxf(fmaxf(fmaxf(H_[0][i], H_[1][i]), H_[2][i]), fmaxf(H_[3][i], H_[4][i]));
+                  float c1 = kin * fmaxf(ux[i], 0), c2 = kin * fmaxf(-ux[i - 1], 0) * (i > 0), c3 = kin * fmaxf(uy[i], 0), c4 = kin * fmaxf(-uyB[i], 0);
+                  float sum = fmaxf(c1 + c2 + c3 + c4, 1);
+                  float mix = A_[i] + (c1 * (A_[i + 1] - A_[i]) + c2 * (A_[i - 1] - A_[i]) + c3 * (AT_[i] - A_[i]) + c4 * (AB_[i] - A_[i])) / sum;
+                  float d = N.h[o + i] - mix, room = d > 0 ? mx - mix : mix - mn, ad = fabsf(d);
+                  float f_ = ad > room ? fmaxf(room, 0) / (ad + 1e-30f) : 1.f;
+                  K[i] = f_; N.h[o + i] = mix + f_ * d;
+                }
+              }
+            }
+            if (limited) {
+#pragma omp for schedule(static)
+              for (int j = 0; j < ny; j++) {
+                const float *K = keep + j * nx, *KT = j < ny - 1 ? K + nx : K; float *a1 = N.qx + j * nx, *a2 = N.qy + j * nx, *a3 = N.ux + j * nx, *a4 = N.uy + j * nx;
+#pragma omp simd
+                for (int i = lo[j]; i < hi[j]; i++) { float fx_ = fminf(K[i], K[i + 1]), fy_ = fminf(K[i], KT[i]); a1[i] *= fx_; a3[i] *= fx_; a2[i] *= fy_; a4[i] *= fy_; }
               }
             }
           }

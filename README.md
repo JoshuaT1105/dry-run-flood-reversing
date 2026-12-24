@@ -82,13 +82,16 @@ node tools/present.ts --plan plan.json                         # every step of t
 node tools/validate.ts --storm 2016 --res 4 --dump out/v16     # the model against the records
 node tools/validate.ts --storm 2018 --res 4 --dump out/v18
 PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs > out/gpu.txt
-node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt  # the numbers in the Proof chapter
+node tools/patches.ts --out out/patches.json                   # the price map against more and less rain, 4 m cells
+node tools/blocks.ts --out out/blocks.json                     # the same for the whole valley, block by block, 8 m cells
+node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt --patches out/patches.json --blocks out/blocks.json  # the Proof chapter
 node tools/places.ts                                           # town names for the search box
 ```
 
-The technical report also quotes two checks that the app does not show:
+The technical report also quotes three checks that the app does not show:
 
 ```
+node tools/windows.ts --out out/windows.json                   # the price map patch by patch, on small pieces of the valley
 node tools/sites.ts --storm 2016 --check 16 --out out/check.json   # the quick estimate against full runs
 PLAYWRIGHT=/path/to/playwright node tests/browser/live.mjs 25 65 out/live.json
 node tools/livecheck.ts out/live.json 25 65                        # the live model against the C version

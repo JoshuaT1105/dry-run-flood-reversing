@@ -38,7 +38,7 @@ Dry Run is a web page with six chapters.
 
 ## Innovation and creativity
 
-Running a flood backwards sounds like a trick. It is exact arithmetic. A flood model is a long chain of small steps:
+Running a flood backwards sounds like a trick. It is arithmetic. A flood model is a long chain of small steps:
 ⟨STEPS⟩ steps on ⟨CELLS⟩ cells. Dry Run differentiates that chain, from the last step to the first. Engineers call
 this a discrete adjoint. One run forward and one run back give the price of rain on every cell at once. Testing the cells
 one by one would take ⟨CELLS⟩ flood runs.
@@ -105,6 +105,11 @@ county should have done.
   both ends, away from roads and houses, and there are fewer places to choose from.
 - **A price is not a promise.** The backward run gives the cost of the *next* bucket. ⟨ESTIMATE⟩ So prices only
   decide where to look, and every saving we quote comes from running the whole storm again.
+- **Exact was not good enough.** Our first fine map priced some patches of hillside at thousands of dollars a bucket. The
+  derivative had passed every test we had, and it was useless: ripples in fast water grow and then stop, but the backward run only
+  sees them grow. We found it by running the whole storm again with a little more rain on one hillside. So we gave
+  the backward run a limiter, as flood models have going forward: a price must stay between the lowest and the highest
+  price around it one step later. ⟨BLOCKS⟩
 - **Cell size matters more than we expected.** The same storm does $16.6 million of damage on 8 m cells and $25.2 million
   on 4 m cells. We search on the coarse grid and check on the fine one, and we say which is which.
 ⟨RULES⟩

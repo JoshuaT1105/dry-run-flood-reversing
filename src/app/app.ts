@@ -64,6 +64,10 @@ export interface ProofFile {
   verdictDepths: string;
   /** damage of the 2016 storm on both grids, million dollars */
   totals?: { fine: number; coarse: number };
+  /** rain changed by a share on one patch: what the price map says, and what running the storm again gives */
+  patches?: { name: string; share: number; hectares: number; says: number; more: number; less: number }[];
+  /** the same test on every block of the valley, on 8 m cells: how far off the backward run is, as a share of the true price */
+  blocks?: { count: number; wide: number; off: number };
 }
 export interface BucketFacts { damage: number; volume: number; shareOfHarmByShareOfLand: number[] }
 
