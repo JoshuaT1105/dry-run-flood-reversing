@@ -50,3 +50,12 @@ export function rainOf(s: StormRecord, scale = 1): Rain & ((t: number) => [numbe
     return [k * (s.a[m] ?? 0), k * (s.b[m] ?? 0)];
   };
 }
+
+/** An even storm over the whole map: so many millimetres in so many minutes, heaviest at two fifths of the way. */
+export function evenStorm(mm: number, length: number, drainFor = 60): StormRecord {
+  const peak = 0.4 * length, a = Array.from({ length }, (_, i) => {
+    const t = i + 0.5, tri = t < peak ? t / peak : (length - t) / (length - peak);
+    return ((2 * mm) / (length / 60)) * tri;
+  });
+  return { id: 'even', title: `${mm} mm in ${length / 60} h`, startMinute: 0, x: [], y: [], A: [], B: [], a, b: a.map(() => 0), minutes: length + drainFor, gaugeMm: mm, meanMm: mm };
+}

@@ -9,3 +9,4 @@ tools/native/flood
 data-pipeline/out/2m
 data-pipeline/out/preview
 data-pipeline/out/*/*.f32.gzb
+.cache

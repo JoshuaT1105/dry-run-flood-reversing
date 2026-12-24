@@ -14,12 +14,16 @@
   },
   "dependencies": {
     "@fontsource-variable/overpass": "^5.3.1",
+    "@mapbox/point-geometry": "^1.1.0",
+    "@mapbox/vector-tile": "^3.0.0",
     "earcut": "^3.3.0",
+    "pbf": "^5.2.1",
     "playcanvas": "^2.25.0",
     "pmtiles": "^4.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "all-the-cities": "^3.1.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

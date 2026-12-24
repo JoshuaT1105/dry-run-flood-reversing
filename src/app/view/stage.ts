@@ -202,6 +202,15 @@ export class Stage {
     }
   }
 
+  /** Stops or restarts drawing, for when another model is on the table. */
+  run(on: boolean): void {
+    this.app.autoRender = on;
+    this.app.timeScale = on ? 1 : 0;
+  }
+  destroy(): void {
+    this.app.destroy();
+  }
+
   resize(cssW: number, cssH: number, ratio: number): void {
     const w = Math.max(1, Math.round(cssW * ratio)), h = Math.max(1, Math.round(cssH * ratio));
     this.canvas.style.width = `${cssW}px`;

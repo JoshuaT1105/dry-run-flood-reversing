@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { FULL_DEPTH, HARM_HI, HARM_LO } from '../src/app/scales.ts';
 import { HUDSON_GAUGE } from '../src/town/records.ts';
+import { build, type Pond } from '../src/plan/ponds.ts';
 import { damage } from '../src/town/damage.ts';
 import { cellAt, CURVES } from '../src/town/scene.ts';
 import { readStorms } from '../src/town/storms.ts';
@@ -30,7 +31,7 @@ const save = (name: string, b: Buffer | string) => {
   console.log(`  ${name}  ${(b.length / 1000).toFixed(0)} kB`);
 };
 
-const depthByte = (d: number) => (d < 0.03 ? 0 : Math.min(255, Math.max(1, Math.round(255 * Math.sqrt(d / FULL_DEPTH)))));
+export const depthByte = (d: number) => (d < 0.03 ? 0 : Math.min(255, Math.max(1, Math.round(255 * Math.sqrt(d / FULL_DEPTH)))));
 const harmByte = (v: number) => (v < HARM_LO ? 0 : Math.min(255, 1 + Math.round((254 * Math.log(v / HARM_LO)) / Math.log(HARM_HI / HARM_LO))));
 
 /** One file: length of a JSON header (4 bytes), the header, then the gzipped frames back to back. */
@@ -81,8 +82,9 @@ function exportTown(): void {
   }));
 }
 
-function exportFlood(id: string, back: boolean): void {
-  const storm = readStorms(json('storms.json'))[id], res = Number(arg('res', '4')) as 4 | 8, every = Number(arg('every', '2'));
+/** Runs a flood, with any dams built, and writes it as a film. */
+export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', back = false): void {
+  const storm = readStorms(json('storms.json'))[id], every = Number(arg('every', '2'));
   const { s, rows } = town(res, storm), minutes = Math.min(storm.minutes, Number(arg('minutes', id === '2016' ? '145' : '200')));
   const snaps = Array.from({ length: Math.floor(minutes / every) + 1 }, (_, i) => i * every * 60).slice(back ? 0 : 1);
   // Water at two places: the street in the middle of lower Main Street, and the Hudson gauge.
@@ -92,7 +94,7 @@ function exportFlood(id: string, back: boolean): void {
     for (let i = -2; i <= 2; i++) if (s.grid.z[g0 + j * s.nx + i] < s.grid.z[bed]) bed = g0 + j * s.nx + i;
   const rate = (a: number[]) => a.map((v) => v / 3.6e6);
   const r = runNative({
-    nx: s.nx, ny: s.ny, dx: res, grid: s.grid, rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60, tEnd: minutes * 60,
+    nx: s.nx, ny: s.ny, dx: res, grid: build(s, s.grid, ponds), rain: rate(storm.a), rainB: rate(storm.b), rainStep: 60, tEnd: minutes * 60,
     curves: CURVES, gradient: back, snaps, probes: [street, bed], alpha: 0.7,
   });
   // Damage so far at every frame: dollars, and the share of its value each building has lost.
@@ -112,8 +114,8 @@ function exportFlood(id: string, back: boolean): void {
   };
   console.log(`damage $${(r.J / 1e6).toFixed(1)}M`);
   if (!back) {
-    film(`flood-${id}.film`, head, r.snaps.map((h) => Uint8Array.from(h, depthByte)));
-    save(`peak-${id}.gzb`, pack(Uint8Array.from(r.hMax, depthByte)));
+    film(name || `flood-${id}.film`, head, r.snaps.map((h) => Uint8Array.from(h, depthByte)));
+    if (!ponds.length) save(`peak-${id}.gzb`, pack(Uint8Array.from(r.hMax, depthByte)));
     return;
   }
   // $ per m3 of rain that landed on the cell
@@ -135,7 +137,9 @@ function exportFlood(id: string, back: boolean): void {
   save(`bucket-${id}.json`, JSON.stringify({ damage: r.J, total: all, volume, shareOfHarmByShareOfLand: share }));
 }
 
-const what = process.argv[2];
-if (what === 'town') exportTown();
-if (what === 'flood') exportFlood(process.argv[3], false);
-if (what === 'back') exportFlood(process.argv[3], true);
+if (process.argv[1].endsWith('export.ts')) {
+  const what = process.argv[2], res = Number(arg('res', '4')) as 4 | 8;
+  if (what === 'town') exportTown();
+  if (what === 'flood') filmOf(process.argv[3], res);
+  if (what === 'back') filmOf(process.argv[3], res, [], '', true);
+}

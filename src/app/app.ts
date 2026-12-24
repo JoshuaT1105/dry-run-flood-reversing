@@ -4,6 +4,7 @@ import { Live } from './live/live.ts';
 import { Player } from './player.ts';
 import { depthOfByte, harmOfByte } from './scales.ts';
 import type { LoadedTown } from './town.ts';
+import { anywhereChapter } from './chapters/anywhere.ts';
 import { buildChapter } from './chapters/build.ts';
 import { catchChapter } from './chapters/catch.ts';
 import { floodChapter } from './chapters/flood.ts';
@@ -11,7 +12,7 @@ import { proofChapter } from './chapters/proof.ts';
 import { rewindChapter } from './chapters/rewind.ts';
 import { h, perBucket } from './ui/dom.ts';
 import { Timeline, type TimelineData } from './ui/timeline.ts';
-import type { GridFrame, Stage } from './view/stage.ts';
+import { type GridFrame, Stage, type StageData } from './view/stage.ts';
 import type { View } from './view/rig.ts';
 
 export interface PlanPond {
@@ -61,7 +62,7 @@ export interface Chapter {
   leave?: () => void;
 }
 
-const STEPS = [['flood', 'Flood'], ['rewind', 'Rewind'], ['catch', 'Catch'], ['build', 'Build'], ['proof', 'Proof']] as const;
+const STEPS = [['flood', 'Flood'], ['rewind', 'Rewind'], ['catch', 'Catch'], ['build', 'Build'], ['anywhere', 'Anywhere'], ['proof', 'Proof']] as const;
 export type StepId = (typeof STEPS)[number][0];
 
 export const VIEWS: Record<'all' | 'street' | 'valley' | 'above', Partial<View>> = {
@@ -70,6 +71,8 @@ export const VIEWS: Record<'all' | 'street' | 'valley' | 'above', Partial<View>>
   street: { x: 3130, y: 3300, dist: 820, yaw: 286, pitch: 27 },
   above: { x: 1950, y: 3150, dist: 9800, yaw: 300, pitch: 58 },
 };
+
+const HOME = 'Ellicott City, Maryland';
 
 const LABELS: { text: string; x: number; y: number; lift: number; water?: boolean; near?: number }[] = [
   { text: 'Lower Main Street', x: 3215, y: 3300, lift: 34 },
@@ -96,6 +99,7 @@ export class App {
   private body = h('div', { class: 'body' });
   private foot = h('div', { class: 'foot' });
   private nav = new Map<StepId, HTMLButtonElement>();
+  private where = h('span', { class: 'place' }, HOME);
   private chapter: Chapter | null = null;
   private labels = LABELS.map((l) => h('span', { class: l.water ? 'water' : '' }, l.text));
   readonly hover = h('div', { class: 'hover', hidden: true });
@@ -125,7 +129,7 @@ export class App {
       h('h2', {}, 'Rehearse the flood before the rain does.'),
       h('p', {}, 'Ellicott City, Maryland, flooded twice in 22 months. Dry Run replays the storm on the real ground, then runs it backwards to find where the damage came from and where a few small dams would do the most good.'),
     );
-    this.panel.replaceChildren(h('header', { class: 'top' }, h('h1', { class: 'mark' }, 'Dry Run'), h('span', { class: 'place' }, 'Ellicott City, Maryland')), steps, this.body, this.foot);
+    this.panel.replaceChildren(h('header', { class: 'top' }, h('h1', { class: 'mark' }, 'Dry Run'), this.where), steps, this.body, this.foot);
   }
 
   film(name: string): Promise<Film> {
@@ -140,25 +144,18 @@ export class App {
     this.plans = plans;
     this.proof = proof;
     this.player = new Player(stage);
-    this.live = new Live(town.file);
+    this.live = new Live({ file: town.file });
     this.flood = await this.film('flood-2016.film');
-    stage.rig.slow = this.slow;
-    stage.rig.onGrab = () => { this.touched = true; };
+    this.home = { stage, canvas: this.box.querySelector('canvas')! };
     const views = h('div', { class: 'views' },
-      h('button', { type: 'button', onclick: () => void stage.rig.fly(VIEWS.all) }, 'Whole valley'),
-      h('button', { type: 'button', onclick: () => void stage.rig.fly(VIEWS.street) }, 'Main Street'));
+      h('button', { type: 'button', onclick: () => void this.stage.rig.fly(this.stage === stage ? VIEWS.all : { x: 2560, y: 2560, dist: 9200, pitch: 42 }) }, 'Whole model'),
+      h('button', { type: 'button', onclick: () => void this.stage.rig.fly(this.stage === stage ? VIEWS.street : { x: 2560, y: 2560, dist: 1400, pitch: 30 }) }, 'Town centre'));
     this.box.append(h('div', { class: 'labels', 'aria-hidden': 'true' }, ...this.labels), this.hover, views, this.timeline.root);
     this.timeline.onSeek = (m) => { this.player.play(0); this.timeline.setPlaying(false); this.player.seek(m); };
     this.timeline.onPlay = () => this.toggle();
     this.player.onTime = (m) => this.timeline.at(m);
     this.player.onEnd = () => this.timeline.setPlaying(false);
-    stage.onFrame = (dt) => {
-      const t = this.timeline.root;
-      stage.rig.cover = t.hidden ? 0 : (t.offsetHeight + 24) / Math.max(1, this.box.clientHeight);
-      this.player.tick(dt); this.live.tick();
-      this.place();
-    };
-    this.listen();
+    this.wire(this.home);
     this.fit();
     new ResizeObserver(() => this.fit()).observe(this.box);
     for (const b of this.nav.values()) b.disabled = false;
@@ -198,6 +195,58 @@ export class App {
     this.stage.resize(this.box.clientWidth, this.box.clientHeight, Math.min(devicePixelRatio || 1, 2));
   }
 
+  // ---------------------------------------------------------------- a second town on the table
+
+  private home!: { stage: Stage; canvas: HTMLCanvasElement };
+  private guest: { stage: Stage; canvas: HTMLCanvasElement; name: string } | null = null;
+
+  private wire(t: { stage: Stage; canvas: HTMLCanvasElement }): void {
+    const { stage } = t;
+    stage.rig.slow = this.slow;
+    stage.rig.onGrab = () => { this.touched = true; };
+    stage.onFrame = (dt) => {
+      if (this.stage !== stage) return;
+      const bar = this.timeline.root;
+      stage.rig.cover = bar.hidden ? 0 : (bar.offsetHeight + 24) / Math.max(1, this.box.clientHeight);
+      this.player.tick(dt);
+      this.live.tick();
+      this.guestLive?.();
+      this.place();
+    };
+    this.listen(t.canvas);
+  }
+  /** called every frame while another town is shown */
+  guestLive: (() => void) | null = null;
+
+  private show(t: { stage: Stage; canvas: HTMLCanvasElement; name?: string }): void {
+    this.where.textContent = t.name ?? HOME;
+    for (const o of [this.home, this.guest]) if (o) { o.canvas.hidden = o !== t; o.stage.run(o === t); }
+    this.stage = t.stage;
+    this.hurtKey = '';
+    this.fit();
+  }
+
+  /** Puts another town on the table. */
+  async enter(data: StageData, name: string): Promise<void> {
+    if (this.guest) { this.show(this.home); this.guest.stage.destroy(); this.guest.canvas.remove(); this.guest = null; }
+    const canvas = h('canvas', { 'aria-label': 'Three-dimensional model of the town. Drag to turn it.' });
+    canvas.width = this.box.clientWidth;
+    canvas.height = this.box.clientHeight;
+    this.home.canvas.after(canvas);
+    const stage = await Stage.create(canvas, data);
+    this.guest = { stage, canvas, name };
+    this.wire(this.guest);
+    this.show(this.guest);
+  }
+  /** Shows the other town again, if one was built. */
+  resume(): boolean {
+    if (this.guest) this.show(this.guest);
+    return this.guest !== null;
+  }
+  goHome(): void {
+    if (this.stage !== this.home.stage) this.show(this.home);
+  }
+
   toggle(speed?: number): void {
     const p = this.player;
     if (p.speed) p.play(0);
@@ -233,7 +282,7 @@ export class App {
     this.hover.hidden = true;
     this.box.classList.remove('placing');
     for (const [k, b] of this.nav) if (k === id) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-    const make = { flood: floodChapter, rewind: rewindChapter, catch: catchChapter, build: buildChapter, proof: proofChapter }[id];
+    const make = { flood: floodChapter, rewind: rewindChapter, catch: catchChapter, build: buildChapter, anywhere: anywhereChapter, proof: proofChapter }[id];
     const c = make(this);
     this.chapter = c;
     this.body.replaceChildren(...c.body);
@@ -263,8 +312,7 @@ export class App {
 
   // ---------------------------------------------------------------- pointer
 
-  private listen(): void {
-    const c = this.box.querySelector('canvas')!;
+  private listen(c: HTMLCanvasElement): void {
     let down = { x: 0, y: 0, t: 0 };
     c.addEventListener('pointerdown', (e) => { down = { x: e.offsetX, y: e.offsetY, t: performance.now() }; });
     c.addEventListener('pointerup', (e) => {
@@ -307,7 +355,7 @@ export class App {
   private place(): void {
     const near = this.stage.rig.view.dist;
     LABELS.forEach((l, i) => {
-      const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], show = p.ok && near < 11000 && near > 380 && p.x > 0 && p.x < this.box.clientWidth - 40;
+      const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > 0 && p.x < this.box.clientWidth - 40;
       e.style.opacity = show ? '1' : '0';
       if (show) e.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
     });

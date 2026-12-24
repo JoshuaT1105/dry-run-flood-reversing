@@ -1,7 +1,8 @@
 /** Main-thread side of the live model. */
 import type { TownFile } from '../data.ts';
 import type { GridFrame } from '../view/stage.ts';
-import type { FromWorker, PondBrief, PondWish, ToWorker } from './protocol.ts';
+import type { StormRecord } from '../../town/storms.ts';
+import type { FromWorker, MadeTown, PondBrief, PondWish, ToWorker } from './protocol.ts';
 
 export interface RunWatch {
   bed?: (z: Float32Array) => void;
@@ -18,7 +19,10 @@ export class Live {
   grid: GridFrame | null = null;
   ground: Float32Array | null = null;
   msPerChunk = 0;
-  private file: TownFile;
+  /** cells that belong to a stream, for drawing */
+  streams: Uint8Array | null = null;
+  private first: ToWorker;
+  private onSuggest: ((l: PondBrief[]) => void) | null = null;
   private worker: Worker | null = null;
   private ready: Promise<void> | null = null;
   private asks = new Map<number, (p: PondBrief | null) => void>();
@@ -28,8 +32,14 @@ export class Live {
   private onSites: ((l: PondBrief[]) => void) | null = null;
   private latest: Extract<FromWorker, { kind: 'frame' }> | null = null;
 
-  constructor(file: TownFile) {
-    this.file = file;
+  constructor(from: { file: TownFile } | { town: MadeTown }) {
+    this.first = 'file' in from ? { kind: 'init', file: from.file } : { kind: 'initMade', town: from.town };
+  }
+
+  /** Ends the model thread for good. */
+  close(): void {
+    this.worker?.terminate();
+    this.worker = null;
   }
 
   /** Starts the model thread the first time it is needed. */
@@ -50,12 +60,14 @@ export class Live {
           this.problem = m.problem;
           this.grid = m.grid;
           this.ground = m.ground;
+          this.streams = m.streams;
           this.msPerChunk = m.msPerChunk;
           ok();
         } else if (m.kind === 'probed') {
           this.asks.get(m.ask)?.(m.pond);
           this.asks.delete(m.ask);
         } else if (m.kind === 'sites') this.onSites?.(m.list);
+        else if (m.kind === 'suggested') this.onSuggest?.(m.list);
         else if (m.kind === 'failed') { if (this.problem === undefined) fail(m.why); else this.watch.failed?.(m.why); }
         else if (m.run !== this.run) return;
         else if (m.kind === 'bed') this.watch.bed?.(m.bed);
@@ -64,7 +76,7 @@ export class Live {
         else if (m.kind === 'progress') this.watch.progress?.(m.share);
         else if (m.kind === 'bucket') this.watch.bucket?.(m);
       };
-      this.send({ kind: 'init', file: this.file });
+      this.send(this.first);
     });
     return this.ready;
   }
@@ -85,11 +97,16 @@ export class Live {
     return new Promise((ok) => { this.onSites = ok; this.send({ kind: 'sites' }); });
   }
 
+  /** Dams the last backward run recommends for this much money. */
+  suggest(budget: number, have: string[]): Promise<PondBrief[]> {
+    return new Promise((ok) => { this.onSuggest = ok; this.send({ kind: 'suggest', budget, have }); });
+  }
+
   probe(x: number, y: number, height: number): Promise<PondBrief | null> {
     return new Promise((ok) => { this.asks.set(++this.n, ok); this.send({ kind: 'probe', ask: this.n, x, y, height }); });
   }
 
-  simulate(storm: string, scale: number, ponds: PondWish[], backwards: boolean, watch: RunWatch): void {
+  simulate(storm: string | StormRecord, scale: number, ponds: PondWish[], backwards: boolean, watch: RunWatch): void {
     this.watch = watch;
     this.latest = null;
     this.send({ kind: 'run', run: ++this.run, storm, scale, ponds, backwards });
@@ -103,7 +120,7 @@ export class Live {
 
   /** Rough seconds for a storm of so many minutes. */
   guess(minutes: number): number {
-    // About 1.5 chunks of 64 steps per storm minute on the 8 m grid.
-    return (minutes * 1.5 * this.msPerChunk) / 1000;
+    // About 2 chunks of 64 steps per storm minute on the 8 m grid.
+    return (minutes * 2 * this.msPerChunk) / 1000;
   }
 }

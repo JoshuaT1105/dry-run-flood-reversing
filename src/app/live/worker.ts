@@ -6,7 +6,7 @@ import { build, drainage, findSites, pipeFor, siteAt, type Pond, type Site } fro
 import { FloodGpu, type GridInput } from '../../solver/gpu.ts';
 import { damage } from '../../town/damage.ts';
 import { buildScene, CURVES, setRain, type Building, type Layers, type Scene } from '../../town/scene.ts';
-import { rainOf, readStorms, type StormRecord } from '../../town/storms.ts';
+import { evenStorm, rainOf, readStorms, type StormRecord } from '../../town/storms.ts';
 import { getBuildings, getBytes, type TownFile } from '../data.ts';
 import { FULL_DEPTH, HARM_HI, HARM_LO } from '../scales.ts';
 import type { FromWorker, PondBrief, ToWorker } from './protocol.ts';
@@ -40,9 +40,14 @@ async function init(file: TownFile): Promise<void> {
     rows: S.rows, cols: S.cols, res: S.res, z: Float32Array.from(wide(z), (v) => S.offset + S.scale * v),
     building: wide(building), surface, passage, water, watershed,
   };
-  rowsTotal = S.rows;
-  scene = buildScene(layers, buildings, file.surfaces, file.mainStreet);
   storms = readStorms(file.storms);
+  open(buildScene(layers, buildings, file.surfaces, file.mainStreet), S.rows, storms['2016']);
+}
+
+/** Starts the solver on a scene, checks that it runs here, and times it. */
+function open(made: Scene, rows: number, trial: StormRecord): void {
+  scene = made;
+  rowsTotal = rows;
   roads = Uint8Array.from(scene.surface, (v) => (v === 3 ? 1 : 0));
 
   const canvas = new OffscreenCanvas(4, 4);
@@ -52,10 +57,10 @@ async function init(file: TownFile): Promise<void> {
   if (gl && !problem) {
     try {
       gpu = new FloodGpu(gl, scene.nx, scene.ny, scene.dx, { alpha: 0.7 });
-      setRain(scene, rowsTotal, storms['2016']);
+      setRain(scene, rowsTotal, trial);
       gpu.setGrid(scene.grid);
       // Time a few hundred steps of the storm to tell the visitor how long a run will take.
-      gpu.start(rainOf(storms['2016']), 1e6);
+      gpu.start(rainOf(trial), 1e6);
       gpu.chunk();
       const t = performance.now();
       let n = 0;
@@ -69,7 +74,7 @@ async function init(file: TownFile): Promise<void> {
   post({
     kind: 'ready', problem, msPerChunk: speed,
     grid: { cols: scene.nx, rows: scene.ny, res: scene.dx, x0: scene.col0 * scene.dx, y1: (rowsTotal - scene.row0) * scene.dx },
-    ground: scene.ground.slice(),
+    ground: scene.ground.slice(), streams: scene.channel.slice(),
   });
 }
 
@@ -113,8 +118,42 @@ function sites(): PondBrief[] {
   });
 }
 
+/** Harm of a cubic metre of rain on each cell, $, from the last backward run. */
+let price: Float32Array | null = null;
+
+/**
+ * Quick choice of dams from the bucket map alone: water that passes a stream cell costs about what
+ * rain landing in that cell costs, so a dam there is worth its storage times that price. Dams that
+ * share a valley are counted against the same runoff.
+ */
+function suggest(budget: number, have: string[]): PondBrief[] {
+  if (!price) return [];
+  const all = findSites(scene, roads, scene.drain, 10, 40), taken = new Set<number>(), out: Pond[] = [];
+  const m2 = scene.dx * scene.dx, runoff = 0.06, caught = new Float32Array(price.length);
+  for (const id of have) { const p = ponds.get(id); if (p) for (const k of [...p.pool, ...p.dam]) taken.add(k); }
+  let left = budget;
+  for (;;) {
+    let best: Site | null = null, score = 0;
+    for (const q of all) {
+      if (q.cost > left || q.dam.some((k) => taken.has(k)) || q.pool.some((k) => taken.has(k))) continue;
+      const comes = Math.max(0, scene.drain.area[q.cell] * m2 * runoff - caught[q.cell]);
+      const v = (Math.min(q.volume, comes) * Math.max(price[q.cell], 0)) / q.cost;
+      if (v > score) { score = v; best = q; }
+    }
+    if (!best || score < 0.02) break;
+    const p: Pond = { ...best, cda: pipeFor(best, 0.25 * peakFlowGuess(best)) };
+    ponds.set(p.id, p);
+    out.push(p);
+    left -= p.cost;
+    for (const k of [...p.pool, ...p.dam]) taken.add(k);
+    for (let k = p.cell; k >= 0; k = scene.drain.down[k]) caught[k] += p.volume;
+    if (out.length >= 12) break;
+  }
+  return out.map(brief);
+}
+
 async function simulate(m: Extract<ToWorker, { kind: 'run' }>): Promise<void> {
-  const me = ++run, storm = storms[m.storm];
+  const me = ++run, storm = typeof m.storm === 'string' ? storms[m.storm] : m.storm;
   if (!gpu) { post({ kind: 'failed', run: m.run, why: 'The live model is not available on this device.' }); return; }
   setRain(scene, rowsTotal, storm);
   const chosen: Pond[] = [];
@@ -123,7 +162,7 @@ async function simulate(m: Extract<ToWorker, { kind: 'run' }>): Promise<void> {
     if (!p) { const s = siteAt(scene, scene.drain, w.cell, w.height, roads); if (s) p = { ...s, cda: 0 }; }
     if (p) chosen.push({ ...p, cda: w.cda ?? p.cda });
   }
-  const grid: GridInput = build(scene, scene.grid, chosen), tEnd = Math.min(storm.minutes, m.storm === '2016' ? 145 : 200) * 60;
+  const grid: GridInput = build(scene, scene.grid, chosen), tEnd = Math.min(storm.minutes, storm.id === '2016' ? 145 : storm.id === '2018' ? 200 : 1e4) * 60;
   gpu.setGrid(grid);
   gpu.start(rainOf(storm, m.scale), tEnd, m.backwards);
   const bed = scene.ground.slice();
@@ -145,7 +184,7 @@ async function simulate(m: Extract<ToWorker, { kind: 'run' }>): Promise<void> {
   const h = gpu.readState(), peak = new Float32Array(h.length / 4);
   for (let k = 0; k < peak.length; k++) peak[k] = h[4 * k + 1];
   const d = damage(scene, peak), bytes = Uint8Array.from(peak, depthByte);
-  post({ kind: 'done', run: m.run, usd: d.usd, share: d.share, peak: bytes, seconds: (performance.now() - started) / 1000 }, [d.share.buffer, bytes.buffer]);
+  post({ kind: 'done', run: m.run, usd: d.usd, buildings: d.share.reduce((q, v) => q + (v > 0.01 ? 1 : 0), 0), share: d.share, peak: bytes, seconds: (performance.now() - started) / 1000 }, [d.share.buffer, bytes.buffer]);
   if (!m.backwards) return;
 
   // Backwards.
@@ -162,6 +201,7 @@ async function simulate(m: Extract<ToWorker, { kind: 'run' }>): Promise<void> {
         map[k] = !scene.active[k] || !(v >= HARM_LO) ? 0 : Math.min(255, 1 + Math.round((254 * Math.log(v / HARM_LO)) / Math.log(HARM_HI / HARM_LO)));
       }
       gpu.releaseSweep();
+      price = Float32Array.from(s.value.rain, (v, k) => v / (((a * scene.grid.rainMap![k] + b * scene.grid.rainMapB![k]) * mm * cell) / 1000));
       post({ kind: 'bucket', run: m.run, map, seconds: (performance.now() - started) / 1000 }, [map.buffer]);
       return;
     }
@@ -179,6 +219,11 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   const fail = (err: unknown) => post({ kind: 'failed', run: 'run' in m ? m.run : 0, why: err instanceof Error ? err.message : String(err) });
   try {
     if (m.kind === 'init') init(m.file).catch(fail);
+    if (m.kind === 'initMade') {
+      storms = {};
+      open(buildScene(m.town.layers, m.town.buildings, m.town.surfaces, [], { infiltration: 1, lowerWidth: m.town.layers.res }), m.town.layers.rows, evenStorm(100, 120));
+    }
+    if (m.kind === 'suggest') post({ kind: 'suggested', list: suggest(m.budget, m.have) });
     if (m.kind === 'probe') post({ kind: 'probed', ask: m.ask, pond: probe(m.x, m.y, m.height) });
     if (m.kind === 'sites') post({ kind: 'sites', list: sites() });
     if (m.kind === 'run') simulate(m).catch(fail);

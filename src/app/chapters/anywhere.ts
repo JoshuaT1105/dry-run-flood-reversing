@@ -1,0 +1,186 @@
+/** Chapter 5: the same model on any town. The ground, buildings and roads are fetched when asked for. */
+import { evenStorm } from '../../town/storms.ts';
+import type { FromMaker, ToMaker } from '../anywhere/protocol.ts';
+import { SUN } from '../anywhere/paint.ts';
+import type { App, Chapter } from '../app.ts';
+import { getBytes } from '../data.ts';
+import { Live } from '../live/live.ts';
+import { h } from '../ui/dom.ts';
+import type { StageData } from '../view/stage.ts';
+import { bench, type Bench, type BenchPlace } from './bench.ts';
+
+const SIDE = 5120;
+interface Place { name: string; where: string; lat: number; lon: number }
+
+/** Steep towns with small streams, where this model says the most. */
+const TRY: Place[] = [
+  { name: 'Montpelier', where: 'Vermont, United States', lat: 44.2601, lon: -72.5754 },
+  { name: 'Manitou Springs', where: 'Colorado, United States', lat: 38.8597, lon: -104.9172 },
+  { name: 'Todmorden', where: 'England, United Kingdom', lat: 53.7136, lon: -2.0967 },
+  { name: 'Bad Münstereifel', where: 'Germany', lat: 50.5533, lon: 6.7661 },
+];
+
+let places: Place[] | null = null;
+async function loadPlaces(): Promise<Place[]> {
+  places ??= new TextDecoder().decode(await getBytes('places.gzb')).split('\n').map((l) => {
+    const [name, where, lat, lon] = l.split('\t');
+    return { name, where, lat: Number(lat), lon: Number(lon) };
+  });
+  return places;
+}
+
+/** Letters only, without accents, so that Munster finds Münster. */
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function search(all: Place[], text: string): Place[] {
+  const at = text.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (at && Math.abs(+at[1]) < 60 && Math.abs(+at[2]) <= 180) return [{ name: `${(+at[1]).toFixed(4)}, ${(+at[2]).toFixed(4)}`, where: 'map position', lat: +at[1], lon: +at[2] }];
+  const [first, ...rest] = plain(text).split(',').map((t) => t.trim());
+  if (first.length < 2) return [];
+  const starts: Place[] = [], holds: Place[] = [];
+  for (const p of all) {
+    const n = plain(p.name);
+    if (rest.some((r) => r && !plain(p.where).includes(r))) continue;
+    if (n.startsWith(first)) { starts.push(p); if (starts.length >= 7) break; } else if (holds.length < 7 && n.includes(first)) holds.push(p);
+  }
+  return [...starts, ...holds].slice(0, 7);
+}
+
+/** A square with rounded corners, 30 m inside the edge of the data. */
+function outline(): Float32Array {
+  const a = 40, b = SIDE - 40, R = 220, o: number[] = [];
+  const arc = (cx: number, cy: number, from: number) => { for (let i = 0; i <= 24; i++) { const t = ((from + (90 * i) / 24) * Math.PI) / 180; o.push(cx + R * Math.cos(t), cy + R * Math.sin(t)); } };
+  const line = (x0: number, y0: number, x1: number, y1: number) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 10); for (let i = 1; i < n; i++) o.push(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n); };
+  arc(b - R, a + R, 270); line(b, a + R, b, b - R);
+  arc(b - R, b - R, 0); line(b - R, b, a + R, b);
+  arc(a + R, b - R, 90); line(a, b - R, a, a + R);
+  arc(a + R, a + R, 180); line(a + R, a, b - R, a);
+  return Float32Array.from(o);
+}
+
+/** The town on the table, kept while the visitor looks at other chapters. */
+let guest: { place: Place; live: Live; kept: Pick<BenchPlace, 'dams' | 'bare'>; view: BenchPlace['view']; close: BenchPlace['close'] } | null = null;
+let mm = 100, hours = 2;
+
+export function anywhereChapter(app: App): Chapter {
+  let alive = true, worker: Worker | null = null, B: Bench | null = null;
+  app.player.play(0);
+  app.player.flood = app.player.stain = app.player.wave = null;
+  app.player.onTime = null;
+  app.bucket = null;
+  app.timeline.root.hidden = true;
+
+  const found = h('ul', { class: 'found', id: 'found', role: 'listbox', 'aria-label': 'Towns found', hidden: true });
+  const field = h('input', { type: 'search', id: 'town', placeholder: 'Town, country or latitude, longitude', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'found' });
+  const status = h('div', { role: 'status' }), bar = h('i'), progress = h('div', { class: 'run', hidden: true }, bar), below = h('div', {}), foot = h('div', { class: 'slot' });
+  let hits: Place[] = [], on = 0;
+  const showHits = () => {
+    found.hidden = !hits.length;
+    field.setAttribute('aria-expanded', String(!found.hidden));
+    found.replaceChildren(...hits.map((p, i) => h('li', { role: 'option', id: `hit-${i}`, 'aria-selected': i === on ? 'true' : 'false', onpointerdown: (e: Event) => { e.preventDefault(); void build(p); } }, h('b', {}, p.name), ` ${p.where}`)));
+    if (hits.length) field.setAttribute('aria-activedescendant', `hit-${on}`); else field.removeAttribute('aria-activedescendant');
+  };
+  field.addEventListener('focus', () => void loadPlaces());
+  field.addEventListener('input', async () => { const all = await loadPlaces(); hits = search(all, field.value); on = 0; showHits(); });
+  field.addEventListener('blur', () => { hits = []; showHits(); });
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (hits.length) { e.preventDefault(); on = (on + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; showHits(); } }
+    if (e.key === 'Enter' && hits[on]) void build(hits[on]);
+    if (e.key === 'Escape') { hits = []; showHits(); }
+  });
+
+  const slider = (id: string, name: string, min: number, max: number, step: number, value: number, text: (v: number) => string, set: (v: number) => void) => {
+    const out = h('output', {}, text(value)), i = h('input', { type: 'range', id, min, max, step, value });
+    i.addEventListener('input', () => { set(Number(i.value)); out.textContent = text(Number(i.value)); });
+    return h('div', { class: 'field' }, h('label', { for: id }, name, out), i);
+  };
+
+  const open = () => {
+    const G = guest!, stage = app.stage, g = G.live;
+    app.guestLive = () => g.tick();
+    B = bench(app, {
+      stage, live: g, ...G.kept, tallest: 5, view: G.view, close: G.close,
+      storm: () => ({ key: `${mm} ${hours}`, run: evenStorm(mm, hours * 60), scale: 1, minutes: hours * 60 + 60, start: null }),
+      streams: () => {
+        const bytes = Uint8Array.from(g.streams!, (v) => (v ? 64 : 0));
+        stage.setBed(g.grid!, g.ground!);
+        stage.setWater(g.grid!, bytes, bytes, 1, 1, 0);
+        stage.showWater(1);
+      },
+      controls: [
+        slider('mm', 'Rain', 20, 250, 5, mm, (v) => `${v} mm`, (v) => { mm = v; }),
+        slider('hours', 'Falling over', 1, 6, 1, hours, (v) => `${v} hour${v > 1 ? 's' : ''}`, (v) => { hours = v; }),
+        h('p', { class: 'small' }, 'Ellicott City got about 150 mm in two hours in 2016.'),
+      ],
+    });
+    below.replaceChildren(h('p', { class: 'small' }, `A 5 km square around ${G.place.name}, ${G.place.where}, in 10 m cells.`), ...B.parts);
+    foot.replaceChildren(B.go);
+  };
+
+  const build = async (p: Place) => {
+    hits = [];
+    showHits();
+    field.value = p.name;
+    B?.leave();
+    B = null;
+    below.replaceChildren();
+    foot.replaceChildren();
+    worker?.terminate();
+    progress.hidden = false;
+    bar.style.width = '0';
+    status.replaceChildren(h('p', { class: 'small' }, `Fetching the ground, buildings and roads of ${p.name}.`));
+    worker = new Worker(new URL('../anywhere/make.ts', import.meta.url), { type: 'module' });
+    const fail = (why: string) => { progress.hidden = true; status.replaceChildren(h('p', { class: 'note' }, `${p.name} could not be built. ${why}`)); };
+    worker.onerror = (e) => fail(e.message || 'The browser stopped the builder.');
+    worker.onmessage = async (e: MessageEvent<FromMaker>) => {
+      const m = e.data;
+      if (!alive) return;
+      if (m.kind === 'progress') { bar.style.width = `${Math.min(100, m.share * 100)}%`; status.replaceChildren(h('p', { class: 'small' }, `${m.text}.`)); return; }
+      worker?.terminate();
+      worker = null;
+      if (m.kind === 'failed') { fail(m.why); return; }
+      const L = m.layers, data: StageData = {
+        terrain: { cols: L.cols, rows: L.rows, res: L.res, x0: 0, y1: SIDE, z: L.z }, edge: outline(),
+        base: { frame: { file: '', x0: 0, y0: 0, x1: SIDE, y1: SIDE, px: 4 }, image: m.picture }, detail: null, buildings: m.buildings, sun: SUN,
+      };
+      guest?.live.close();
+      await app.enter(data, p.name);
+      if (!alive) return;
+      const view = { x: SIDE / 2, y: SIDE / 2, dist: 9200, yaw: 335, pitch: 42 };
+      guest = {
+        place: p, live: new Live({ town: { layers: L, buildings: m.buildings, surfaces: app.town.file.surfaces } }), kept: { dams: [], bare: new Map() },
+        view, close: { x: SIDE / 2, y: SIDE / 2, dist: 5200, yaw: 335, pitch: 38 },
+      };
+      progress.hidden = true;
+      status.replaceChildren(h('p', { class: 'small' }, `${m.places.toLocaleString('en-US')} buildings placed.`));
+      app.touched = false;
+      await app.stage.rig.fly(view, 0);
+      open();
+    };
+    worker.postMessage({ lat: p.lat, lon: p.lon } satisfies ToMaker);
+  };
+
+  if (guest && app.resume()) { field.value = guest.place.name; queueMicrotask(open); }
+
+  return {
+    body: [
+      h('h2', {}, 'Now try your own town.'),
+      h('p', {}, 'Dry Run can build a model of almost any town from open maps, in this browser, and run a storm over it forwards and backwards.'),
+      h('div', { class: 'field' }, h('label', { for: 'town' }, 'Where'), h('div', { class: 'combo' }, field, found)),
+      h('p', { class: 'small' }, 'Or try ', ...TRY.flatMap((p, i) => [i ? (i === TRY.length - 1 ? ' or ' : ', ') : '', h('button', { type: 'button', class: 'link', onclick: () => void build(p) }, p.name)]), '.'),
+      status, progress, below,
+      h('details', {}, h('summary', {}, 'How far to trust it'),
+        h('p', { class: 'small' }, 'This is a first look, not a flood map. Outside Ellicott City nothing has been checked against a real flood. The ground can be a metre or more off, coarse in some countries, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
+        h('p', { class: 'small' }, 'Your search stays on this computer. Only the map tiles for the square are requested, from Overture Maps and the AWS open data archive.')),
+    ],
+    foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],
+    leave: () => {
+      alive = false;
+      worker?.terminate();
+      B?.leave();
+      app.guestLive = null;
+      app.goHome();
+      app.timeline.root.hidden = false;
+    },
+  };
+}

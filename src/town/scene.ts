@@ -256,6 +256,11 @@ export function buildScene(
 
 /** Spreads a storm's two coarse rain maps over the scene, bilinearly. */
 export function setRain(s: Scene, rows: number, maps: StormMaps): void {
+  if (!maps.x.length) { // the same rain everywhere
+    s.grid.rainMap = new Float32Array(s.nx * s.ny).fill(1);
+    s.grid.rainMapB = new Float32Array(s.nx * s.ny);
+    return;
+  }
   const { x: xs, y: ys } = maps, step = xs[1] - xs[0], w = xs.length;
   const spread = (a: number[]) => {
     const o = new Float32Array(s.nx * s.ny);
