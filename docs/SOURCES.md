@@ -89,6 +89,10 @@ anywhere is the two together in a browser, priced in dollars for every cell of a
   [2025](https://www.sciencedirect.com/science/article/abs/pii/S0309170825000922) added rain.
   [DiffSWE2d](https://arxiv.org/abs/2609.11426), [Hydrograd](https://arxiv.org/abs/2611.11540) and
   [Inunda](https://arxiv.org/abs/2607.09614) are recent ones outside the browser.
+- **Backward runs that run away.** [Lea, Allen and Haine 2000](https://doi.org/10.3402/tellusa.v52i5.12283) showed with a
+  small climate model that where small changes grow, the exact backward run gives answers far too big. Ours did the same on
+  steep streets. The limiter we use against it is our own. We did not search widely for others like it, so we do not say it
+  is new.
 - **Flood models in a browser.** [Deluge](https://github.com/rkottomt/deluge-flood-sim) (which has an Ellicott City
   scene), [HydroSim Web](https://github.com/Yoy0o/hydrosim-web), [Flood a Street](https://github.com/dylandchand/flood-a-street),
   [WebFlood](https://github.com/aeplay/WebFlood) from 2015 and others.

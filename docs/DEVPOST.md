@@ -108,8 +108,8 @@ county should have done.
 - **Exact was not good enough.** Our first fine map priced some patches of hillside at thousands of dollars a bucket. The
   derivative had passed every test we had, and it was useless: ripples in fast water grow and then stop, but the backward run only
   sees them grow. We found it by running the whole storm again with a little more rain on one hillside. So we gave
-  the backward run a limiter, as flood models have going forward: a price must stay between the lowest and the highest
-  price around it one step later. ⟨BLOCKS⟩
+  the backward run a limiter, as flood models have going forward: a price must stay close to the prices around it one
+  step later. ⟨BLOCKS⟩
 - **Cell size matters more than we expected.** The same storm does $16.6 million of damage on 8 m cells and $25.2 million
   on 4 m cells. We search on the coarse grid and check on the fine one, and we say which is which.
 ⟨RULES⟩

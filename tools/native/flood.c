@@ -366,6 +366,7 @@ int main(int ac, char **av) {
                 for (int i = lo[j]; i < hi[j]; i++) {
                   float mn = fminf(fminf(fminf(L_[0][i], L_[1][i]), L_[2][i]), fminf(L_[3][i], L_[4][i]));
                   float mx = fmaxf(fmaxf(fmaxf(H_[0][i], H_[1][i]), H_[2][i]), fmaxf(H_[3][i], H_[4][i]));
+                  float slack = 0.1f * (mx - mn); mn -= slack; mx += slack;
                   float c1 = kin * fmaxf(ux[i], 0), c2 = kin * fmaxf(-ux[i - 1], 0) * (i > 0), c3 = kin * fmaxf(uy[i], 0), c4 = kin * fmaxf(-uyB[i], 0);
                   float sum = fmaxf(c1 + c2 + c3 + c4, 1);
                   float mix = A_[i] + (c1 * (A_[i + 1] - A_[i]) + c2 * (A_[i - 1] - A_[i]) + c3 * (AT_[i] - A_[i]) + c4 * (AB_[i] - A_[i])) / sum;

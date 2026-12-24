@@ -324,6 +324,9 @@ void main() {
       lo = min(lo, e);
       hi = max(hi, e);
     }
+    float slack = 0.1 * (hi - lo);
+    lo -= slack;
+    hi += slack;
     vec4 u = AT(tQ, p);
     vec4 out4 = 5.0 / 3.0 * uDt / uDx * max(vec4(R ? u.z : 0.0, L ? -AT(tQ, p - X).z : 0.0, T ? u.w : 0.0, B ? -AT(tQ, p - Y).w : 0.0), 0.0);
     vec4 to = vec4(R ? AT(tM, p + X).z : a, L ? AT(tM, p - X).z : a, T ? AT(tM, p + Y).z : a, B ? AT(tM, p - Y).z : a) - a;

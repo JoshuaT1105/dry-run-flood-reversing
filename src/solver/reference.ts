@@ -280,11 +280,13 @@ function forEachFace(t: Terrain, s: State, fn: FaceFn): void {
 
 /**
  * Limiter for the backward run. Water moves less than one cell in a step, so its price should be some mix
- * of the prices around it one step later. Where the exact step gives a price outside the lowest and the
+ * of the prices around it one step later. Where the exact step gives a price far outside the lowest and the
  * highest found within two cells, it is blended with a plain mix that cannot leave them (the price where
- * the water flows to), just enough to come back inside. The prices of momentum on the faces of that cell
- * are scaled down by the same share. So a price rises only where a damaged wall adds to it, never by itself.
+ * the water flows to), just enough to come back. The prices of momentum on the faces of that cell are
+ * scaled down by the same share. SLACK is how far outside is too far, as a share of the range: waves do
+ * carry prices a little past it, and stopping that costs more accuracy than it gains.
  */
+const SLACK = 0.1;
 export function limitPrices(before: State, later: Float64Array, s: State, nx: number, ny: number, dtdx: number): void {
   const keep = new Float64Array(nx * ny).fill(1), kin = (5 / 3) * dtdx; // a flood wave runs at 5/3 of the water's speed
   for (let j = 0; j < ny; j++)
@@ -296,6 +298,9 @@ export function limitPrices(before: State, later: Float64Array, s: State, nx: nu
           lo = Math.min(lo, later[r * nx + c]);
           hi = Math.max(hi, later[r * nx + c]);
         }
+      const slack = SLACK * (hi - lo);
+      lo -= slack;
+      hi += slack;
       const out = [ // [cell the water flows to, share that gets there]
         [k + 1, i < nx - 1 ? s.ux[k] : 0], [k - 1, i > 0 ? -s.ux[k - 1] : 0],
         [k + nx, j < ny - 1 ? s.uy[k] : 0], [k - nx, j > 0 ? -s.uy[k - nx] : 0],
