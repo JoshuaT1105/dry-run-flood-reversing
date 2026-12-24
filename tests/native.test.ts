@@ -1,0 +1,41 @@
+import { expect, it } from 'vitest';
+import { CURVE_N } from '../src/solver/glsl.ts';
+import { gradient, type Damage } from '../src/solver/reference.ts';
+import { runNative } from '../tools/native.ts';
+import { town } from './scenes.ts';
+
+const rel = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+  let n = 0, d = 0;
+  for (let k = 0; k < b.length; k++) { n += (a[k] - b[k]) ** 2; d += b[k] ** 2; }
+  return Math.sqrt(n / d);
+};
+
+it('native solver and its reverse sweep match the double-precision reference', () => {
+  const { t, dmg } = town(48, 32);
+  const m = t.nx * t.ny, step = 0.15;
+  const home = Array.from({ length: CURVE_N }, (_, i) => 1 - Math.exp(-0.9 * (i * step) ** 2));
+  const weight = new Float32Array(2 * m);
+  dmg.weight.forEach((w, k) => (weight[2 * k] = w));
+  const rain = Array.from({ length: 12 }, (_, i) => (i < 9 ? 90 + 30 * Math.sin(i) : 0) / 3.6e6);
+  const r = runNative({
+    nx: t.nx, ny: t.ny, dx: t.dx, rain, rainStep: 60, tEnd: 720, gradient: true, alpha: 0.4, curves: { home, business: home, step },
+    grid: { z: Float32Array.from(t.z), n: Float32Array.from(t.n), f: Float32Array.from(t.f), outlet: t.outlet, links: t.links, weight },
+  });
+  const datum = Math.min(...Float32Array.from(t.z));
+  const F = (a: Float64Array, o = 0) => Float64Array.from(a, (v) => Math.fround(Math.fround(v) - o));
+  const T = { ...t, z: F(t.z, datum), n: F(t.n), f: F(t.f), links: t.links!.map((l) => ({ ...l, za: l.za - datum, zb: l.zb - datum })) };
+  const dts = [...r.dts].flatMap((d) => Array(64).fill(d) as number[]);
+  let c = 0;
+  const mid = dts.map((d) => { const v = c + d / 2; c += d; return v; });
+  const at = (h: number) => { const x = Math.min(h / step, CURVE_N - 1.0001), i = Math.floor(x); return [i, x - i]; };
+  const D: Damage = {
+    weight: dmg.weight,
+    frac: (h) => { const [i, f] = at(h); return home[i] + (home[i + 1] - home[i]) * f; },
+    dfrac: (h) => { const [i] = at(h); return (home[i + 1] - home[i]) / step; },
+  };
+  const ref = gradient(T, { dt: dts[0], dts, steps: dts.length, rain: (i) => rain[Math.floor(mid[i] / 60)] ?? 0 }, D);
+  expect(Math.abs(r.J / ref.J - 1)).toBeLessThan(1e-4);
+  expect(rel(r.hMax, ref.run.hMax)).toBeLessThan(1e-4);
+  expect(rel(r.maps.source, ref.grad.source)).toBeLessThan(1e-3);
+  expect(rel(r.maps.rain, ref.grad.rain)).toBeLessThan(1e-3);
+});
