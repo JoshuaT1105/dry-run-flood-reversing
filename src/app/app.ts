@@ -118,6 +118,11 @@ export class App {
   private where = h('span', { class: 'place' }, HOME);
   private chapter: Chapter | null = null;
   private pins: HTMLElement[] = [];
+  private widths: number[] = [];
+  private views!: HTMLElement;
+  /** where the buttons over the map are: left, top, right, bottom */
+  private controls: [number, number, number, number] = [0, 0, 0, 0];
+  private places = 0;
   private labels = LABELS.map((l) => h('span', { class: l.water ? 'water' : '' }, l.text));
   readonly hover = h('div', { class: 'hover', hidden: true });
   step: StepId = 'flood';
@@ -175,7 +180,7 @@ export class App {
       return b;
     };
     const rig = () => this.stage.rig, near = (k: number) => void rig().fly({ dist: Math.min(Math.max(rig().view.dist * k, 200), 13000) }, 0.5), turn = (a: number) => void rig().fly({ yaw: rig().view.yaw + a }, 0.6);
-    const views = h('div', { class: 'views' },
+    const views = this.views = h('div', { class: 'views' },
       act('Turn left', 'M4 12a8 8 0 1 1 2.6 5.900M4 12l-2.500-3.500M4 12l4-1.800', () => turn(-30)),
       act('Turn right', 'M20 12a8 8 0 1 0-2.600 5.900M20 12l2.500-3.500M20 12l-4-1.800', () => turn(30)),
       act('Closer', 'M12 5v14M5 12h14', () => near(0.7)),
@@ -449,13 +454,18 @@ export class App {
     // Dams are small beside a whole valley, so each wears a pin with its place in the building order.
     const want = this.stage.pins;
     while (this.pins.length < want.length) { const e = h('span', { class: 'pin' }, String(this.pins.length + 1)); this.pins.push(e); this.labels[0].parentElement!.append(e); }
+    // Names that would lie over a pin, a button or a name before them are left out.
+    if (this.places++ % 60 === 0) this.controls = [this.views.offsetLeft, 0, this.views.offsetLeft + this.views.offsetWidth, this.views.offsetTop + this.views.offsetHeight];
+    const taken = [this.controls];
     this.pins.forEach((e, i) => {
       const p = i < want.length ? this.stage.project(want[i][0], want[i][1], 14) : null, show = !!p?.ok && near < 14000 && near > 250;
       e.style.opacity = show ? '1' : '0';
-      if (show) e.style.transform = `translate(${p!.x.toFixed(1)}px, ${p!.y.toFixed(1)}px) translate(-50%, -100%)`;
+      if (show) { e.style.transform = `translate(${p!.x.toFixed(1)}px, ${p!.y.toFixed(1)}px) translate(-50%, -100%)`; taken.push([p!.x - 12, p!.y - 34, p!.x + 12, p!.y]); }
     });
     LABELS.forEach((l, i) => {
-      const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > 0 && p.x < this.box.clientWidth - 40;
+      const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], w = (this.widths[i] ||= e.offsetWidth) / 2 + 3, spot: [number, number, number, number] = [p.x - w, p.y - 18, p.x + w, p.y];
+      const show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > 0 && p.x < this.box.clientWidth - 40 && !taken.some((q) => q[0] < spot[2] && q[2] > spot[0] && q[1] < spot[3] && q[3] > spot[1]);
+      if (show) taken.push(spot);
       e.style.opacity = show ? '1' : '0';
       if (show) e.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
     });
