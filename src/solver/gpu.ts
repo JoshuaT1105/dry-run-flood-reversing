@@ -38,9 +38,13 @@ export interface GridInput {
   links?: GpuLink[];
   /** dollars at stake per cell, interleaved [homes, businesses] */
   weight?: Float32Array;
-  /** local rain relative to the storm's rate (default 1 everywhere) */
+  /** rain falls as rate a(t) x map A + rate b(t) x map B (default: A = 1, B = 0) */
   rainMap?: Float32Array;
+  rainMapB?: Float32Array;
 }
+
+/** Rain rate in m/s at time t (s); a pair when the storm has two rain maps. */
+export type Rain = (t: number) => number | readonly [number, number];
 
 export interface Curves {
   /** fraction of value lost at depth i*step above ground */
@@ -115,7 +119,7 @@ export class FloodGpu {
   private pyramid: { tex: Tex; w: number; h: number }[] = [];
   private blocks: Slot[] = [];
   private pool: Slot[] = [];
-  private rain: (t: number) => number = () => 0;
+  private rain: Rain = () => 0;
   private tEnd = 0;
   private recording = false;
   private init: Float32Array | null = null;
@@ -177,12 +181,13 @@ export class FloodGpu {
       w[4 * k] = g.weight?.[2 * k] ?? 0;
       w[4 * k + 1] = g.weight?.[2 * k + 1] ?? 0;
       w[4 * k + 2] = g.rainMap?.[k] ?? 1;
+      w[4 * k + 3] = g.rainMapB?.[k] ?? 0;
     }
     this.W = this.upload(this.W, gl.RGBA32F, gl.RGBA, w);
   }
 
   /** Back to dry ground (or a given depth) with a new storm. */
-  start(rain: (t: number) => number, tEnd: number, record = false, depth?: Float32Array): void {
+  start(rain: Rain, tEnd: number, record = false, depth?: Float32Array): void {
     const gl = this.gl, m = this.nx * this.ny;
     this.rain = rain;
     this.tEnd = tEnd;
@@ -264,7 +269,7 @@ export class FloodGpu {
       this.bind(hp, 'tQ', 2, this.Q[d].t);
       this.bind(hp, 'tL', 3, this.L);
       this.bind(hp, 'tW', 4, this.W);
-      gl.uniform1f(hp.u.uRain, this.rain(this.time + (i + 0.5) * dt));
+      this.setRain(hp, this.time + (i + 0.5) * dt);
       gl.uniform1f(hp.u.uStep, this.steps + i + 1);
       this.draw(this.H[d].fb);
       this.cur = d;
@@ -415,7 +420,7 @@ export class FloodGpu {
           this.bind(pg, 'tAcc', 9, acc[x].t);
           this.bind(pg, 'tL', 10, this.L);
           this.bind(pg, 'tW', 11, this.W);
-          gl.uniform1f(pg.u.uRain, this.rainAt(s));
+          this.setRain(pg, this.midTime(s));
           this.draw(fbGather[1 - x]);
           x = 1 - x;
         }
@@ -449,7 +454,14 @@ export class FloodGpu {
   }
 
   /** Rain rate used at a given step of the recorded run. */
-  private rainAt(s: number): number {
+  private setRain(p: Prog, t: number): void {
+    const r = this.rain(t);
+    if (typeof r === 'number') this.gl.uniform2f(p.u.uRain, r, 0);
+    else this.gl.uniform2f(p.u.uRain, r[0], r[1]);
+  }
+
+  /** Storm time at the middle of step s of the finished run. */
+  private midTime(s: number): number {
     const c = Math.floor(s / CHUNK);
     let t = 0;
     if (this.starts.length !== this.dts.length) {
@@ -459,13 +471,13 @@ export class FloodGpu {
         t += d * CHUNK;
       }
     }
-    return this.rain(this.starts[c] + (s - c * CHUNK + 0.5) * this.dts[c]);
+    return this.starts[c] + (s - c * CHUNK + 0.5) * this.dts[c];
   }
   private starts: number[] = [];
 
   /** Forward step between slim states, used when replaying the run backwards in blocks. */
   private slim(from: Slot, to: Slot, s: number): void {
-    const gl = this.gl, dt = this.dts[Math.floor(s / CHUNK)];
+    const dt = this.dts[Math.floor(s / CHUNK)];
     const q = this.use('q', Q_FS), h = this.use('hSlim', hFs(false));
     this.common(q, dt);
     this.bind(q, 'tH', 1, from.h);
@@ -476,7 +488,7 @@ export class FloodGpu {
     this.bind(h, 'tQ', 2, to.q);
     this.bind(h, 'tL', 3, this.L);
     this.bind(h, 'tW', 4, this.W);
-    gl.uniform1f(h.u.uRain, this.rainAt(s));
+    this.setRain(h, this.midTime(s));
     this.draw(to.fbH);
   }
 

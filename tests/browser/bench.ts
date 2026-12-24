@@ -23,10 +23,12 @@ function compare() {
   const gpu = new FloodGpu(gl, t.nx, t.ny, t.dx, { alpha: 0.4 });
   const weight = new Float32Array(2 * m);
   dmg.weight.forEach((w, k) => (weight[2 * k] = w));
-  const grid: GridInput = { z: Float32Array.from(t.z), n: Float32Array.from(t.n), f: Float32Array.from(t.f), outlet: t.outlet, links: t.links, weight };
+  const grid: GridInput = { z: Float32Array.from(t.z), n: Float32Array.from(t.n), f: Float32Array.from(t.f), outlet: t.outlet, links: t.links, weight,
+    rainMap: Float32Array.from({ length: m }, (_, k) => 0.7 + (0.6 * (k % t.nx)) / t.nx), rainMapB: Float32Array.from({ length: m }, (_, k) => 1.2 - (0.5 * k) / m) };
   gpu.setGrid(grid);
   const rain = (time: number) => (time < 560 ? 90 * (1 + 0.5 * Math.sin(time / 72)) : 0) / 3.6e6;
-  gpu.start(rain, 720, true);
+  const rainB = (time: number) => (time < 660 ? (30 * time) / 660 : 0) / 3.6e6;
+  gpu.start((s) => [rain(s), rainB(s)], 720, true);
   while (gpu.chunk());
   const st = gpu.readState();
   const it = gpu.gradient({ home, business: home, step });
@@ -37,11 +39,12 @@ function compare() {
   // the reference uses the same float32 inputs and the same time steps
   const datum = Math.min(...grid.z);
   const T = { ...t, z: Float64Array.from(grid.z, (v) => Math.fround(v - datum)), n: Float64Array.from(grid.n), f: Float64Array.from(grid.f),
+    rainMap: Float64Array.from(grid.rainMap!), rainMapB: Float64Array.from(grid.rainMapB!),
     links: t.links!.map((l) => ({ ...l, za: l.za - datum, zb: l.zb - datum })) };
   const dts = gpu.dts.flatMap((d) => Array(64).fill(d) as number[]);
   let acc = 0;
   const starts = dts.map((d) => { const a = acc; acc += d; return a; });
-  const storm: Storm = { dt: dts[0], steps: dts.length, rain: (i) => rain(starts[i] + 0.5 * dts[i]), dts };
+  const storm: Storm = { dt: dts[0], steps: dts.length, rain: (i) => rain(starts[i] + 0.5 * dts[i]), rainB: (i) => rainB(starts[i] + 0.5 * dts[i]), dts };
   const ref = gradient(T, storm, dmg);
   const err = (a: ArrayLike<number>, stride: number, off: number, b: ArrayLike<number>) => {
     let num = 0, den = 0, mx = 0;

@@ -1,0 +1,189 @@
+/**
+ * Dry ponds: an earth dam across a valley with a pipe at the bottom. Small floods pass through the
+ * pipe; big ones back up behind the dam and drain away afterwards; anything beyond that flows over
+ * the crest. This file finds every place the terrain allows one, prices it, and estimates what it
+ * would save from a single backward run of the flood model.
+ */
+import type { GridInput, GpuLink } from '../solver/gpu.ts';
+import { drainage, type Drainage } from '../town/drainage.ts';
+import type { Scene } from '../town/scene.ts';
+
+export interface Pond {
+  id: string;
+  /** stream cell the dam stands on */
+  cell: number;
+  /** cells raised to the crest */
+  dam: number[];
+  crest: number;
+  height: number;
+  /** cells that can hold water */
+  pool: number[];
+  volume: number;
+  /** stream cells just above and below the dam, joined by the pipe */
+  up: number;
+  below: number;
+  /** pipe opening, m2 (with discharge coefficient) */
+  cda: number;
+  /** upstream area, hectares */
+  hectares: number;
+  cost: number;
+}
+
+/** Everything about a site that does not depend on the pipe. */
+export type Site = Omit<Pond, 'cda'> & { faces: [number, number][]; stage: { z: number[]; v: number[] } };
+
+export const G2 = 2 * 9.81;
+const MAX_LINE = 200, MAX_POOL_M2 = 60000;
+
+/**
+ * Cost in 2026 dollars. Storage at $330/m3, in line with Ellicott City's finished ponds ($284 to
+ * $339/m3), plus the earth in the dam at $75/m3 (Maryland contract prices for fill).
+ */
+export const STORAGE_USD = 330, FILL_USD = 75;
+
+export function pondCost(volume: number, dam: number[], z: ArrayLike<number>, crest: number, dx: number): number {
+  let fill = 0;
+  for (const k of dam) {
+    const h = Math.max(crest - z[k], 0);
+    fill += dx * h * (4 + 2.5 * h); // 4 m wide top, sides 1 in 2.5
+  }
+  return volume * STORAGE_USD + fill * FILL_USD;
+}
+
+const DIRS: [number, number][] = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+/** Tries to build a dam of the given height at stream cell k; null if the ground does not allow it. */
+export function siteAt(s: Scene, d: Drainage, k: number, height: number, roads: Uint8Array): Site | null {
+  const { nx, ny, dx, ground: z, building, active } = s;
+  // Direction of flow over a few cells either side.
+  let b = k, a = k;
+  for (let i = 0; i < 4 && d.down[b] >= 0; i++) b = d.down[b];
+  const upstreamOf = (c: number) => {
+    let best = -1;
+    for (const q of [c - 1, c + 1, c - nx, c + nx]) if (d.down[q] === c && (best < 0 || d.area[q] > d.area[best])) best = q;
+    return best;
+  };
+  for (let i = 0; i < 4; i++) { const u = upstreamOf(a); if (u < 0) return null; a = u; }
+  const fx = (b % nx) - (a % nx), fy = Math.floor(b / nx) - Math.floor(a / nx), fl = Math.hypot(fx, fy) || 1;
+  const crest = z[k] + height;
+  let dam: number[] | null = null;
+  for (const [ex, ey] of DIRS) {
+    const el = Math.hypot(ex, ey);
+    if (Math.abs((ex * fx + ey * fy) / (el * fl)) > 0.72) continue;
+    const line = [k];
+    let ok = true;
+    for (const sgn of [1, -1]) {
+      for (let i = 1; ; i++) {
+        const x = (k % nx) + sgn * i * ex, y = Math.floor(k / nx) + sgn * i * ey;
+        if (x < 1 || y < 1 || x >= nx - 1 || y >= ny - 1 || !active[y * nx + x] || i * el * dx > MAX_LINE) { ok = false; break; }
+        const q = y * nx + x;
+        if (z[q] >= crest) break;
+        line.push(q);
+      }
+      if (!ok) break;
+    }
+    if (ok && line.length * el * dx <= MAX_LINE && (!dam || line.length * el < dam.length)) dam = line;
+  }
+  if (!dam) return null;
+  const inDam = new Set(dam);
+  if (dam.some((c) => building[c] || roads[c])) return null;
+  // The pool: everything below the crest that connects to the stream above the dam.
+  let up = upstreamOf(k);
+  while (up >= 0 && inDam.has(up)) up = upstreamOf(up);
+  let below = d.down[k];
+  while (below >= 0 && inDam.has(below)) below = d.down[below];
+  if (up < 0 || below < 0) return null;
+  const pool = [up], seen = new Set([up]);
+  let roadCells = 0;
+  for (let i = 0; i < pool.length; i++) {
+    const c = pool[i];
+    if (c === below || !active[c] || building[c] || pool.length * dx * dx > MAX_POOL_M2) return null;
+    if (roads[c] && ++roadCells > 3) return null;
+    for (const q of [c - 1, c + 1, c - nx, c + nx]) if (!seen.has(q) && !inDam.has(q) && z[q] < crest) { seen.add(q); pool.push(q); }
+  }
+  const zs = pool.map((c) => z[c]).sort((p, q) => p - q);
+  const stage = { z: [] as number[], v: [] as number[] };
+  for (let i = 0; i <= 24; i++) {
+    const level = z[k] + (height * i) / 24;
+    let v = 0;
+    for (const g of zs) { if (g >= level) break; v += level - g; }
+    stage.z.push(level);
+    stage.v.push(v * dx * dx);
+  }
+  const volume = stage.v[24];
+  const faces: [number, number][] = [];
+  for (const c of dam) for (const q of [c - 1, c + 1, c - nx, c + nx]) if (seen.has(q)) faces.push([q, c]);
+  return {
+    id: `${k}:${height}`, cell: k, dam, crest, height, pool, volume, up, below, faces, stage,
+    hectares: (d.area[k] * dx * dx) / 1e4, cost: pondCost(volume, dam, z, crest, dx),
+  };
+}
+
+/** Every workable dam site on streams draining at least `minHa`, sampled along the channel. */
+export function findSites(s: Scene, roads: Uint8Array, d: Drainage, minHa = 15, spacing = 40, heights = [3, 4, 5, 6, 7]): Site[] {
+  const found: Site[] = [], gap = Math.max(1, Math.round(spacing / s.dx)), min = (minHa * 1e4) / (s.dx * s.dx);
+  const step = new Int32Array(s.nx * s.ny); // cells from the outlet, for even spacing
+  for (const k of d.order) {
+    if (d.down[k] >= 0) step[k] = step[d.down[k]] + 1;
+    if (!s.active[k] || d.area[k] < min || step[k] % gap) continue;
+    for (const h of heights) {
+      const site = siteAt(s, d, k, h, roads);
+      if (site && site.volume >= 1500) found.push(site);
+    }
+  }
+  return found;
+}
+
+/** Water level for a stored volume, from the stage table. */
+function levelOf(st: Site['stage'], v: number): number {
+  if (v >= st.v[24]) return st.z[24];
+  let i = 0;
+  while (st.v[i + 1] <= v) i++;
+  return st.z[i] + ((st.z[i + 1] - st.z[i]) * (v - st.v[i])) / Math.max(st.v[i + 1] - st.v[i], 1e-9);
+}
+
+/**
+ * Sends a recorded inflow through the pond and returns the flow taken out of the stream (+) or
+ * given back (-) in each interval, m3/s.
+ */
+export function route(site: Site, cda: number, inflow: ArrayLike<number>, dts: ArrayLike<number>): Float64Array {
+  const cut = new Float64Array(inflow.length), full = site.volume, bed = site.stage.z[0];
+  let v = 0;
+  for (let i = 0; i < inflow.length; i++) {
+    const n = Math.max(1, Math.ceil(dts[i] / 10)), dt = dts[i] / n;
+    let out = 0;
+    for (let j = 0; j < n; j++) {
+      const head = levelOf(site.stage, v) - bed;
+      let q = Math.min(cda * Math.sqrt(G2 * Math.max(head, 0)), v / dt + Math.max(inflow[i], 0));
+      v += (Math.max(inflow[i], 0) - q) * dt;
+      if (v > full) { q += (v - full) / dt; v = full; }
+      out += q / n;
+    }
+    cut[i] = Math.max(inflow[i], 0) - out;
+  }
+  return cut;
+}
+
+/** First-order saving in dollars: harm of each cubic metre at the site x flow taken out, summed over the storm. */
+export function estimate(cut: ArrayLike<number>, harmPerM3: ArrayLike<number>, dts: ArrayLike<number>): number {
+  let b = 0;
+  for (let i = 0; i < cut.length; i++) b += cut[i] * harmPerM3[i] * dts[i];
+  return b;
+}
+
+/** Pipe sizes tried at each site, as shares of the peak inflow passed when the pond is full. */
+export const PIPE_SHARES = [0.1, 0.2, 0.3, 0.45, 0.6, 0.75];
+
+export const pipeFor = (site: Site, passes: number) => passes / Math.sqrt(G2 * site.height);
+
+/** The ground, roughness and links with the ponds built. */
+export function build(s: Scene, base: GridInput, ponds: Pond[]): GridInput {
+  const z = base.z.slice(), f = base.f.slice(), links: GpuLink[] = [...(base.links ?? [])];
+  for (const p of ponds) {
+    for (const k of p.dam) { z[k] = Math.max(z[k], p.crest); f[k] = 0; }
+    links.push({ a: p.up, b: p.below, cda: p.cda, za: s.ground[p.up], zb: s.ground[p.below] });
+  }
+  return { ...base, z, f, links };
+}
+
+export { drainage };

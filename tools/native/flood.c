@@ -19,7 +19,7 @@
 #define CN 33
 
 typedef struct {
-  int32_t magic, nx, ny, nlinks, nrain, gradient, nprobe, nsnap;
+  int32_t magic, nx, ny, nlinks, nrain, gradient, nprobe, nsnap, nsec, nface;
   float dx, tEnd, theta, frMax, hEps, alpha, dtMax, curveStep, rainStep, adv;
 } Head;
 typedef struct { int32_t a, b; float cda, za, zb; } Link;
@@ -27,8 +27,10 @@ typedef struct { float *h, *qx, *qy, *ux, *uy; } St;
 
 static Head H;
 static int nx, ny, m;
-static float *z, *nm, *f, *wr, *wb, *rm, *rainT, curveR[CN], curveB[CN];
+static float *z, *nm, *f, *wr, *wb, *rm, *rmB, *rainT, curveR[CN], curveB[CN];
 static uint8_t *out_;
+static int *lo, *hi; /* live range of each row (with its neighbours), so dry land outside the catchment costs nothing */
+static int32_t *sec, *face_; /* gauging lines: first entry of each in face_; face_ = cell * 4 + axis * 2 + (1 if reversed) */
 static Link *L;
 static float *fx, *fy; /* face Manning n, squared */
 
@@ -42,9 +44,12 @@ static float *alloc(size_t n) {
 static float *arr(void) { return alloc(m + 2 * nx + 64) + nx; }
 static St mk(void) { St s = {arr(), arr(), arr(), arr(), arr()}; return s; }
 
-static float rainAt(float t) {
-  int i = (int)(t / H.rainStep);
-  return i >= 0 && i < H.nrain ? rainT[i] : 0;
+/* the storm: rate a(t) x map rm + rate b(t) x map rmB, table of pairs (a, b) */
+typedef struct { float a, b; } Rn;
+static Rn rainAt(float t) {
+  int i = (int)(t / H.rainStep); Rn r = {0, 0};
+  if (i >= 0 && i < H.nrain) { r.a = rainT[2 * i]; r.b = rainT[2 * i + 1]; }
+  return r;
 }
 
 /* cube root the compiler can vectorise (bit trick plus three Newton steps) */
@@ -106,7 +111,7 @@ static void linkOut(float zo, float ho, float zp, float hp, float cda, float io,
 }
 
 /* one forward step; hm/tm/qm (peak tracking) may be NULL */
-static void step(St a, St b, float dt, float rain, float *hm, float *tm, float *qm, float idx1) {
+static void step(St a, St b, float dt, Rn rain, float *hm, float *tm, float *qm, float idx1) {
   const float idx = 1 / H.dx;
   const Nm P = {dt, idx, H.theta, H.frMax, H.hEps, H.adv};
 #pragma omp parallel for schedule(static)
@@ -116,25 +121,25 @@ static void step(St a, St b, float dt, float rain, float *hm, float *tm, float *
     const int N = nx;
     float *restrict ox = b.qx + o, *restrict oy = b.qy + o, *restrict vx = b.ux + o, *restrict vy = b.uy + o;
 #pragma omp simd
-    for (int i = 0; i < N - 1; i++) { Fc c = XF(i); Qu r = flux(c, P); ox[i] = r.q; vx[i] = r.u; }
+    for (int i = lo[j]; i < (hi[j] < N - 1 ? hi[j] : N - 1); i++) { Fc c = XF(i); Qu r = flux(c, P); ox[i] = r.q; vx[i] = r.u; }
     ox[nx - 1] = vx[nx - 1] = 0;
     if (j < ny - 1) {
 #define Y1(l, rr) { Fc c = YF(i, l, rr); Qu r = flux(c, P); oy[i] = r.q; vy[i] = r.u; }
-      { int i = 0; Y1(0, 1) }
+      if (lo[j] == 0) { int i = 0; Y1(0, 1) }
 #pragma omp simd
-      for (int i = 1; i < N - 1; i++) Y1(1, 1)
-      { int i = N - 1; Y1(1, 0) }
+      for (int i = lo[j] > 1 ? lo[j] : 1; i < (hi[j] < N - 1 ? hi[j] : N - 1); i++) Y1(1, 1)
+      if (hi[j] == N) { int i = N - 1; Y1(1, 0) }
     } else { memset(oy, 0, 4 * nx); memset(vy, 0, 4 * nx); }
   }
 #pragma omp parallel for schedule(static)
   for (int j = 0; j < ny; j++) {
-    const float *h = a.h + j * nx, *qx = b.qx + j * nx, *qy = b.qy + j * nx, *qyB = qy - nx, *F = f + j * nx, *M = rm + j * nx;
+    const float *h = a.h + j * nx, *qx = b.qx + j * nx, *qy = b.qy + j * nx, *qyB = qy - nx, *F = f + j * nx, *M = rm + j * nx, *MB = rmB + j * nx;
     const uint8_t *O = out_ + j * nx;
     float *o = b.h + j * nx;
-    o[0] = O[0] ? 0 : fmaxf(h[0] + dt * (rain * M[0] - F[0]) - dt * idx * (qx[0] + qy[0] - qyB[0]), 0);
+    o[0] = O[0] ? 0 : fmaxf(h[0] + dt * (rain.a * M[0] + rain.b * MB[0] - F[0]) - dt * idx * (qx[0] + qy[0] - qyB[0]), 0);
 #pragma omp simd
-    for (int i = 1; i < nx; i++) {
-      float v = fmaxf(h[i] + dt * (rain * M[i] - F[i]) - dt * idx * (qx[i] - qx[i - 1] + qy[i] - qyB[i]), 0);
+    for (int i = lo[j] > 1 ? lo[j] : 1; i < hi[j]; i++) {
+      float v = fmaxf(h[i] + dt * (rain.a * M[i] + rain.b * MB[i] - F[i]) - dt * idx * (qx[i] - qx[i - 1] + qy[i] - qyB[i]), 0);
       o[i] = O[i] ? 0 : v;
     }
   }
@@ -145,7 +150,7 @@ static void step(St a, St b, float dt, float rain, float *hm, float *tm, float *
     for (int e = 0; e < 2; e++) {
       int c = e ? B : A, i = c % nx, j = c / nx;
       float div = b.qx[c] - (i ? b.qx[c - 1] : 0) + b.qy[c] - (j ? b.qy[c - nx] : 0);
-      b.h[c] = fmaxf(a.h[c] + dt * (rain * rm[c] - f[c]) - dt * idx * div + (e ? q : -q) * k, 0);
+      b.h[c] = fmaxf(a.h[c] + dt * (rain.a * rm[c] + rain.b * rmB[c] - f[c]) - dt * idx * div + (e ? q : -q) * k, 0);
     }
   }
   if (hm) {
@@ -154,7 +159,7 @@ static void step(St a, St b, float dt, float rain, float *hm, float *tm, float *
       const float *h = b.h + j * nx, *qx = b.qx + j * nx, *qy = b.qy + j * nx, *qyB = qy - nx;
       float *HM = hm + j * nx, *TM = tm + j * nx, *QM = qm + j * nx;
 #pragma omp simd
-      for (int i = 0; i < nx; i++) {
+      for (int i = lo[j]; i < hi[j]; i++) {
         int up = h[i] > HM[i];
         HM[i] = up ? h[i] : HM[i]; TM[i] = up ? idx1 : TM[i];
         float u = 0.5f * (qx[i] + (i ? qx[i - 1] : 0)), v = 0.5f * (qy[i] + qyB[i]);
@@ -220,11 +225,11 @@ int main(int ac, char **av) {
   nx = H.nx; ny = H.ny; m = nx * ny;
   if (H.magic != 0x444c4644) { fprintf(stderr, "bad magic\n"); return 1; }
   RD(curveR, CN, 4); RD(curveB, CN, 4);
-  z = arr(); nm = arr(); f = arr(); wr = arr(); wb = arr(); rm = arr(); fx = arr(); fy = arr();
-  out_ = calloc(m + 64, 1); L = malloc(sizeof(Link) * (H.nlinks + 1)); rainT = malloc(4 * (H.nrain + 1));
+  z = arr(); nm = arr(); f = arr(); wr = arr(); wb = arr(); rm = arr(); rmB = arr(); fx = arr(); fy = arr();
+  out_ = calloc(m + 64, 1); L = malloc(sizeof(Link) * (H.nlinks + 1)); rainT = malloc(8 * (H.nrain + 1));
   int32_t *probe = malloc(4 * (H.nprobe + 1)); float *snap = malloc(4 * (H.nsnap + 1));
-  RD(z, m, 4); RD(nm, m, 4); RD(f, m, 4); RD(wr, m, 4); RD(wb, m, 4); RD(rm, m, 4); RD(out_, m, 1);
-  RD(L, H.nlinks, sizeof(Link)); RD(rainT, H.nrain, 4); RD(probe, H.nprobe, 4); RD(snap, H.nsnap, 4);
+  RD(z, m, 4); RD(nm, m, 4); RD(f, m, 4); RD(wr, m, 4); RD(wb, m, 4); RD(rm, m, 4); RD(rmB, m, 4); RD(out_, m, 1);
+  RD(L, H.nlinks, sizeof(Link)); RD(rainT, H.nrain, 8); RD(probe, H.nprobe, 4); RD(snap, H.nsnap, 4); sec = malloc(4 * (H.nsec + 1)); face_ = malloc(4 * (H.nface + 1)); RD(sec, H.nsec, 4); RD(face_, H.nface, 4); sec[H.nsec] = H.nface;
   fclose(fi);
   float datum = 1e30f;
   for (int k = 0; k < m; k++) datum = fminf(datum, z[k]);
@@ -234,11 +239,17 @@ int main(int ac, char **av) {
     float a = k % nx < nx - 1 ? 0.5f * (nm[k] + nm[k + 1]) : nm[k], b = k + nx < m ? 0.5f * (nm[k] + nm[k + nx]) : nm[k];
     fx[k] = a * a; fy[k] = b * b;
   }
+  lo = malloc(4 * ny); hi = malloc(4 * ny);
+  for (int j = 0; j < ny; j++) {
+    lo[j] = nx; hi[j] = 0;
+    for (int r = j - 1; r <= j + 1; r++)
+      if (r >= 0 && r < ny) for (int i = 0; i < nx; i++) if (!out_[r * nx + i]) { if (i - 1 < lo[j]) lo[j] = i > 0 ? i - 1 : 0; if (i + 2 > hi[j]) hi[j] = i + 2 < nx ? i + 2 : nx; }
+  }
   St s[2] = {mk(), mk()}, bk = mk();
   float *hm = arr(), *tm = arr(), *qm = arr(), *hm0 = arr(), *tm0 = arr(), *qm0 = arr();
   int cap = 1 << 16, nc = 0, cur = 0; long steps = 0;
   float *dts = malloc(4 * cap), *t0s = malloc(4 * cap); double t = 0; float speed = 0;
-  float *ps = malloc(sizeof(float) * (size_t)(H.nprobe + 2) * cap);
+  const int NP = H.nprobe + H.nsec + 1; float *ps = malloc(sizeof(float) * (size_t)NP * cap);
   St *blocks = calloc(cap, sizeof(St));
   int si = 0; float *snaps = H.nsnap ? malloc((size_t)4 * m * H.nsnap) : NULL;
   while (t < H.tEnd) {
@@ -256,8 +267,13 @@ int main(int ac, char **av) {
     }
     dts[nc] = dt; t0s[nc] = t;
     steps += CHUNK; t += (double)dt * CHUNK; if (H.tEnd - t < 1e-6 * H.tEnd) t = H.tEnd;
-    ps[(size_t)nc * (H.nprobe + 1)] = t;
-    for (int p = 0; p < H.nprobe; p++) ps[(size_t)nc * (H.nprobe + 1) + 1 + p] = s[cur].h[probe[p]];
+    ps[(size_t)nc * NP] = t;
+    for (int p = 0; p < H.nprobe; p++) ps[(size_t)nc * NP + 1 + p] = s[cur].h[probe[p]];
+    for (int e = 0; e < H.nsec; e++) {
+      float Q = 0;
+      for (int i = sec[e]; i < sec[e + 1]; i++) { int c = face_[i]; float v = (c & 2 ? s[cur].qy : s[cur].qx)[c >> 2]; Q += c & 1 ? -v : v; }
+      ps[(size_t)nc * NP + 1 + H.nprobe + e] = Q * H.dx;
+    }
     nc++;
     while (si < H.nsnap && t >= snap[si]) { memcpy(snaps + (size_t)si * m, s[cur].h, 4 * m); si++; }
   }
@@ -271,6 +287,7 @@ int main(int ac, char **av) {
     seed[k] = in ? (wr[k] * (curveR[i + 1] - curveR[i]) + wb[k] * (curveB[i + 1] - curveB[i])) / H.curveStep : 0;
   }
   float *g[4] = {arr(), arr(), arr(), arr()};
+  float *lam = calloc((size_t)(nc + 1) * (H.nprobe + 1), 4); /* harm per m of depth at each probe, middle of each chunk */
   if (H.gradient) {
     St ring[RING + 1], mid[BLOCK / RING + 1], tmp[2] = {mk(), mk()}, A[2] = {mk(), mk()};
     float *a = arr(), *X[12], *Y[12]; int x = 0;
@@ -290,7 +307,7 @@ int main(int ac, char **av) {
         long r0 = s0 + r * RING, r1 = r0 + RING < s1 ? r0 + RING : s1; St st[RING + 1]; st[0] = starts[r];
         for (long q = r0; q < r1; q++) { step(st[q - r0], ring[q - r0], DT(q), RAIN(q), 0, 0, 0, 0); st[q - r0 + 1] = ring[q - r0]; }
         for (long q = r1 - 1; q >= r0; q--) {
-          float dt = DT(q), rn = RAIN(q), idx = 1 / H.dx, kk = dt * idx, si1 = q + 1; const Nm M = {dt, idx, H.theta, H.frMax, H.hEps, H.adv};
+          Rn rn = RAIN(q); float dt = DT(q), idx = 1 / H.dx, kk = dt * idx, si1 = q + 1; const Nm M = {dt, idx, H.theta, H.frMax, H.hEps, H.adv};
           St S = st[q - r0]; float *hn = st[q - r0 + 1].h; St P = A[x], N = A[1 - x];
 #pragma omp parallel
           {
@@ -301,7 +318,7 @@ int main(int ac, char **av) {
               const int o = j * nx, W = nx; ROWS(S);
               float *xo[12], *yo[12]; for (int e = 0; e < 12; e++) { xo[e] = X[e] + o; yo[e] = Y[e] + o; }
 #pragma omp simd
-              for (int i = 0; i < W - 1; i++) {
+              for (int i = lo[j]; i < (hi[j] < W - 1 ? hi[j] : W - 1); i++) {
                 Fc c = XF(i);
                 Pt r = partials(P.qx[o + i] + kk * (a[o + i + 1] - a[o + i]), P.ux[o + i], c, M);
                 for (int e = 0; e < 12; e++) xo[e][i] = r.v[e];
@@ -310,24 +327,24 @@ int main(int ac, char **av) {
                 const float *aT = a + o + nx, *aO = a + o, *Pq = P.qy + o, *Pu = P.uy + o;
 #define Y2(l, rr) { Fc c = YF(i, l, rr); Pt r = partials(Pq[i] + kk * (aT[i] - aO[i]), Pu[i], c, M); \
                   for (int e = 0; e < 12; e++) yo[e][i] = r.v[e]; }
-                { int i = 0; Y2(0, 1) }
+                if (lo[j] == 0) { int i = 0; Y2(0, 1) }
 #pragma omp simd
-                for (int i = 1; i < W - 1; i++) Y2(1, 1)
-                { int i = W - 1; Y2(1, 0) }
+                for (int i = lo[j] > 1 ? lo[j] : 1; i < (hi[j] < W - 1 ? hi[j] : W - 1); i++) Y2(1, 1)
+                if (hi[j] == W) { int i = W - 1; Y2(1, 0) }
               }
             }
 #pragma omp for schedule(static)
             for (int j = 0; j < ny; j++) {
               int o = j * nx;
 #pragma omp simd
-              for (int i = 0; i < nx; i++) {
+              for (int i = lo[j]; i < hi[j]; i++) {
                 int k = o + i; float l = i > 0, r = i < nx - 1, av = a[k];
                 N.h[k] = av + X[0][k] + Y[0][k] + l * X[1][k - 1] + Y[1][k - nx];
                 N.qx[k] = X[2][k] + l * X[4][k - 1] + r * X[3][k + 1] + Y[8][k] + Y[8][k - nx] + r * (Y[9][k + 1] + Y[9][k + 1 - nx]);
                 N.qy[k] = Y[2][k] + Y[4][k - nx] + Y[3][k + nx] + X[8][k] + l * X[8][k - 1] + X[9][k + nx] + l * X[9][k - 1 + nx];
                 N.ux[k] = X[5][k] + l * X[7][k - 1] + r * X[6][k + 1] + X[10][k - nx] + X[11][k + nx];
                 N.uy[k] = Y[5][k] + Y[7][k - nx] + Y[6][k + nx] + l * Y[10][k - 1] + r * Y[11][k + 1];
-                g[0][k] += av * dt; g[1][k] += av * dt * rn * rm[k]; g[2][k] += S.h[k] > 0.01f ? av * dt : 0; g[3][k] = fabsf(av) > fabsf(g[3][k]) ? av : g[3][k];
+                g[0][k] += av * dt; g[1][k] += av * dt * (rn.a * rm[k] + rn.b * rmB[k]); g[2][k] += S.h[k] > 0.01f ? av * dt : 0; g[3][k] = fabsf(av) > fabsf(g[3][k]) ? av : g[3][k];
               }
             }
           }
@@ -336,16 +353,17 @@ int main(int ac, char **av) {
             linkOut(z[c], S.h[c], z[d], S.h[d], L[l].cda, L[l].za, L[l].zb, dt, &qv, &da, &db);
             float w = (a[d] - a[c]) * dt * idx * idx; N.h[c] += w * da; N.h[d] += w * db;
           }
+          if (q % CHUNK == CHUNK / 2) for (int p = 0; p < H.nprobe; p++) lam[(q / CHUNK) * H.nprobe + p] = a[probe[p]];
           x = 1 - x;
         }
       }
     }
   }
   FILE *fo = fopen(av[2], "wb");
-  int32_t hd[4] = {nx, ny, nc, H.nprobe}; fwrite(hd, 4, 4, fo); fwrite(&J, 8, 1, fo);
+  int32_t hd[4] = {nx, ny, nc, H.nprobe + H.nsec}; fwrite(hd, 4, 4, fo); fwrite(&J, 8, 1, fo);
 #define WR(p) fwrite(p, 4, m, fo)
   WR(s[cur].h); WR(hm); WR(tm); WR(qm); for (int i = 0; i < 4; i++) WR(g[i]);
-  fwrite(dts, 4, nc, fo); fwrite(ps, 4, (size_t)nc * (H.nprobe + 1), fo);
+  fwrite(dts, 4, nc, fo); fwrite(ps, 4, (size_t)nc * NP, fo); fwrite(lam, 4, (size_t)nc * H.nprobe, fo);
   if (H.nsnap) fwrite(snaps, 4, (size_t)m * H.nsnap, fo);
   fclose(fo);
   return 0;

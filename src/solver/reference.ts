@@ -68,8 +68,9 @@ export interface Terrain {
   n: Float64Array;
   /** infiltration (or sink) capacity, m/s */
   f: Float64Array;
-  /** local rain relative to the storm's rate (default 1) */
+  /** rain falls as rate a(t) x map A + rate b(t) x map B (default: A = 1, B = 0) */
   rainMap?: Float64Array;
+  rainMapB?: Float64Array;
   /** 1 where water leaves the model */
   outlet: Uint8Array;
   links?: Link[];
@@ -214,9 +215,12 @@ function linkFlow(l: Link, z: Float64Array, h: Float64Array, dt: number, dx: num
   return forward ? { q, da: dHi, db: dLo } : { q: -q, da: -dLo, db: -dHi };
 }
 
-/** One forward step. rain in m/s, src an optional extra source per cell in m/s. */
+/** Rain on cell k in m/s, from the storm's two rates. */
+const rainOn = (t: Terrain, k: number, a: number, b: number) => a * (t.rainMap ? t.rainMap[k] : 1) + (t.rainMapB ? b * t.rainMapB[k] : 0);
+
+/** One forward step. rain and rainB in m/s, src an optional extra source per cell in m/s. */
 export function step(
-  t: Terrain, s: State, dt: number, rain: number, p: Numerics = DEFAULT_NUMERICS, src?: Float64Array,
+  t: Terrain, s: State, dt: number, rain: number, p: Numerics = DEFAULT_NUMERICS, src?: Float64Array, rainB = 0,
 ): State {
   const { nx, ny, dx, z, f, outlet } = t;
   const m = nx * ny;
@@ -237,7 +241,7 @@ export function step(
       const k = j * nx + i;
       if (outlet[k]) continue; // h' = 0: water has left the model
       const div = o.qx[k] - (i > 0 ? o.qx[k - 1] : 0) + o.qy[k] - (j > 0 ? o.qy[k - nx] : 0);
-      const fall = rain * (t.rainMap ? t.rainMap[k] : 1) + (src ? src[k] : 0);
+      const fall = rainOn(t, k, rain, rainB) + (src ? src[k] : 0);
       const hs = s.h[k] + dt * fall - (dt / dx) * div + dhLink[k];
       o.h[k] = Math.max(hs - f[k] * dt, 0);
     }
@@ -328,8 +332,9 @@ export interface Storm {
   /** optional time step per step, when it varies */
   dts?: number[];
   steps: number;
-  /** rain rate (m/s) for step i */
+  /** rain rate (m/s) for step i, and the rate of the second rain map */
   rain: (i: number) => number;
+  rainB?: (i: number) => number;
 }
 
 export interface Damage {
@@ -358,7 +363,7 @@ export function run(
   const hMax = s.h.slice();
   const tMax = new Int32Array(m).fill(0);
   for (let i = 0; i < storm.steps; i++) {
-    s = step(t, s, storm.dts?.[i] ?? storm.dt, storm.rain(i), p, src);
+    s = step(t, s, storm.dts?.[i] ?? storm.dt, storm.rain(i), p, src, storm.rainB?.(i));
     for (let k = 0; k < m; k++)
       if (s.h[k] > hMax[k]) {
         hMax[k] = s.h[k];
@@ -396,11 +401,11 @@ export function gradient(
   for (let i = storm.steps - 1; i >= 0; i--) {
     // Damage depends on the peak depth, so its sensitivity enters at the moment of the peak.
     for (let k = 0; k < m; k++) if (seed[k] && r.tMax[k] === i + 1) adj.h[k] += seed[k];
-    const rate = storm.rain(i);
+    const ra = storm.rain(i), rb = storm.rainB?.(i) ?? 0;
     const a = adjointStep(t, st[i], st[i + 1], adj, storm.dts?.[i] ?? storm.dt, p);
     for (let k = 0; k < m; k++) {
       grad.source[k] += a.dSource[k];
-      grad.rain[k] += a.dSource[k] * rate * (t.rainMap ? t.rainMap[k] : 1);
+      grad.rain[k] += a.dSource[k] * rainOn(t, k, ra, rb);
       grad.infil[k] += a.dInfil[k];
     }
     adj = a.before;

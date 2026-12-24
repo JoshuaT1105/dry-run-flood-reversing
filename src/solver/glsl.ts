@@ -120,8 +120,8 @@ ivec2 cellOf(float idx) { int k = int(idx + 0.5); return ivec2(k % uSize.x, k / 
 export const hFs = (full: boolean) => HEAD + LINK + /* glsl */ `
 uniform sampler2D tH;
 uniform sampler2D tQ;         // already updated discharges
-uniform sampler2D tW;         // .z = local rain relative to the storm's rate
-uniform float uRain;          // m/s
+uniform sampler2D tW;         // .zw = the storm's two rain maps
+uniform vec2 uRain;           // and their rates now, m/s
 uniform float uStep;          // index of the state being produced
 out ${full ? 'vec4' : 'float'} oH;
 void main() {
@@ -133,7 +133,7 @@ void main() {
   float qb = p.y > 0 ? AT(tQ, p - ivec2(0, 1)).y : 0.0;
   float h = 0.0;
   if (s.w != 1.0) {
-    h = H.x + uDt * (uRain * AT(tW, p).z - s.z) - uDt / uDx * ((q.x - ql) + (q.y - qb));
+    h = H.x + uDt * (dot(uRain, AT(tW, p).zw) - s.z) - uDt / uDx * ((q.x - ql) + (q.y - qb));
     if (s.w == 2.0) {
       vec4 l = AT(tL, p);
       ivec2 o = cellOf(l.x);
@@ -297,7 +297,7 @@ uniform sampler2D tX0, tX1, tX2, tY0, tY1, tY2;
 uniform sampler2D tH;         // state before the step
 uniform sampler2D tAcc;
 uniform sampler2D tW;
-uniform float uRain;
+uniform vec2 uRain;
 layout(location = 0) out float oA;  // adjoint of the depth
 layout(location = 1) out vec4 oB;   // adjoint of qx, qy, ux, uy
 layout(location = 2) out vec4 oAcc; // sum a dt, sum a dt rain, sum a dt while wet, largest a
@@ -326,6 +326,6 @@ void main() {
   }
   vec4 g = AT(tAcc, p);
   float hb = AT(tH, p).x;
-  oAcc = vec4(g.x + a * uDt, g.y + a * uDt * uRain * AT(tW, p).z, g.z + (hb > 0.01 ? a * uDt : 0.0),
+  oAcc = vec4(g.x + a * uDt, g.y + a * uDt * dot(uRain, AT(tW, p).zw), g.z + (hb > 0.01 ? a * uDt : 0.0),
               abs(a) > abs(g.w) ? a : g.w);
 }`;
