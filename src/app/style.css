@@ -107,6 +107,8 @@ summary { cursor: pointer; font-weight: 650; font-size: 15px; }
 .stage.placing canvas { cursor: crosshair; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .labels span { position: absolute; left: 0; top: 0; font-size: 14px; font-weight: 650; white-space: nowrap; color: var(--ink); text-shadow: 0 0 4px #fff, 0 0 10px #fff, 0 0 2px #fff; will-change: transform; }
+.labels span.pin { min-width: 21px; height: 21px; margin-top: -9px; padding: 3px 5px 0; border-radius: 11px; background: #f6b708; color: var(--ink); font-size: 13px; line-height: 17px; text-align: center; text-shadow: none; box-shadow: 0 0 0 1.5px var(--ink); }
+.labels span.pin::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }
 .labels span.water { color: #004a68; font-style: italic; }
 .hover { position: absolute; left: 0; top: 0; pointer-events: none; background: var(--ink); color: #fff; padding: 9px 13px 7px; border-radius: 6px; font-size: 14px; line-height: 1.3; white-space: nowrap; }
 .hover b { display: block; font-size: 20px; letter-spacing: -0.01em; }
@@ -158,7 +160,9 @@ summary { cursor: pointer; font-weight: 650; font-size: 15px; }
   .now strong { font-size: 18px; }
   .now { display: grid; grid-template-columns: auto auto; gap: 0 12px; }
   .now strong { grid-row: span 2; align-self: center; }
-  .views { right: 8px; top: 8px; }
+  .views { right: 8px; top: 8px; gap: 5px; }
+  .views button { white-space: nowrap; padding: 8px 9px 6px; font-size: 13px; }
+  .views .icon { padding: 6px 7px; }
 }
 /* a phone on its side: keep the two columns */
 @media (max-height: 520px) and (min-width: 560px) {

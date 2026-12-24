@@ -111,6 +111,7 @@ export class App {
   private nav = new Map<StepId, HTMLButtonElement>();
   private where = h('span', { class: 'place' }, HOME);
   private chapter: Chapter | null = null;
+  private pins: HTMLElement[] = [];
   private labels = LABELS.map((l) => h('span', { class: l.water ? 'water' : '' }, l.text));
   readonly hover = h('div', { class: 'hover', hidden: true });
   step: StepId = 'flood';
@@ -405,6 +406,14 @@ export class App {
 
   private place(): void {
     const near = this.stage.rig.view.dist;
+    // Dams are small beside a whole valley, so each wears a pin with its place in the building order.
+    const want = this.stage.pins;
+    while (this.pins.length < want.length) { const e = h('span', { class: 'pin' }, String(this.pins.length + 1)); this.pins.push(e); this.labels[0].parentElement!.append(e); }
+    this.pins.forEach((e, i) => {
+      const p = i < want.length ? this.stage.project(want[i][0], want[i][1], 14) : null, show = !!p?.ok && near < 14000 && near > 250;
+      e.style.opacity = show ? '1' : '0';
+      if (show) e.style.transform = `translate(${p!.x.toFixed(1)}px, ${p!.y.toFixed(1)}px) translate(-50%, -100%)`;
+    });
     LABELS.forEach((l, i) => {
       const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > 0 && p.x < this.box.clientWidth - 40;
       e.style.opacity = show ? '1' : '0';

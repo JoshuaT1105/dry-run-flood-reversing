@@ -15,7 +15,8 @@ export function catchChapter(app: App): Chapter {
   stage.showWave(0);
   stage.showStain(0);
   app.bucket = null;
-  player.stain = player.wave = null;
+  player.flood = player.stain = player.wave = null;
+  player.reset();
   app.timeline.root.hidden = true;
   const base = P.steps[0], ground = stage.groundFor(P.grid);
   let at = P.best, filming = 0;
@@ -39,8 +40,13 @@ export function catchChapter(app: App): Chapter {
     const share = new Float32Array(app.town.buildings.length);
     for (const b in step.hurt) share[+b] = step.hurt[b] / 100;
     app.showShares(share, 1);
-    const peak = await getBytes(step.peak);
+    let peak: Uint8Array;
+    try { peak = await getBytes(step.peak); } catch {
+      if (alive) note.replaceChildren(h('p', { class: 'note' }, 'The water for this budget did not download. Check the connection and move the slider again.'));
+      return;
+    }
     if (!alive || at !== n || player.flood) return; // a film may have started meanwhile
+    note.replaceChildren();
     stage.setBed(P.grid, bedWith(step.count));
     stage.setWater(P.grid, peak, peak, -100 - n, -100 - n, 0);
     stage.showWater(1);
@@ -102,11 +108,12 @@ export function catchChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Catch the water that does the harm.'),
-      h('p', {}, 'A dry dam stays empty until a storm. Then it holds water back and lets it out slowly through a pipe.'),
-      h('p', {}, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. One backward run prices them all. It then built the promising ones in the model and ran the whole storm again to check each change: ${P.floods} full floods.`),
+      h('p', {}, 'A dry dam stays empty until a storm. Then it holds water back and lets it out slowly through a pipe. Set a budget.'),
       h('div', { class: 'field' }, h('label', { for: 'budget' }, 'Budget', h('span', { id: 'budget-now' }, cost)), slider),
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), left), h('div', {}, h('dt', {}, 'Dams'), dams), h('div', {}, h('dt', {}, 'Lower Main Street'), deep)),
       watch, note,
+      h('h3', {}, 'How it chose them'),
+      h('p', {}, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. One backward run prices them all. It then built the promising ones in the model and ran the whole storm again to check each change: ${P.floods} full floods.`),
       h('h3', {}, 'Would a simpler rule do as well?'),
       h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. Every plan gets pipes sized by the backward run.`),
       bars(rows.map((q) => ({ name: q.name, value: Math.max(0, q.value), text: q.value < 0 ? 'none' : million(q.value), strong: q.strong, more: q.more })), 'Damage avoided by each way of spending the money'),

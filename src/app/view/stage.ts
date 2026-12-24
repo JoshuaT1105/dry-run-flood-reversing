@@ -43,6 +43,8 @@ export class Stage {
   private house: Texture;
   private blank: Texture;
   private films = new Map<string, { tex: Texture; frame: number }>();
+  /** Middle of each dam shown, map metres, in building order. */
+  pins: [number, number][] = [];
   private dams: Entity | null = null;
   private ghost: Entity | null = null;
   private all: ShaderMaterial[] = [];
@@ -356,6 +358,7 @@ export class Stage {
   /** Dams: each is a line of map points with a crest height. */
   setDams(dams: { line: [number, number][]; crest: number; width?: number }[], ghost = false): void {
     const key = ghost ? 'ghost' : 'dams';
+    if (!ghost) this.pins = dams.map(({ line: l }) => [(l[0][0] + l[l.length - 1][0]) / 2, (l[0][1] + l[l.length - 1][1]) / 2]);
     this[key]?.destroy();
     this[key] = null;
     if (!dams.length) return;
