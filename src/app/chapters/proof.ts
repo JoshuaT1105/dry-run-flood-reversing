@@ -29,7 +29,7 @@ export function proofChapter(app: App): Chapter {
     body: [
       h('h2', {}, 'Where it is right, and where it is not.'),
       h('p', {}, 'The model was tuned on the 2016 flood only. The 2018 flood is the test: same settings, and nothing was changed to make it fit.'),
-      h('p', { class: 'small' }, 'Two settings were tuned: how fast open ground soaks up rain (three times the rate in the soil table) and the width of the lower stream. The width was set after one early 2018 run had been seen, so 2018 is not a fully blind test.'),
+      h('p', { class: 'small' }, 'Three things were set by looking at 2016: how fast open ground soaks up rain (three times the rate in the soil table), the width of the lower stream, and which buildings count towards the damage. The width was set after one early 2018 run had been seen, so 2018 is not a fully blind test.'),
       ...(P ? [
         h('h3', {}, 'Peak flow, July 2016'),
         pairs(flows(2016), 'm³/s', 'Peak flow in 2016, model and record', 200, [0, 50, 100, 150, 200]),
@@ -53,7 +53,7 @@ export function proofChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'These are not the same measure. Ours is rebuilding cost plus contents in 2026 dollars. Trust the comparison between two plans more than the total.')] : []),
       h('h3', {}, 'What it leaves out'),
       h('ul', {},
-        h('li', {}, 'Storm drains under the streets.'),
+        h('li', {}, 'Storm drains under the streets. Without them the model leaves puddles against houses on the hills that stayed dry. So damage is counted on the valley floor only: within 120 m of a stream and less than 4 m above it.'),
         h('li', {}, 'Real culverts. Their sizes were not in any open data we found, so each one is an open cut one grid cell wide (4 or 8 m), and wider on the lower stream. It has no roof to hold water back and never clogs. Most real culverts carry less.'),
         h('li', {}, 'Cars, debris and moving soil, which blocked bridges and dug holes in both floods.'),
         h('li', {}, 'What was built since. The ground is as surveyed in December 2018, after both floods. The county has since finished three storm ponds in this valley, and they are not in the model.'),
