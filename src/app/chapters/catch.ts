@@ -15,6 +15,9 @@ const swatch = (dashed = false) => s('svg', { viewBox: '0 0 22 8', width: 22, he
 const cents = (v: number) => count(Math.max(0, Math.round(100 * v)), 'cent');
 const fold = (title: string, ...kids: (Node | false | null | undefined)[]) => h('details', {}, h('summary', {}, title), ...kids.filter((k): k is Node => !!k));
 
+/** What the best simple rule did on an earlier list of dams, those that fit the 8 m ground, built on 4 m cells: docs/METHODS.md, section 4. */
+const EARLIER = { saved: 2.4e6, cost: 17.7e6 };
+
 export function catchChapter(app: App): Chapter {
   const { stage, player } = app, P = app.plans;
   let alive = true;
@@ -33,7 +36,7 @@ export function catchChapter(app: App): Chapter {
   const most = Math.ceil(P.steps[P.best].cost / 1e6) * 1e6, afford = (m: number) => P.steps.reduce((a, q, i) => (i <= P.best && q.cost <= m + 1 ? i : a), 0);
   const slider = h('input', { type: 'range', min: 0, max: most / 1e6, step: 0.1, value: most / 1e6, id: 'budget' });
   const money = curve(P.steps.slice(0, P.best + 1).map((q) => ({ cost: q.cost, saved: base.damage - q.damage, count: q.count })), most, P.rival?.steps.map((q) => ({ cost: q.cost, saved: base.damage - q.damage, count: q.count })));
-  const key = P.rival && h('div', { class: 'keys' }, h('span', {}, swatch(), 'Dry Run'), h('span', {}, swatch(true), 'The best simple rule'));
+  const key = P.rival && h('div', { class: 'keys' }, h('span', {}, swatch(), 'Dry Run'), h('span', {}, swatch(true), P.rival.name));
   const spend = () => {
     const m = Number(slider.value) * 1e6, q = P.steps[at];
     cost.textContent = m ? words(m) : 'nothing';
@@ -121,13 +124,13 @@ export function catchChapter(app: App): Chapter {
     watch.disabled = false;
     watch.textContent = WATCH;
   };
-  const WATCH = 'Play the storm';
+  const WATCH = 'Play the storm', CLOSE = 'Close the film';
   const watch = h('button', { type: 'button', class: 'btn plain', onclick: () => void playFilm() }, WATCH), note = h('div', { role: 'status' });
   /** An answer to the button at the foot, which may be far from the note. */
   const tell = (e: HTMLElement) => { note.replaceChildren(e); note.scrollIntoView({ block: 'nearest' }); };
   const playFilm = async () => {
     if (player.flood) { stopFilm(); void show(); return; }
-    const me = ++filming;
+    const me = ++filming, other = at !== P.best;
     at = P.best;
     slider.value = String(most / 1e6);
     watch.disabled = true;
@@ -138,7 +141,7 @@ export function catchChapter(app: App): Chapter {
       await show();
       const film = await app.film(P.film);
       if (!alive || me !== filming) return; // the visitor moved on while it loaded
-      watch.textContent = 'Back to the deepest water';
+      watch.textContent = CLOSE;
       player.flood = film;
       player.bed = bedWith(P.steps[at].count);
       player.reset();
@@ -147,7 +150,9 @@ export function catchChapter(app: App): Chapter {
       player.onTime = (m) => { app.timeline.at(m); app.showHurt(film.head, m, priced && map ? 0 : 1); };
       player.seek(app.slow ? app.peakMinute() : 20);
       app.playing(app.slow ? 0 : PLAY_SPEED);
-      if (app.slow) tell(h('p', { class: 'small' }, 'This is the storm at its height. Press Play below the model to run it, or drag the time.'));
+      const all = other ? `The recording is of all ${count(P.steps[P.best].count, 'dam')}, so the budget is back at ${words(most)}. ` : '';
+      if (app.slow) tell(h('p', { class: 'small' }, `${all}This is the storm at its height. Press Play below the model to run it, or drag the time.`));
+      else if (all) tell(h('p', { class: 'small' }, all));
     } catch {
       if (alive && me === filming) tell(h('p', { class: 'note' }, 'The recording did not download. Check the connection and press the button again.'));
     } finally {
@@ -163,9 +168,14 @@ export function catchChapter(app: App): Chapter {
   // the rule has to win. To call the rule better, it has to beat the part of ours that costs at least as much.
   const under = (c: number) => P.steps[afford(c)].damage, over = (c: number) => (P.steps.find((q, i) => i <= P.best && q.cost >= c - 1) ?? spent).damage;
   const rival = P.others.map((o) => ({ name: o.name, lead: o.damage - under(o.cost), lag: over(o.cost) - o.damage })).sort((a, b) => a.lead - b.lead)[0];
-  const verdict = rival.lead > 5e4 ? `For the same money or less, Dry Run avoids at least ${usd(rival.lead)} more than each of these rules.` : rival.lag > 5e4 ? `Here a simpler rule did better: "${rival.name}" avoids ${usd(rival.lag)} more for no more money.` : `"${rival.name}" does about as well as Dry Run here.`;
+  const verdict = rival.lead > 5e4 ? `With the full budget, for the same money or less, Dry Run avoids at least ${usd(rival.lead)} more than each of these rules.` : rival.lag > 5e4 ? `Here a simpler rule did better: "${rival.name}" avoids ${usd(rival.lag)} more for no more money.` : `"${rival.name}" does about as well as Dry Run here.`;
   // The same comparison with half the money, where choosing well matters more.
   const theirs = P.rival?.half, early = theirs ? ` With half the money, Dry Run avoids ${usd(base.damage - under(spent.cost / 2))} and "${P.rival!.name}" ${usd(Math.max(0, base.damage - theirs.damage))}.` : '';
+  // Why the curve is flat for so long, and where the rule's line crosses it.
+  const jump = P.steps.slice(1, P.best + 1).map((q, i) => ({ dam: i + 1, from: P.steps[i].cost, to: q.cost })).sort((a, b) => b.to - b.from - (a.to - a.from))[0];
+  const bought = (l: { cost: number; damage: number }[], m: number) => l.filter((q) => q.cost <= m + 1).at(-1)!.damage, both = P.rival ? [...P.steps, ...P.rival.steps].map((q) => q.cost).filter((c) => c <= spent.cost).sort((a, b) => a - b) : [];
+  const behind = both.flatMap((c, i) => (i + 1 < both.length && bought(P.rival!.steps, c) < bought(P.steps, c) - 1 ? [`${million(c)} to ${million(both[i + 1])}`] : []));
+  const steps = `There is one plan here, made for the full budget. A smaller budget buys its first dams, and we did not search again for each amount.${jump.to - jump.from > 0.25 * spent.cost ? ` Dam ${jump.dam} alone costs ${million(jump.to - jump.from)}, so from ${million(jump.from)} to ${million(jump.to)} nothing more is bought.` : ''}${behind.length ? ` "${P.rival!.name}" is ahead from ${behind.join(' and from ')}.` : ''}`;
   const ahead = Q ? Q.hold.filter((q) => q.rule - q.plan > 5e4).length : 0;
   const held = Q && P.rival ? `We also changed the model and ran both again on the same budget, with ${Q.hold.map((q) => q.name).join(', ').replace(/, ([^,]*)$/, ' and with $1').replace(/, /g, ', with ')}. ${ahead === Q.hold.length ? `Dry Run stayed ahead of "${P.rival.name}" every time.` : ahead ? `Dry Run stayed ahead of "${P.rival.name}" in ${ahead} of ${Q.hold.length}.` : `Dry Run did not stay ahead of "${P.rival.name}".`}` : '';
 
@@ -198,7 +208,7 @@ export function catchChapter(app: App): Chapter {
       h('div', { class: 'field' }, h('div', { class: 'choice', role: 'radiogroup', 'aria-label': 'Shown on the ground' }, h('label', {}, byPrice, 'Price of rain'), h('label', {}, byWater, 'Deepest water'))),
       note,
       h('h3', {}, 'Is it worth the money?'),
-      h('p', {}, `These dams would cost about ${words(spent.cost)} and avoid ${words(saved)} of damage in this storm, ${Math.round((100 * saved) / base.damage)}% of it. They would have to meet about ${Math.round(spent.cost / saved)} storms like this one to avoid as much damage as they cost, before counting smaller storms. Lives are not in this sum.`),
+      h('p', {}, `All ${count(spent.count, 'dam')} would cost about ${words(spent.cost)} and avoid ${words(saved)} of damage in this storm, ${Math.round((100 * saved) / base.damage)}% of it. They would have to meet about ${Math.round(spent.cost / saved)} storms like this one to avoid as much damage as they cost, so this storm alone does not justify them. Smaller storms would add to the saving, but we have not worked out an average year. Lives are not in this sum.`),
       h('p', {}, `${most60 > 0 && most60 < P.best ? `The first ${few.count === 1 ? 'dam' : `${few.count} dams`} would cost ${words(few.cost)} and do ${Math.round((100 * (base.damage - few.damage)) / saved)}% of the good. ` : ''}On their own the dams would not have kept this street dry.`),
       ...(Q && small.length ? [
         h('h3', {}, 'What about smaller storms?'),
@@ -207,9 +217,11 @@ export function catchChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'These are scaled copies of the 2016 storm. The model was never checked on storms this small, and it has no storm drains, so it may count too much damage in them.'),
       ] : []),
       h('h3', {}, 'Would a simpler rule do as well?'),
-      h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. All of them choose from the same dams. Dry Run has one advantage: it also adjusted its pipes as it went, with full floods.`),
+      h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. All of them choose from the same dams. Dry Run has two advantages: it chose its dams with full floods of this same storm, and it adjusted its pipes the same way. The rules were not tried on the 2018 storm.`),
       bars(rows.map((q) => ({ name: q.name, value: Math.max(0, q.value), text: q.value < 0 ? 'none' : million(q.value), strong: q.strong, more: q.more })), 'Damage avoided by each way of spending the money'),
       h('p', {}, verdict + early),
+      h('p', { class: 'small' }, `The lead is not large. An earlier run of "Cheapest storage first" chose from a coarser list of dams and avoided ${million(EARLIER.saved)} for ${million(EARLIER.cost)}.`),
+      h('p', { class: 'small' }, steps),
       ...(held ? [h('p', { class: 'small' }, held)] : []),
       ...(W ? [
         h('h3', {}, 'And the tunnel the county is digging?'),

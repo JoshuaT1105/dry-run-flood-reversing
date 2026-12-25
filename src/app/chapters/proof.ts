@@ -1,5 +1,6 @@
 /** Chapter 6: model against record, checks of the backward run, limits, credits. */
 import { type App, type Chapter, VIEWS } from '../app.ts';
+import { REPO } from '../repo.ts';
 import { agree, pairs } from '../ui/charts.ts';
 import { h } from '../ui/dom.ts';
 
@@ -41,11 +42,11 @@ export function proofChapter(app: App): Chapter {
               h('tbody', {}, ...B.list.map((q, i) => h('tr', {}, h('td', {}, i + 1), ...[q.says, q.less, q.more].map((v) => h('td', { class: 'n' }, v.toFixed(1)))))))),
         ] : []),
         h('h3', {}, 'Peak flow, July 2016'),
-        pairs(flows(2016), 'm³/s', 'Peak flow in 2016, model and record', 200, [0, 50, 100, 150, 200]),
+        pairs(flows(2016), 'm³/s', 'Peak flow in 2016, model and record', 250, [0, 50, 100, 150, 200, 250]),
         h('h3', {}, 'Peak flow, May 2018, the test'),
         h('p', {}, 'The model was tuned on the 2016 flood only. The 2018 flood is the test, with the same settings.'),
         h('p', { class: 'small' }, 'Three things were set by looking at 2016: how fast open ground soaks up rain (three times the rate in the soil table), the width of the lower stream, and which buildings count towards the damage. The width was set after one early 2018 run had been seen, so 2018 is not a fully blind test.'),
-        pairs(flows(2018), 'm³/s', 'Peak flow in 2018, model and record', 200, [0, 50, 100, 150, 200]),
+        pairs(flows(2018), 'm³/s', 'Peak flow in 2018, model and record', 250, [0, 50, 100, 150, 200, 250]),
         h('p', {}, P.verdict2018),
         h('p', { class: 'small' }, 'The soil setting explains only part of it. With the soil table\'s own rate the model is still 17% to 52% too low. We do not know the rest.'),
         h('h3', {}, 'Water at the door, July 2016'),
@@ -77,7 +78,8 @@ export function proofChapter(app: App): Chapter {
       h('h3', {}, 'What the county is building'),
       h('p', { class: 'small' }, 'Howard County has its own flood plan for Ellicott City, with five ponds, wider culverts and a tunnel. Three of the ponds are finished and the tunnel is being dug. A review of the county’s 2017 study says that without tunnels at least 4 to 6 ft of water stays on lower Main Street, so dams are one part of an answer and not all of it. Nothing here says what the county should have done.'),
       h('h3', {}, 'Data and tools'),
-      h('p', { class: 'small' }, 'Elevation and lidar courtesy of the U.S. Geological Survey. Buildings, roads and streams ', link('https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'), ' and Overture Maps Foundation. Land cover © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Rain from the NOAA NEXRAD radar at Sterling, Virginia, matched to the Ellicott City gauge. For other towns: names from ', link('https://www.geonames.org', 'GeoNames'), ' (CC BY 4.0), ground from Mapzen Terrain Tiles on AWS. 3D drawing by the ', link('https://playcanvas.com', 'PlayCanvas'), ' engine. Lettering: Overpass.'),
+      ...(REPO ? [h('p', {}, 'The ', link(REPO, 'code'), ', the ', link(`${REPO}/blob/main/docs/METHODS.md`, 'technical report'), ' and ', link(`${REPO}/blob/main/docs/SOURCES.md`, 'where every number came from'), ' are on GitHub.')] : []),
+      h('p', { class: 'small' }, 'Elevation and lidar courtesy of the U.S. Geological Survey. Buildings, roads and streams ', link('https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'), ' and Overture Maps Foundation. Land cover © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Rain from the NOAA NEXRAD radar at Sterling, Virginia, matched to the Ellicott City gauge. For other towns: names from ', link('https://www.geonames.org', 'GeoNames'), ' (CC BY 4.0), ground from ', link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Mapzen Terrain Tiles and its sources'), ' on AWS. 3D drawing by the ', link('https://playcanvas.com', 'PlayCanvas'), ' engine. Lettering: Overpass (SIL Open Font License). Licences of the code and the typeface: ', link('./licences.txt', 'licences.txt'), '.'),
     ],
     foot: [app.next('flood', 'Start again')],
     leave: () => app.playing(0),

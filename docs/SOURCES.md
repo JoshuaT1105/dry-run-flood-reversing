@@ -39,11 +39,16 @@ machine the project was built on. Extracts were cross-checked against a second s
 | Data | Used for | Source and licence |
 |---|---|---|
 | 1 m bare-earth elevation and lidar points, surveyed December 2018 | ground, roof heights, stream bed | U.S. Geological Survey 3D Elevation Program, public domain. "Elevation and lidar courtesy of the U.S. Geological Survey" |
-| Buildings, roads, streams, addresses, release 2026-12-16 | walls, roads, culverts | [Overture Maps Foundation](https://overturemaps.org) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Files made from them (`buildings.json`, `sim-*.gzb`, `town.json`) are shared under the ODbL too |
+| Buildings, roads, streams, addresses, release 2026-12-16 | walls, roads, culverts | [Overture Maps Foundation](https://overturemaps.org) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Some footprints in it come from Microsoft ML Buildings (ODbL) and Esri Community Maps (CC BY 4.0). Files made from them (`buildings.json`, `sim-*.gzb`, `town.json`) are shared under the ODbL too |
 | Land cover, 10 m | how fast rain soaks in, roughness | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0 |
 | Weather radar KLWX, Level II | where and when the rain fell | NOAA NEXRAD on AWS, public domain |
 | Town names for the search box | any-town mode | [GeoNames](https://www.geonames.org), CC BY 4.0, by way of the `all-the-cities` package |
-| Terrain tiles, worldwide | any-town mode | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/): Mapzen, with 3DEP, SRTM, GMTED2010, ETOPO1 and national sources |
+| Terrain tiles, worldwide | any-town mode | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/): Mapzen, with 3DEP, SRTM, GMTED2010, ETOPO1 and national sources. [Full list of credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
+
+## Typeface and voice
+
+- The lettering in the app is [Overpass](https://github.com/RedHatOfficial/Overpass), SIL Open Font License 1.1.
+- The voice in the video is Kokoro, an open voice model, Apache License 2.0.
 
 ## Money
 
@@ -69,7 +74,7 @@ machine the project was built on. Extracts were cross-checked against a second s
 ## Methods
 
 - Bates, Horritt and Fewtrell 2010, *J. Hydrology*: simple flood equations with half-implicit friction. [doi](https://doi.org/10.1016/j.jhydrol.2010.03.027)
-- de Almeida, Bates, Freer and Souvignet 2012, *Water Resources Research*: weighting that keeps them steady. [doi](https://doi.org/10.1029/2011WR011570)
+- de Almeida, Bates, Freer and Souvignet 2012, *Water Resources Research*: weighting that keeps them steady. The code has it as an option, but it is switched off in every result here. [doi](https://doi.org/10.1029/2011WR011570)
 - Stelling and Duinmeijer 2003, *Int. J. Numerical Methods in Fluids*: staggered shallow-water scheme for fast flow.
 - Leijnse et al. 2021, *Coastal Engineering* (SFINCS): capped upwind advection term. [doi](https://doi.org/10.1016/j.coastaleng.2020.103796)
 - Barnes, Lehman and Mulla 2014, *Computers & Geosciences*: priority flood, for finding which way water drains.

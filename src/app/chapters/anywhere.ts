@@ -37,18 +37,32 @@ function loadPlaces(): Promise<Place[]> {
 /** Letters only, without accents, so that Munster finds Münster. */
 const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/** Other ways to say what the list calls "CO, United States" or "United Kingdom". */
+const ALSO: Record<string, string> = Object.fromEntries([
+  ...[...'alabama al alaska ak arizona az arkansas ar california ca colorado co connecticut ct delaware de florida fl georgia ga hawaii hi idaho id illinois il indiana in iowa ia kansas ks kentucky ky louisiana la maine me maryland md massachusetts ma michigan mi minnesota mn mississippi ms missouri mo montana mt nebraska ne nevada nv ohio oh oklahoma ok oregon or pennsylvania pa tennessee tn texas tx utah ut vermont vt virginia va washington wa wisconsin wi wyoming wy'.matchAll(/(\w+) (\w\w)\b/g)].map((m) => [m[1], m[2]]),
+  ...['new hampshire nh', 'new jersey nj', 'new mexico nm', 'new york ny', 'north carolina nc', 'north dakota nd', 'rhode island ri', 'south carolina sc', 'south dakota sd', 'west virginia wv', 'district of columbia dc'].map((q) => [q.slice(0, -3), q.slice(-2)]),
+  ...['us', 'usa', 'america'].map((q) => [q, 'united states']), ...['uk', 'england', 'scotland', 'wales', 'northern ireland', 'great britain'].map((q) => [q, 'united kingdom']),
+]);
+
 function search(all: Place[], text: string): Place[] {
   const at = text.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
   if (at && Math.abs(+at[1]) < 60 && Math.abs(+at[2]) <= 180) return [{ name: `${(+at[1]).toFixed(4)}, ${(+at[2]).toFixed(4)}`, where: 'map position', lat: +at[1], lon: +at[2] }];
-  const [first, ...rest] = plain(text).split(',').map((t) => t.trim());
+  const [first, ...more] = plain(text).split(',').map((t) => t.trim()), rest = more.filter(Boolean).map((t) => t.replace(/\./g, ''));
   if (first.length < 2) return [];
+  // What was typed counts as it stands and in its other forms: Georgia is a state and a country, and "Color" is on its way to Colorado.
+  const also = rest.map((r) => Object.keys(ALSO).filter((k) => k === r || (r.length > 2 && k.startsWith(r))).map((k) => (ALSO[k].length === 2 ? `${ALSO[k]},` : ALSO[k])));
+  const inside = (where: string, i: number) => [rest[i], ...also[i]].some((q) => where.startsWith(q) || (q.length > 3 && where.includes(` ${q}`)));
   const starts: Place[] = [], holds: Place[] = [];
   for (const p of all) {
     const n = plain(p.name);
-    if (rest.some((r) => r && !plain(p.where).includes(r))) continue;
+    if (rest.length) { const where = plain(p.where); if (rest.some((_, i) => !inside(where, i))) continue; }
     if (n.startsWith(first)) { starts.push(p); if (starts.length >= 7) break; } else if (holds.length < 7 && n.includes(first)) holds.push(p);
   }
-  return [...starts, ...holds].slice(0, 7);
+  const l = [...starts, ...holds].slice(0, 7), cut = first.lastIndexOf(' ');
+  if (l.length || rest.length || cut < 2) return l;
+  // Nothing by that name: "Boulder Colorado" may be a town and a state without the comma.
+  for (let i = first.indexOf(' '); i > 0; i = first.indexOf(' ', i + 1)) if (ALSO[first.slice(i + 1)]) return search(all, `${first.slice(0, i)}, ${first.slice(i + 1)}`);
+  return l;
 }
 
 /** A square with rounded corners, 30 m inside the edge of the data. */
@@ -91,10 +105,13 @@ export function anywhereChapter(app: App): Chapter {
   const status = h('div', { role: 'status' }), bar = h('i'), progress = h('div', { class: 'run', hidden: true }, bar), below = h('div', {}), foot = h('div', { class: 'slot' });
   let hits: Place[] = [], on = 0, turn = 0, waiting = false, early = false; // early: Enter came before the list of towns did
   const showHits = () => {
+    const first = found.hidden && hits.length > 0;
     found.hidden = !hits.length;
     field.setAttribute('aria-expanded', String(!found.hidden));
     found.replaceChildren(...hits.map((p, i) => h('li', { role: 'option', id: `hit-${i}`, 'aria-selected': i === on ? 'true' : 'false', onmousedown: (e: Event) => e.preventDefault(), onclick: () => void build(p) }, h('b', {}, p.name), ` ${p.where}`)));
     if (hits.length) field.setAttribute('aria-activedescendant', `hit-${on}`); else field.removeAttribute('aria-activedescendant');
+    if (first) field.scrollIntoView({ block: 'start' }); // room for the list below it
+    (found.children[on] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' });
   };
   // Coming back to a name that was typed before brings its list back too.
   field.addEventListener('focus', () => { if (field.value.trim()) field.dispatchEvent(new Event('input')); else loadPlaces().catch(() => {}); });
@@ -113,7 +130,7 @@ export function anywhereChapter(app: App): Chapter {
     early = false;
     showHits();
     hint.hidden = hits.length > 0 || field.value.trim().length < 2;
-    hint.textContent = lost ? 'The list of towns did not download. A latitude and longitude still work.' : 'No town found. Try a latitude and longitude, below 60 degrees north or south.';
+    hint.textContent = lost ? 'The list of towns did not download. A latitude and longitude still work.' : 'No town found. Try the name alone, or a latitude and longitude below 60 degrees north or south.';
   });
   field.addEventListener('blur', () => { hits = []; showHits(); });
   field.addEventListener('keydown', (e) => {
@@ -187,7 +204,7 @@ export function anywhereChapter(app: App): Chapter {
       guest = null;
       try { await app.enter(data, p.name); } catch (err) { app.goHome(); fail(err instanceof Error ? err.message : String(err)); return; }
       if (!alive) { app.goHome(); return; }
-      const view = { x: SIDE / 2, y: SIDE / 2, dist: 9200, yaw: 335, pitch: 42 };
+      const view = { x: SIDE / 2, y: 2400, dist: 12500, yaw: 335, pitch: 42 };
       guest = {
         place: p, live: new Live({ town: { layers: L, buildings: m.buildings, surfaces: app.town.file.surfaces } }), kept: { dams: [], bare: new Map() },
         view, close: { x: SIDE / 2, y: SIDE / 2, dist: 5200, yaw: 335, pitch: 38 },
@@ -211,8 +228,8 @@ export function anywhereChapter(app: App): Chapter {
       h('div', { class: 'field' }, h('label', { for: 'town' }, 'Or type any other town'), h('div', { class: 'combo' }, field, found), hint),
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
-        h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. Even in Ellicott City, dams chosen on 8 m cells did only about half as much good on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
-        h('p', { class: 'small' }, 'Your search stays on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Town names come from GeoNames.')),
+        h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. Even in Ellicott City, dams chosen on 8 m cells avoided $3.3 million of damage there, but only $2.6 million on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
+        h('p', { class: 'small' }, 'The name you type is looked up on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Town names come from GeoNames.')),
     ],
     foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],
     leave: () => {

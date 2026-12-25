@@ -11,7 +11,8 @@ A flood map shows where the water ends up. Dry Run asks where extra rain does th
 flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets
 back to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain (10 litres)
 landing there. In our model of the 2016 storm the costliest rain did not fall on lower Main Street, where the shops
-flooded: almost all of the worst ground is more than a mile away, up the valley.
+flooded: almost all of the worst ground is more than a mile (1.6 km) away, up the valley, though only ⟨ALL⟩ of all the
+land is.
 
 It uses those prices to look for small dry dams that would help (banks of earth that hold a storm back and let it out
 slowly through a pipe), and checks each choice by running the whole storm again.
@@ -22,22 +23,31 @@ through WebGL 2. Build and Anywhere run it live. Flood, Rewind and Catch play ru
 the same model on finer 4 m cells.
 
 The case study is Ellicott City, Maryland, which flooded in July 2016 and again in May 2018. The model was tuned on 2016
-and tested on 2018, where it carries 27% to 57% too little water. The 2018 test is also not fully blind, and the Proof
+and tested on 2018, where its peak flows are 27% to 57% too low. The 2018 test is also not fully blind, and the Proof
 chapter says why.
 
 ## What it found
 
-**What $19.2 million would buy.** Nine small dry dams cut the model's damage in the 2016 storm from $25.2 million to
-$22.5 million, about 11%. The best simple rule we tried, cheapest storage first, avoids $2.1 million for $18.9 million.
-For less money than that rule, $18.3 million, the first eight of our dams avoid $2.6 million. The dollar totals are
-rough: the same storm does $16.6 million of damage on 8 m cells and $25.2 million on the 4 m cells used here.
+**What about $19 million would buy.** Damage avoided in the 2016 storm, out of $25.2 million in the model:
+
+- Dry Run's nine dams: $2.7 million (11%)
+- cheapest storage first, the best of the simple rules: $2.1 million
+- dams on the biggest streams: $0.8 million
+- dams where the flood map is deepest: $0.5 million
+
+So following the flood map buys about a fifth as much. The first eight of our dams already beat the best rule for less
+money: they avoid $2.6 million for $18.3 million, and the rule costs $18.9 million. The lead over that rule is not
+large: choosing from an earlier and coarser list of dams, it avoided $2.4 million for $17.7 million. The dollar totals
+are rough: the same storm does $16.6 million of damage on 8 m cells and $25.2 million on the 4 m cells used here.
 
 **What they would not do.** They would not have kept Main Street dry. In the middle of lower Main Street the water still
 peaks at 2.5 m, instead of 2.9 m. All nine dams overflow in that storm. The model assumes they hold, but a real bank of
 earth can wash out, and that could be worse than having no dam. It would take about 7 storms like it to avoid as much
-damage as the dams cost, before counting smaller storms. The Weather Service puts the chance of rain like that at the
-town's gauge at 1 in 1,000 or less in any year, though a second such storm came 22 months later. In that 2018 storm the
-dams avoid only 2% of the damage. The tunnel the county is digging does far more, and costs far more.
+damage as the dams cost, so this storm alone does not justify them. Smaller storms come more often and would add to the
+saving, but we have not worked out what the dams save in an average year, so we cannot say that they would pay for
+themselves. The Weather Service puts the chance of rain like that at the town's gauge at 1 in 1,000 or less in any year,
+though a second such storm came 22 months later. In that 2018 storm the dams avoid only 2% of the damage. The tunnel the
+county is digging does far more, and costs far more.
 
 > **Please read this first.** Dry Run is a screening study made by a student. It is not an engineering design, not a
 > flood warning and not a flood map to rely on. Do not use it for safety decisions. What it gets wrong is listed in
@@ -99,6 +109,7 @@ The files the page loads are kept in `public/data`, so none of this is needed to
 follow [data-pipeline/README.md](data-pipeline/README.md) and build the C version as above, then:
 
 ```
+mkdir -p out
 node tools/export.ts town                                      # the ground, buildings and storms
 node tools/export.ts flood 2016 --res 4                        # the flood film
 node tools/export.ts back 2016 --res 4                         # the backward run and the bucket map
@@ -118,9 +129,10 @@ node tools/places.ts                                           # town names for 
 The technical report also uses two checks that the app does not show:
 
 ```
+mkdir -p out
 node tools/windows.ts --out out/windows.json                   # the price map patch by patch, on small pieces of the valley
 PLAYWRIGHT=/path/to/playwright node tests/browser/live.mjs 25 65 out/live.json
-node tools/livecheck.ts out/live.json 25 65                        # the live model against the C version
+node tools/livecheck.ts out/live.json 25 65                    # the live model against the C version
 ```
 
 ## Licence and credits
@@ -132,5 +144,6 @@ License](https://opendatacommons.org/licenses/odbl/1-0/).
 © OpenStreetMap contributors, Overture Maps Foundation. Elevation and lidar courtesy of the U.S. Geological Survey. ©
 ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
 Weather radar from NOAA. Town names from GeoNames (CC BY 4.0). World terrain from Mapzen Terrain Tiles on AWS. The 3D
-view is drawn with the [PlayCanvas](https://playcanvas.com) engine. The typeface is Overpass. Everything else is listed
-in [docs/SOURCES.md](docs/SOURCES.md).
+view is drawn with the [PlayCanvas](https://playcanvas.com) engine. The typeface is Overpass (SIL Open Font License
+1.1). The licence texts of the engine, the libraries and the typeface are in [public/licences.txt](public/licences.txt).
+Everything else is listed in [docs/SOURCES.md](docs/SOURCES.md).

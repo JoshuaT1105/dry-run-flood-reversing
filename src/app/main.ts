@@ -43,7 +43,7 @@ async function start(): Promise<void> {
     console.error(e);
     word.textContent = 'The model could not start.';
     loading.append(h('p', { class: 'small', style: { 'max-width': '40ch' } },
-      drawing ? `${e instanceof Error ? e.message : e} Dry Run needs a browser with WebGL 2, such as a current Chrome, Edge, Firefox or Safari.` : 'Its data did not download. Check the connection and reload the page.'));
+      drawing ? 'Dry Run needs a browser with WebGL 2, such as a current Chrome, Edge, Firefox or Safari.' : 'Its data did not download. Check the connection and reload the page.'));
   }
 }
 

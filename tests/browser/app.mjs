@@ -148,7 +148,7 @@ async function bench() {
   await p.until("/in the storm/.test(document.querySelector('.body').innerText)", 60000);
   await p.click('.foot .btn');
   const said = (await p.text()).match(/Stopped[^\n]*/)?.[0] ?? '';
-  check('Stop says when', /^Stopped at \d+:\d\d [ap]m\. The water shown is from that moment\.$/.test(said), said);
+  check('Stop says when', /^Stopped at \d+:\d\d [ap]m\.$/.test(said), said);
   check('no errors on the page', p.errors.length === 0, p.errors.join('; '));
   await p.context().close();
 }
@@ -205,6 +205,24 @@ async function links() {
   await p.go('proof');
   await p.go('build');
   check('dams asked for are not lost by leaving early', await p.until(says('1 dam set. Part of the link could not be read, so 1 dam is missing.'), 90000), await p.text());
+  await p.context().close();
+
+  // The plan of the Catch chapter is not mistaken for a broken link, and a broken link is called one.
+  p = await open({}, undefined, '#catch');
+  await p.click('text=Set these dams in Build');
+  await p.until(says(' dams set.'), 90000);
+  const told = (await p.text()).match(/\d+ dams set\.[^\n]*/)?.[0] ?? '';
+  check('the plan is set from Catch', !!told && !/missing|-1/.test(told), told);
+  await p.context().close();
+  p = await open({}, undefined, '#build/2018/oops');
+  check('a broken link is reported', await p.until(says('The dams in this link could not be read.'), 90000), await p.text());
+
+  // Towns are found the way people write them.
+  await p.go('anywhere');
+  for (const [typed, want] of [['Boulder, Colorado', 'CO, United States'], ['London, UK', 'United Kingdom'], ['Tbilisi, Georgia', 'Georgia'], ['Atlanta, Georgia', 'GA, United States'], ['Paris, Fr', 'France']]) {
+    await p.fill('#town', typed);
+    check(`${typed} is found`, await p.until(`document.querySelector('.found li')?.textContent === ${JSON.stringify(`${typed.split(',')[0]} ${want}`)}`));
+  }
   await p.context().close();
 }
 

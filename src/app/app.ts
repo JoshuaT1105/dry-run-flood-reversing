@@ -112,7 +112,7 @@ const STEPS = [['flood', 'Flood'], ['rewind', 'Rewind'], ['catch', 'Catch'], ['b
 export type StepId = (typeof STEPS)[number][0];
 
 export const VIEWS: Record<'all' | 'street' | 'valley' | 'above', Partial<View>> = {
-  all: { x: 1950, y: 3250, dist: 8300, yaw: 292, pitch: 40 },
+  all: { x: 1950, y: 2850, dist: 10500, yaw: 292, pitch: 40 },
   valley: { x: 2350, y: 3260, dist: 3700, yaw: 288, pitch: 34 },
   street: { x: 3130, y: 3300, dist: 820, yaw: 286, pitch: 27 },
   above: { x: 1950, y: 3150, dist: 9800, yaw: 300, pitch: 58 },
@@ -231,7 +231,7 @@ export class App {
       act('Turn right', 'M20 12a8 8 0 1 0-2.600 5.900M20 12l2.500-3.500M20 12l-4-1.800', () => turn(30)),
       act('Closer', 'M12 5v14M5 12h14', () => near(0.7)),
       act('Further away', 'M5 12h14', () => near(1.4)),
-      h('button', { type: 'button', onclick: () => { this.touched = true; void this.stage.rig.fly(this.stage === stage ? VIEWS.all : { x: 2560, y: 2560, dist: 9200, pitch: 42 }); } }, 'Whole model'),
+      h('button', { type: 'button', onclick: () => { this.touched = true; void this.stage.rig.fly(this.stage === stage ? VIEWS.all : { x: 2560, y: 2400, dist: 12500, pitch: 42 }); } }, 'Whole model'),
       h('button', { type: 'button', onclick: () => { this.touched = true; void this.stage.rig.fly(this.stage === stage ? VIEWS.street : { x: 2560, y: 2560, dist: 1400, pitch: 30 }); } }, 'Town centre'));
     this.box.append(h('div', { class: 'labels', 'aria-hidden': 'true' }, ...this.labels), this.hover, views, this.timeline.root);
     this.timeline.onSeek = (m) => { this.player.play(0); this.timeline.setPlaying(false); this.player.seek(m); };
@@ -499,8 +499,10 @@ export class App {
 
   tip(px: number, py: number): void {
     this.hover.hidden = false;
-    const w = this.hover.offsetWidth, W = this.box.clientWidth;
-    this.hover.style.transform = `translate(${Math.min(px + 16, W - w - 8)}px, ${Math.max(py - 64, 8)}px)`;
+    // Clear of the row of buttons at the top: below the finger if there is no room above it.
+    const w = this.hover.offsetWidth, W = this.box.clientWidth, top = this.views.offsetTop + this.views.offsetHeight + 8, beside = px + 16 + w < this.views.offsetLeft;
+    const y = beside ? Math.max(py - 64, 8) : py - 64 < top ? Math.max(py + 24, top) : py - 64;
+    this.hover.style.transform = `translate(${Math.min(px + 16, W - w - 8)}px, ${y}px)`;
   }
 
   sample(g: GridFrame, a: Uint8Array, x: number, y: number): number {

@@ -24,7 +24,7 @@ export function buildChapter(app: App): Chapter {
   stage.showDamage(0);
 
   // A link, or the Catch chapter, may ask for a storm and dams.
-  const link = planIn(location.hash);
+  const link = planIn(location.hash), broken = !app.ask && !link && location.hash.startsWith('#build/');
   if (app.ask) address(hashOf(app.ask));
   const asked = app.ask ?? link ?? due;
   app.ask = null;
@@ -65,7 +65,7 @@ export function buildChapter(app: App): Chapter {
 
   const b = bench(app, {
     dams1st: true, began: () => { fresh = false; hint.hidden = true; },
-    stage, live, ...kept, tallest: 4, load: asked?.dams, lost: asked?.lost ?? (location.hash.startsWith('#build/') && !link ? -1 : 0), loaded: () => { due = null; }, plan: app.plans?.live, whole: app.plans?.ponds.length, hash: (dams) => hashOf({ storm: storm as '2016' | '2018', scale, dams }),
+    stage, live, ...kept, tallest: 4, load: asked?.dams, lost: asked ? asked.lost : broken ? -1 : 0, loaded: () => { due = null; }, plan: app.plans?.live, whole: app.plans?.ponds.length, hash: (dams) => hashOf({ storm: storm as '2016' | '2018', scale, dams }),
     view: { x: 2150, y: 3400, dist: 5200, yaw: 290, pitch: 47 }, close: VIEWS.valley,
     at: inEllicott, town: 'Ellicott City, Maryland',
     street: { name: 'Lower Main Street', x: 3228, y: 3290 },
@@ -94,6 +94,7 @@ export function buildChapter(app: App): Chapter {
       h('p', {}, `${app.finger ? 'Tap a stream to see the dam that fits, tap again to build it' : 'Point at a stream to see the dam that fits, click to build it'}, then run the storm.`),
       hint,
       ...b.parts,
+      h('p', { class: 'small' }, 'Dry Run picks the pipe of each dam you set: with the pool full, it lets through about a quarter of a rough 2016 peak flow from the land above.'),
       h('p', { class: 'small' }, 'Nothing here is recorded: the flood model runs on your own graphics card, on 8 m cells. The recorded runs and the first price map use 4 m cells, so the totals differ, and so can the answer to which dams work best: one set that took 20% off the damage on 8 m cells took only 10.5% off on 4 m cells. Use this to explore, not to choose.'),
     ],
     foot: [b.go, app.next('anywhere', 'Try another town', 'btn plain')],

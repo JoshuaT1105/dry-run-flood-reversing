@@ -76,7 +76,7 @@ export class Timeline {
     const x = (m: number) => this.x0 + (m / d.minutes) * (this.x1 - this.x0);
     this.x0 = 2;
     this.x1 = W - 8;
-    const rainH = H * 0.32, base = H - 18, top = rainH + 14, most = Math.max(...d.rain, 1), deep = Math.max(1, ...d.level.map((q) => q[1]), ...(d.other ?? []).map((q) => q[1]));
+    const rainH = H * 0.32, base = H - 18, top = rainH + (H < 80 ? 5 : 14), most = Math.max(...d.rain, 1), deep = Math.max(1, ...d.level.map((q) => q[1]), ...(d.other ?? []).map((q) => q[1]));
     const y = (v: number) => base - (v / deep) * (base - top);
     const kids: SVGElement[] = [], bw = (this.x1 - this.x0) / d.minutes;
     for (let i = 0; i < d.minutes; i++) {
@@ -118,6 +118,7 @@ export class Timeline {
       h('strong', {}, clock(d.startMinute + minute)),
       h('span', {}, h('i', { class: 'key rain' }), 'Rain ', h('b', {}, `${Math.round(r)} mm/h`)),
       h('span', {}, h('i', { class: 'key level' }), 'Water on Main Street ', h('b', {}, metres(v))),
+      ...(d.other ? [h('span', {}, h('i', { class: 'key was' }), 'Without dams ', h('b', {}, metres(this.levelAt(d.level, minute))))] : []),
     );
   }
 }

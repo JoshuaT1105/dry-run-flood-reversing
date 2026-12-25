@@ -16,25 +16,34 @@ dollars of extra damage caused by one more bucket (10 litres) of rain landing on
 ## 2. The flood model
 
 **Equations.** Full two-dimensional shallow-water equations on a square grid. Water depth sits in the cells and flow on
-the faces between them (Bates et al. 2010, de Almeida et al. 2012), with an upwind advection term capped at 5 m/s²
-(after SFINCS, Leijnse et al. 2021) and friction taken half-implicitly. Flow is limited to Froude number 2. The step
-length follows the fastest wave: 0.5 of the grid limit for the live model and every 4 m result, 0.7 for the search and
-the whole-valley checks on the 8 m grid.
+the faces between them (Bates et al. 2010), with an upwind advection term capped at 5 m/s² (after SFINCS, Leijnse et al.
+2021) and friction taken half-implicitly. Flow is limited to Froude number 2. The step length follows the fastest wave:
+0.5 of the grid limit for the live model and every 4 m result, 0.7 for the search and the whole-valley checks on the 8 m
+grid.
 
 **Rain.** Weather radar gives where and when. The town's rain gauge gives how much. The storm is stored as two maps with
-one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step. The runs for the dams and the price map stop
-after 145 minutes (2016) or 200 minutes (2018), when the deepest water has passed. In 2016 that leaves out the last 25
-minutes of rain, about 7% of the total. Run to the end without dams, the damage is the same to within $100 in both
-storms.
+one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step. This keeps about 90% of the rain field (by
+sum of squares) and smooths its sharpest bursts. In the gauge's wettest half hour of 2016 the model has 2.9 inches where
+3.2 were measured, and in its wettest two hours 5.6 where 5.9 were measured. The runs for the dams and the price map
+stop after 145 minutes (2016) or 200 minutes (2018), when the deepest water has passed. In 2016 that leaves out the last
+25 minutes of rain, about 7% of the total. Run to the end without dams, the damage is the same to within $2,400 (0.01%)
+in 2016 and to the dollar in 2018.
 
 **Ground.** USGS lidar at 1 m, flown in December 2018, averaged to 4 m and 8 m. Culverts and covered streams are cut
 open along their mapped lines. Where a stream or a hollow is blocked by a road or railway bank and no culvert is mapped,
 the pipeline infers one: 68 of the 111 openings in the watershed. Buildings are solid blocks: water goes around them.
 
+**Edges and roughness.** Water leaves the model freely at the edge of the watershed and where the stream meets the
+Patapsco River. Each kind of ground has one Manning roughness, for example 0.016 on roads, 0.035 on grass, 0.045 in
+streams and 0.12 in woods.
+
 **Damage.** For every wall that a building shows to open ground, the deepest water beside it is read against US Army
 Corps of Engineers depth-damage curves and multiplied by that wall's share of the building's value (Hazus 6.1
-replacement costs carried to 2026). Only buildings on the valley floor count: within 120 m of a stream and less than 4 m
-above it. The model has no storm drains, so a puddle against an uphill house means nothing.
+replacement costs carried to 2026). The curves ([which ones](SOURCES.md#money)) include contents, so a deeply flooded
+shop can lose more than the building is worth. A home's first floor is taken as 0.3 m above the ground, a shop's as
+level with the street. Water less than 15 cm deep does no damage. Only buildings on the valley floor count: within 120 m
+of a stream and less than 4 m above it. The model has no storm drains, so a puddle against an uphill house means
+nothing.
 
 **What was tuned.** Three things, on the 2016 flood only:
 
@@ -47,13 +56,18 @@ above it. The model has no storm drains, so a puddle against an uphill house mea
 The second was changed after an early 2018 run had been seen. The reason was 2016: with a narrow slot the model left 2.5
 m of water at shops that recorded 0.15 to 0.6 m. Still, the 2018 test is not perfectly blind, and we say so.
 
+**Other towns.** The Anywhere chapter builds the same model on a 5.12 km square of 10 m cells, from open terrain tiles
+and Overture Maps. Streams are cut through banks up to 9 m high that block them. The ground soaks up water at the soil
+table's own rate, not three times it as in Ellicott City, and the rain is the same everywhere. Nothing there has been
+checked against a real flood.
+
 ## 3. The backward run
 
 The model is a long chain of simple steps. If one step takes the state `x` to `F(x)`, then a small change `dx` becomes
 `F'(x) dx`. The backward run multiplies by the transpose of every `F'`, from the last step to the first. It starts from
 the slope of the damage curves at the deepest water beside each wall, and ends with the change in total damage for a
 small change in rain on every cell. This is the discrete adjoint: the derivative of the program itself, not of the
-equations on paper, so it can be checked to many digits.
+equations on paper, so it can be checked to many digits. The step lengths are held as the forward run chose them.
 
 The forward run has to be known at every step of the way back. Storing all of it would take about 80 GB on the coarse
 grid. So the state is saved every 512 steps, and each stretch is run again when the backward run needs it, first saving
@@ -89,9 +103,10 @@ failed on the whole of it: momentum prices kept growing in the big streams and p
 every cell had it. With the limiter the hillside above gives $0.20 per m³. All three versions of the solver have it, and
 the exact form is kept for the tests that need it. Section 5 shows what it does to the errors.
 
-**What the price means.** It is a marginal price: the cost of the *next* bucket. A dam holds hundreds of thousands of
-buckets or more, and each one it stops makes the next one a little cheaper. So the price is used to decide where to
-look, and every plan is then checked by running the whole storm again.
+**What the price means.** It is a marginal price: the cost of the *next* bucket. That bucket is spread over the storm in
+step with the rain that fell on the cell. A dam holds hundreds of thousands of buckets or more, and each one it stops
+makes the next one a little cheaper. So the price is used to decide where to look, and every plan is then checked by
+running the whole storm again.
 
 **What the map shows.** In the 2016 storm the costliest rain does not fall beside lower Main Street, where the shops
 flooded. Take the tenth of the land where one more bucket costs most: ⟨FAR⟩ of it is more than a mile from the middle of
@@ -107,7 +122,9 @@ apart: rain near the street has run off before the streams peak, and it passes f
    building that counts for damage (small sheds and garages do not), if the pool would cover more than three road cells,
    or if the dam would be more than 200 m long.
 2. **What it costs.** $330 per m³ of storage, from two of Howard County's finished ponds, plus $75 per m³ of earth in
-   the dam.
+   the dam. Those two ponds hold about 12,000 and 16,000 m³. Seven of the nine dams in the plan hold 2,000 to 5,000 m³.
+   Small works usually cost more for each m³, so the real price is probably higher. That counts more against our plan
+   than against the best simple rule, which buys fewer and mostly larger dams.
 3. **What it might save.** The backward run records the price of water at each site at every moment. The flow recorded
    there is routed through the pond and its pipe; flow held back is credited at the price of that moment, and flow let
    out later is charged at the later price. One backward run prices every site.
@@ -117,32 +134,39 @@ apart: rain near the street has run off before the streams peak, and it passes f
    one, swap one, change a height or a pipe, each with a full run. A change is kept only if the run is better and causes
    no more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper. A dam must save at
    least 5 cents in this one storm for every dollar it costs when it is added, or the money is left unspent. Last, the
-   dams are put in building order, those missed most per dollar first, so that any smaller budget pays for the first
-   few.
+   dams are put in building order, those missed most per dollar first, so that a smaller budget pays for the first few.
+   The search was not run again for each smaller budget. What counts is what is lost when a dam is taken out of the full
+   plan, so a dam can do little until later ones stand. The sixth is such a case: when it is built it avoids only
+   $22,000 for its $1.7 million, but taking it out of the full plan would add about $215,000 of damage.
 5. **Learning from failure.** The first version of the search kept trying dams on one stretch of stream where the
    estimate was high and every full run showed no saving. Now each trial corrects the estimate for dams of a like size
    within a few hundred metres, so a stretch where dams fail is soon left alone.
 6. **Check.** Every step of the finished plan, and every simpler rule, is run once more with the shorter time step of
-   all our results. Those runs are the ones shown. They report the new damage for every budget and for the 2018 storm.
+   all our results. Those runs are the ones shown. They report the new damage for every budget. The full plan is also
+   run on the 2018 storm.
 
 **Search on the grid you trust.** The first search ran on 8 m cells, because a flood there takes about an eighth of the
 time. Two searches from different starts met at nearly the same answer: 15 dams for $20 million, 12 of them the same,
-which took 20% off the damage on that grid. Built on 4 m cells, the same dams took only 10.5% off. The two grids do not
-agree on which dams work. So the search now runs on 4 m cells from the start, on the dams that fit that ground.
+which avoided $3.3 million, 20% of the damage on that grid. Built on 4 m cells, the same dams avoided $2.6 million,
+10.5% of a larger total. So the search now runs on 4 m cells from the start, on the dams that fit that ground. The plan
+it found is only a little better: 10.8% for $19.2 million, against 10.5% for $19.4 million.
 
 **Where the plan came from.** One search on 4 m cells was not enough either. Runs from different starts ended at plans
-of nearly the same worth with quite different dams. So we put about 17 more starting plans together from dams that had
-done well in the trials, ran each, and let the search go on from the best. That gave the plan shown, which is kept in
+of nearly the same worth with quite different dams. So we put 24 more starting plans together from dams that had done
+well in the trials, ran each, and let the search go on from the best. That gave the plan shown, which is kept in
 `tools/ellicott-plan.json`. The best plans we found all leave about $22.5 million of damage. Running the search command
 again gives a plan of its own, which may differ from this one.
 
 **The simpler rules** get the same money, the same list of possible dams and pipes sized by one backward run. Dry Run
-also adjusts its pipes as it goes, with full floods. The plans do not cost exactly the same, so each rule is compared
-with the part of the plan that costs no more than the rule does.
+has two advantages: it chose its dams with full floods of this same storm, and it adjusted its pipes the same way. We
+did not run the rules on the 2018 storm. The plans do not cost exactly the same, so each rule is compared with the part
+of the plan that costs no more than the rule does. An earlier run of the cheapest-storage rule chose from the dams that
+fit the 8 m ground. Built on 4 m cells, its dams avoided $2.4 million for $17.7 million, so the plan's lead is not
+large.
 
 **Dams that overflow.** In the model, water that tops a dam runs over it and the dam holds. A real bank of earth can
-wash out, and that could be worse than having no dam. The Catch chapter says how many of the dams are topped in each
-storm.
+wash out, and that could be worse than having no dam. In the 2016 storm all nine are topped, by 0.1 to 0.9 m of water.
+The Catch chapter gives the depth for each dam.
 
 **The county's tunnel.** `tools/tunnel.ts` puts the North Tunnel in the model, alone and with the dams. The county says
 it will carry 26,000 gallons (98 m³) a second and take water in by Frederick Road at Papillon Drive and at Parking Lot
@@ -152,10 +176,10 @@ to the Patapsco River. In the 2016 storm this cuts the damage from $25.2 million
 let each pit take 98 m³ a second gave $13.4 million, which was too kind to the tunnel.
 
 **Smaller storms and a changed model.** `tools/stress.ts` runs the finished plan on 2016 rain scaled down to 2, 3, 4 and
-5 inches at the town's gauge. It also runs the plan and the best simple rule, on the same budget, with 20% rougher
-ground, with ground that soaks up half as much, and with 20% more rain, to see whether the plan only wins under the
-exact settings it was found with. Last, it blocks every pipe. With all the dams, damage falls like this: 2 inches, from
-$2.4 million to $2.2 million; 3 inches, from $8.9 million to $7.6 million; 4 inches, from $15.5 million to $13.5
+5 inches in two hours at the town's gauge. It also runs the plan and the best simple rule, on the same budget, with 20%
+rougher ground, with ground that soaks up half as much, and with 20% more rain, to see whether the plan only wins under
+the exact settings it was found with. Last, it blocks every pipe. With all the dams, damage falls like this: 2 inches,
+from $2.4 million to $2.2 million; 3 inches, from $8.9 million to $7.6 million; 4 inches, from $15.5 million to $13.5
 million; 5 inches, from $21.1 million to $18.2 million. On the same budget the plan avoids more than the rule each time:
 $2.5 million against $2.1 million with the ground a fifth rougher, $2.3 million against $1.7 million with soil that
 soaks up half as much and $1.8 million against $1.3 million with a fifth more rain. With every pipe blocked the damage
@@ -169,22 +193,22 @@ with the bed filling at a steady 88 mm an hour, and once taking in up to 250 mm 
 
 **How good the estimate is.** In the searches on 4 m cells that led to this plan, 48 trials added one dam to a plan and
 ran the whole storm again. They are the `taught` list in `tools/ellicott-plan.json`: dam, estimate, saving found. The
-estimate from the backward run ranked them well (correlation 0.93), but in total it promised 2.0 times the saving that
-the floods showed. That is why the estimate only chooses what to test. Dams bought on the estimate alone avoid $1.7
-million with $19.2 million, less than the $2.1 million of the best simple rule.
+estimate from the backward run followed the real saving closely (correlation 0.93, or 0.84 by rank), but in total it
+promised 2.0 times the saving that the floods showed. That is why the estimate only chooses what to test. Dams bought on
+the estimate alone avoid $1.7 million with $19.2 million, less than the $2.1 million of the best simple rule.
 
 ## 5. Is the arithmetic right?
 
 | Check | Pass mark | Where |
 |---|---|---|
 | Still water over rough ground stays still | movement below 1e-9 | `tests/benchmarks.test.ts` |
-| No water is made or lost | 1 part in 10 billion | same |
+| No water is made or lost (small made-up town, closed edges, no soaking) | 1 part in 10 billion | same |
 | Rain on a slope against the kinematic wave | error below 3% of the peak | same |
 | Steady flow settles at the Manning depth | within 2% | same |
 | Flood wave over dry ground (Hunter et al. 2005) | within 2 mm behind the front, and the front converges | same |
 | Dam break onto shallow water (Stoker 1957) | error below 4% of the starting depth | same |
-| Backward run against re-running, single cells | within 0.2% | `tests/adjoint.test.ts` |
-| Taylor test: halve the change, the leftover falls 4 times | order above 1.8 | same |
+| Backward run against re-running, 12 single cells of the same made-up town, without the limiter | within 0.2% | `tests/adjoint.test.ts` |
+| Taylor test on that town, without the limiter: halve the change, the leftover falls 4 times | order above 1.8 | same |
 | The price map of the real valley against more and less rain on parts of it | see below | `tools/blocks.ts`, `tools/windows.ts` |
 | C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
 | Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
@@ -199,7 +223,7 @@ cells where a bucket costs more than 0.2 cents. Those 29 hold 0.06% of the total
 
 **Step length.** On the 8 m grid the storm was run with steps of 0.7, 0.5, 0.35 and 0.2 of the limit. Damage was $16.6
 million every time. Against the shortest step, peak depths differ by 1.3 cm (root mean square over wet cells) at 0.7 and
-by 0.02 cm at 0.5. On the 4 m grid 0.7 and 0.5 differ by 2.9 cm, and damage is $25.2 million with both.
+by 0.02 cm at 0.5. On the 4 m grid 0.7 and 0.5 differ by 0.5 cm, and damage is $25.2 million with both.
 
 **Cell size.** This matters more. The same storm does $16.6 million of damage on 8 m cells and $25.2 million on 4 m
 cells, probably because streets and gaps between buildings are drawn more truly. We have no finer run to show that the
@@ -234,6 +258,7 @@ the street outside. The worst is 8095 Main Street: 2.7 m in the model, about 1.5
 ## 7. What it leaves out
 
 - Storm drains under the streets.
+- The level of the Patapsco River. When it is high, water drains more slowly from the foot of Main Street.
 - The real size of the culverts. Each one is an open cut one cell wide, wider on the lower stream. It has no roof to
   hold water back and never clogs. Most real culverts carry less.
 - Cars, debris and moving soil, which blocked bridges and dug holes in both floods.

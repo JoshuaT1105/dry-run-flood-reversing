@@ -1,6 +1,6 @@
 /**
  * Problems with exact answers. Each returns the exact curve, the model's curve and the error,
- * for the tests, the report and the in-app "Proof" panel.
+ * for the tests listed in docs/METHODS.md.
  */
 import { DEFAULT_NUMERICS, G, step, zeroState, type Numerics, type State, type Terrain } from '../solver/reference.ts';
 

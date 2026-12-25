@@ -28,7 +28,7 @@ export function floodChapter(app: App): Chapter {
     cost.replaceChildren(usd(app.costAt(flood.head, m)), h('small', {}, 'in the model so far'));
   };
   player.onTime = show;
-  deep.replaceChildren(feet(deepest), h('small', {}, `${deepest.toFixed(1)} m, on lower Main Street in the model. The county recorded 4 to 6 ft inside shops there.`));
+  deep.replaceChildren(feet(deepest), h('small', {}, `${deepest.toFixed(1)} m, on lower Main Street in the model. The county recorded 4 to 6 ft inside shops there, measured from their floors and not from the street. The model is also about 0.7 m too deep here.`));
 
   void (async () => {
     if (app.slow) { player.seek(player.length); app.playing(0); return void stage.rig.fly(VIEWS.valley, 0); }

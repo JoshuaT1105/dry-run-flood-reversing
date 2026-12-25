@@ -28,9 +28,12 @@ const brief = (p: Pond): PondBrief => {
   // the dam's two ends are the cells furthest apart
   let a = p.dam[0], b = p.dam[0], far = -1;
   for (const i of p.dam) for (const j of p.dam) { const d = Math.hypot(x(i) - x(j), y(i) - y(j)); if (d > far) { far = d; a = i; b = j; } }
+  // The bank runs to the outer edge of those cells. A dam of one cell stands between the two higher neighbours.
+  const n = scene.nx, z = scene.ground, up = far > 0 || Math.min(z[a - 1], z[a + 1]) >= Math.min(z[a - n], z[a + n]);
+  const ux = far > 0 ? (x(b) - x(a)) / far : up ? 1 : 0, uy = far > 0 ? (y(b) - y(a)) / far : up ? 0 : 1, half = scene.dx / 2 / Math.max(Math.abs(ux), Math.abs(uy));
   return {
     id: p.id, x: x(p.cell), y: y(p.cell), height: p.height, crest: p.crest, volume: p.volume, cost: p.cost, hectares: p.hectares, cda: p.cda,
-    line: [[x(a), y(a)], [x(b), y(b)]], area: p.pool.length * scene.dx * scene.dx,
+    line: [[x(a) - ux * half, y(a) - uy * half], [x(b) + ux * half, y(b) + uy * half]], area: p.pool.length * scene.dx * scene.dx,
   };
 };
 

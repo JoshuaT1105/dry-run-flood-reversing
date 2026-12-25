@@ -2,6 +2,7 @@
 
 Turns open data into the model grids and map layers for the Ellicott City case
 study. Nothing here is hand-drawn: rerun it and you get the same files.
+You need Python 3.12 or newer (we used 3.13).
 
 ```
 python3 -m venv .venv && . .venv/bin/activate
