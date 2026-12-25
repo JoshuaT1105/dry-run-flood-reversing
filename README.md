@@ -95,11 +95,11 @@ npx vitest run
 
 runs the tests of the model against exact solutions, of the backward run against re-running, and of the C version
 against the plain one. Without the first line the test of the C version is skipped. (Apple's own `gcc` has no OpenMP:
-use one from Homebrew.) The graphics card version and the page itself are tested in a real browser. That needs
-Playwright:
+use one from Homebrew.) The browser version of the model and the page itself are tested in Chromium, so far only with
+software graphics and not on a real graphics card. That needs Playwright:
 
 ```
-PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs    # the model on the graphics card
+PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs    # the model in the browser
 PLAYWRIGHT=/path/to/playwright node tests/browser/app.mjs    # clicks through the page, with downloads that fail on purpose
 ```
 

@@ -86,7 +86,7 @@ decides. Set a budget and see which dams it buys, what they avoid, and how they 
 the same money. Then set your own, change the storm, and run the flood model yourself in the browser. A link carries
 your dams to anyone you send it to, and a button saves them as a map file for QGIS.
 
-![A visitor's own dam, with the flood model running on their graphics card](⟨RAW⟩/docs/images/build.jpg)
+![A dam set by hand in Build, after the flood model ran in the browser](⟨RAW⟩/docs/images/build.jpg)
 
 **Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for
 the same questions. Proof puts the model beside the records of both floods and shows where it is wrong. In the 2016
@@ -105,7 +105,8 @@ The full method is in [the technical report](⟨REPO⟩/blob/main/docs/METHODS.m
   drains and would leave false puddles on the hills. The totals are good for comparing plans, not for pricing one shop.
 - **It runs on the visitor's graphics card** in WebGL 2. There is no server of ours, no account and no tracking. Build
   and Anywhere run it live, Build on 8 m cells, which are good for exploring but not for choosing dams. The other
-  chapters play runs made beforehand with the C version on finer 4 m cells.
+  chapters play runs made beforehand with the C version on finer 4 m cells. We had no graphics card to test with: the
+  browser drew in software on our computer, so a run in Build took about five minutes. A real card should be faster.
 - **It is written three times**: in plain double precision to be read, in WebGL 2 for browsers and in C for long
   searches. Tests hold the three together.
 - **The dam search** starts from 572 dams that would fit. One backward run estimates how much damage each would avoid,
@@ -114,7 +115,7 @@ The full method is in [the technical report](⟨REPO⟩/blob/main/docs/METHODS.m
 
 **The checks.** In single cells of a small test town the backward run matches running the flood again to under 0.01%. On
 the real valley we ran the storm 62 more times, with more and with less rain on each of 31 blocks, and the price map was
-1.7% off on average. The depths on a graphics card match the slow double-precision code to under 0.01%. Against the USGS
+1.7% off on average. The browser version matches the slow double-precision code to under 0.01%. Against the USGS
 estimates of the peak flows in 2016, the model is 6% high on Hudson Branch, 26% low on Tiber Branch and 23% high on New
 Cut Branch.
 

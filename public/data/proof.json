@@ -126,11 +126,11 @@
    "result": "4.6 times"
   },
   {
-   "name": "Water depths, graphics card against slow double-precision code: difference",
+   "name": "Water depths, browser version against slow double-precision code: difference",
    "result": "under 0.01%"
   },
   {
-   "name": "Water prices, graphics card against slow double-precision code: difference",
+   "name": "Water prices, browser version against slow double-precision code: difference",
    "result": "under 0.01%"
   }
  ],

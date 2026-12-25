@@ -71,8 +71,8 @@ const pct = (q: number) => (100 * q < 0.01 ? 'under 0.01%' : `${(100 * q).toFixe
 const tests = [
   { name: `Price of water in ${checked} single cells of a test town, backward run against re-running the flood: worst difference`, result: pct(worst) },
   { name: 'Halve the change, and the leftover error should fall 4 times: it falls', result: `${(2 ** rate).toFixed(1)} times` },
-  { name: 'Water depths, graphics card against slow double-precision code: difference', result: pct(gpu.peak.rel) },
-  { name: 'Water prices, graphics card against slow double-precision code: difference', result: pct(gpu.source.rel) },
+  { name: 'Water depths, browser version against slow double-precision code: difference', result: pct(gpu.peak.rel) },
+  { name: 'Water prices, browser version against slow double-precision code: difference', result: pct(gpu.source.rel) },
 ];
 
 const off = (f: { model: number; seen: number }) => f.model / f.seen - 1, by = flows.filter((f) => f.year === 2018), low = by.filter((f) => off(f) < -0.25).length;

@@ -211,7 +211,7 @@ the estimate alone avoid $1.7 million with $19.2 million, less than the $2.1 mil
 | Taylor test on that town, without the limiter: halve the change, the leftover falls 4 times | order above 1.8 | same |
 | The price map of the real valley against more and less rain on parts of it | see below | `tools/blocks.ts`, `tools/windows.ts` |
 | C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
-| Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
+| Browser version (WebGL 2) against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
 | The live model in a browser against the C code, 25 minutes of the real storm on the whole town | depth within one step of the display scale, price within about 12% | `tools/livecheck.ts` |
 
 **The price map of the real valley.** The valley was cut into 31 blocks, 640 m wide. Each block got 10% more rain in one
@@ -219,7 +219,8 @@ run of the whole storm and 10% less in another, and the change in damage was com
 the map is 1.7% off on 4 m cells, and 1.5% off on 8 m cells. Without the limiter the 8 m map is 5.9% off and 5.2% too
 low.
 
-**The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,844. The two are
+**The live model.** Every browser check ran in Chromium with the graphics drawn in software, on a computer without a
+graphics card. We have not measured it on a real card, in Safari or in Firefox. Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,844. The two are
 compared in the steps in which the app stores them. The deepest water agrees within one step at all 27,483 wet cells
 (about 3 cm where the water is 2 m deep). The prices agree within three steps (about 12%) at all but 29 of the 83,323
 cells where a bucket costs more than 0.2 cents. Those 29 hold 0.06% of the total price.
