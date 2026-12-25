@@ -20,6 +20,8 @@ if (!shot.live) await page.clock.install({ time: new Date('2026-12-24T12:00:00Z'
 await page.goto(arg('url', 'http://127.0.0.1:5199/'));
 const step = async (ms) => (shot.live ? page.waitForTimeout(ms) : page.clock.runFor(ms));
 for (let i = 0; !(await page.evaluate(() => window.ready === true)); i++) { if (i > 900) throw new Error('the app did not start'); await step(100); await new Promise((r) => setTimeout(r, 100)); }
+// From here on only this program moves the app's clock. Left alone it runs on between two pictures, and the film rushes.
+if (!shot.live) await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
 // Draw only the frames that are kept.
 const drawing = (on) => page.evaluate((v) => { dryrun.stage.app.autoRender = v; }, on);
 if (!shot.live) await drawing(false);
@@ -41,6 +43,8 @@ const tools = {
   run: (f, a) => page.evaluate(f, a),
   /** waits in real time while the app's clock ticks slowly: for downloads and unpacking */
   settle: async (n = 20) => { for (let i = 0; i < n; i++) { await step(16); await new Promise((r) => setTimeout(r, 60)); } },
+  /** lets the app's own timers fire while the picture stands still */
+  tick: () => step(1),
   /** moves the pointer over some seconds */
   move: (x, y, secs = 0.8) => { glide = { x0: hand.x, y0: hand.y, x, y, t: 0, secs }; hand.on = true; },
   click: async () => { await page.mouse.click(hand.x, hand.y); },

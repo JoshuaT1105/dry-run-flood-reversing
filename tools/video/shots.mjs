@@ -24,7 +24,7 @@ const heading = (words, secs, up = 10) => async (t) => {
 
 /** Holds the film until something is true on the page. The model takes minutes here, seconds on a graphics card. */
 const until = async (t, f, a) => {
-  for (let i = 0; i < 20000 && !(await t.run(f, a)); i++) { if (i % 10 === 9) await t.settle(1); await new Promise((r) => setTimeout(r, 120)); }
+  for (let i = 0; i < 20000 && !(await t.run(f, a)); i++) { if (i % 20 === 19) await t.tick(); await new Promise((r) => setTimeout(r, 120)); }
 };
 
 /** Opens Rewind and holds it at the start of the backward film. */
@@ -46,7 +46,7 @@ export const shots = {
       await fly({ x: 2900, y: 3280, dist: 1700, yaw: 290, pitch: 30 }, 0)(t);
       await t.settle(6);
     },
-    at: [[0, ({ run }) => run(() => dryrun.playing(-14))], [0.2, fly({ x: 2000, y: 3300, dist: 6600, yaw: 296, pitch: 40 }, 6.4)]],
+    at: [[0, ({ run }) => run(() => dryrun.playing(-13))], [0.2, fly({ x: 2000, y: 3300, dist: 6600, yaw: 298, pitch: 40 }, 7.7)]],
   },
   /** Main Street, 30 July 2016. */
   flood: {
