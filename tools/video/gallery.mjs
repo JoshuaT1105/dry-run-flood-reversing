@@ -23,21 +23,37 @@ const priced = async (p) => {
   await p.waitForTimeout(2500);
 };
 
+/** The backward run, stopped at a minute of the storm. */
+const rewound = async (p, minute) => {
+  await go(p, 'rewind');
+  await p.waitForFunction(() => dryrun.player.speed < 0, null, { timeout: 120000 });
+  await p.evaluate((m) => { dryrun.playing(0); dryrun.player.seek(m); }, minute);
+};
+/** Only the name in the panel. */
+const title = (p) => p.evaluate(() => {
+  const body = document.querySelector('.body'), name = document.createElement('h2'), line = document.createElement('p');
+  for (const e of document.querySelectorAll('.top, .steps, .foot, .views, .timeline, .labels')) e.style.visibility = 'hidden';
+  name.textContent = 'Dry Run';
+  line.textContent = 'Rehearse the flood before the rain does.';
+  body.replaceChildren(name, line);
+  Object.assign(body.style, { display: 'flex', flexDirection: 'column', justifyContent: 'center' });
+  Object.assign(name.style, { fontSize: '84px', margin: '0 0 14px' });
+  Object.assign(line.style, { fontSize: '29px', lineHeight: 1.25, fontWeight: 500 });
+});
+
 const pictures = {
-  /** The name beside the priced valley. */
+  /** The name beside the valley in the storm, with the price climbing its streams. */
   '0-cover': async (p) => {
+    await rewound(p, 90);
+    await p.evaluate(() => dryrun.stage.showStain(0));
+    await fly(p, { x: 3030, y: 3315, dist: 600, yaw: 290, pitch: 28 });
+    await title(p);
+  },
+  /** The name beside the priced valley. */
+  '0-other': async (p) => {
     await priced(p);
     await fly(p, { x: 1850, y: 2950, dist: 8300, yaw: 294, pitch: 45 });
-    await p.evaluate(() => {
-      const body = document.querySelector('.body'), name = document.createElement('h2'), line = document.createElement('p');
-      for (const e of document.querySelectorAll('.top, .steps, .foot, .views, .timeline, .labels')) e.style.visibility = 'hidden';
-      name.textContent = 'Dry Run';
-      line.textContent = 'Rehearse the flood before the rain does.';
-      body.replaceChildren(name, line);
-      Object.assign(body.style, { display: 'flex', flexDirection: 'column', justifyContent: 'center' });
-      Object.assign(name.style, { fontSize: '84px', margin: '0 0 14px' });
-      Object.assign(line.style, { fontSize: '29px', lineHeight: 1.25, fontWeight: 500 });
-    });
+    await title(p);
   },
   '1-prices': async (p) => { await priced(p); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
   '2-flood': async (p) => {
@@ -45,15 +61,24 @@ const pictures = {
     await p.evaluate(() => { dryrun.playing(0); dryrun.player.seek(88); });
     await fly(p, { x: 3170, y: 3300, dist: 470, yaw: 294, pitch: 23 });
   },
-  '3-rewind': async (p) => {
-    await go(p, 'rewind');
-    await p.waitForFunction(() => dryrun.player.speed < 0, null, { timeout: 120000 });
-    await p.evaluate(() => { dryrun.playing(0); dryrun.player.seek(76); });
-    await fly(p, { x: 2350, y: 3260, dist: 3600, yaw: 288, pitch: 34 });
+  '3-rewind': async (p) => { await rewound(p, 76); await fly(p, { x: 2350, y: 3260, dist: 3600, yaw: 288, pitch: 34 }); },
+  '4-dams': async (p) => { await go(p, 'catch'); await p.waitForFunction(() => dryrun.stage.pins.length >= dryrun.plans.best, null, { timeout: 60000 }); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
+  /** The biggest dam of the plan at the height of the storm. */
+  '5-holding': async (p) => {
+    await go(p, 'catch');
+    await p.waitForTimeout(3000);
+    await p.evaluate(() => document.querySelector('.foot .btn.plain').click());
+    await p.waitForTimeout(6000);
+    await p.evaluate(async () => {
+      const f = await dryrun.film('flood-plan.film');
+      while (f.loaded < f.length) await new Promise((r) => setTimeout(r, 200));
+      dryrun.playing(0); dryrun.player.seek(90);
+      const d = dryrun.plans.ponds.slice(0, dryrun.plans.best).reduce((a, b) => (b.volume > a.volume ? b : a));
+      void dryrun.stage.rig.fly({ x: d.x, y: d.y, dist: 330, yaw: 250, pitch: 24 }, 0);
+    });
   },
-  '4-dams': async (p) => { await go(p, 'catch'); await p.waitForTimeout(4000); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
-  '5-rules': async (p) => { await go(p, 'catch'); await p.waitForTimeout(4000); await fly(p, { x: 1500, y: 3650, dist: 4200, yaw: 288, pitch: 38 }); await at(p, 'Would a simpler rule do as well?'); },
-  '6-proof': async (p) => { await go(p, 'proof'); await p.waitForTimeout(3000); await at(p, 'Does the price map match'); },
+  '6-rules': async (p) => { await go(p, 'catch'); await p.waitForFunction(() => dryrun.stage.pins.length >= dryrun.plans.best, null, { timeout: 60000 }); await fly(p, { x: 1500, y: 3650, dist: 4200, yaw: 288, pitch: 38 }); await at(p, 'Would a simpler rule do as well?'); },
+  '7-proof': async (p) => { await go(p, 'proof'); await p.waitForTimeout(3000); await at(p, 'Does the price map match'); },
 };
 for (const [name, set] of Object.entries(pictures)) {
   if (only && !name.includes(only)) continue;

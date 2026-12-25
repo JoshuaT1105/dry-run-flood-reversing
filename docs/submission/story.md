@@ -35,6 +35,8 @@ A flood map shows a town where the water ends up. It does not show where to catc
 
 Dry Run is a web page. **Flood and Rewind** replay the 2016 storm in 3D on the real ground, minute by minute, and then run it backwards. Pink dye starts at the damaged buildings, climbs the streams and leaves a price on every patch of land.
 
+![The storm of 30 July 2016 on lower Main Street. Damaged buildings turn pink](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/flood.jpg)
+
 ![Dams on the price map, with the budget and the damage they avoid](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/dams.jpg)
 
 **Catch and Build** turn the prices into dry dams: banks of earth across a stream, with a pipe at the bottom, that stay empty until a storm brings more water than the pipe can carry. The prices say where to look, and a full run of the storm decides. Set a budget and see which dams it buys, what they avoid, and how they compare with simpler ways of spending the same money. Then set your own, change the storm, and run the flood model yourself in the browser. A link carries your dams to anyone you send it to, and a button saves them as a map file for QGIS.
@@ -49,7 +51,7 @@ The full method is in [the technical report](https://github.com/JoshuaT1105/hack
 
 - **The flood model** solves the full shallow-water equations on lidar ground, with the valley's 2,900 or so buildings as solid blocks. Rain comes from weather radar, matched to the town's rain gauge.
 - **The dollars** come from the deepest water at each wall of a building, read against US Army Corps of Engineers depth-damage curves and FEMA building costs. Only buildings on the valley floor count, because the model has no storm drains and would leave false puddles on the hills. The totals are good for comparing plans, not for pricing one shop.
-- **It runs on the visitor's graphics card** in WebGL 2. There is no server of ours, no account and no tracking. Build and Anywhere run it live, Build on 8 m cells, which are good for exploring but not for choosing dams. The other chapters play runs made beforehand with the C version on finer 4 m cells. We had no graphics card to test with: the browser drew in software on our computer, so a run in Build took about five minutes. A real card should be faster.
+- **It runs on the visitor's graphics card** in WebGL 2. There is no server of ours, no account and no tracking. Build and Anywhere run it live, Build on 8 m cells, which are good for exploring but not for choosing dams. The other chapters play runs made beforehand with the C version on finer 4 m cells. We had no graphics card to test with: the browser drew in software on our computer, so a run in Build took about five minutes, and longer in the film, with more running at once. A real card should be faster.
 - **The 3D view** is drawn from the same data: lidar ground, measured building heights, trees where the lidar found them and the rain of each minute. Roof shapes and windows are guesses, and some trees are left out so that the water can be seen.
 - **It is written three times**: in plain double precision to be read, in WebGL 2 for browsers and in C for long searches. Tests hold the three together.
 - **The dam search** starts from 572 dams that would fit. One backward run estimates how much damage each would avoid, all at once. The promising ones are then tested with full floods: at least 109 in all, including putting the dams in order and testing simpler rules.

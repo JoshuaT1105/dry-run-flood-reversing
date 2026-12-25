@@ -81,6 +81,8 @@ Dry Run is a web page. **Flood and Rewind** replay the 2016 storm in 3D on the r
 run it backwards. Pink dye starts at the damaged buildings, climbs the streams and leaves a price on every patch of
 land.
 
+![The storm of 30 July 2016 on lower Main Street. Damaged buildings turn pink](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/flood.jpg)
+
 ![Dams on the price map, with the budget and the damage they avoid](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/dams.jpg)
 
 **Catch and Build** turn the prices into dry dams: banks of earth across a stream, with a pipe at the bottom, that stay
@@ -110,7 +112,8 @@ report](https://github.com/JoshuaT1105/hackathon-project-completion/blob/main/do
 - **It runs on the visitor's graphics card** in WebGL 2. There is no server of ours, no account and no tracking. Build
   and Anywhere run it live, Build on 8 m cells, which are good for exploring but not for choosing dams. The other
   chapters play runs made beforehand with the C version on finer 4 m cells. We had no graphics card to test with: the
-  browser drew in software on our computer, so a run in Build took about five minutes. A real card should be faster.
+  browser drew in software on our computer, so a run in Build took about five minutes, and longer in the film, with more
+  running at once. A real card should be faster.
 - **The 3D view** is drawn from the same data: lidar ground, measured building heights, trees where the lidar found them
   and the rain of each minute. Roof shapes and windows are guesses, and some trees are left out so that the water can be
   seen.

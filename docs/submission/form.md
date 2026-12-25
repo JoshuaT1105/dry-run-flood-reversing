@@ -36,10 +36,11 @@ Everything in the gallery folder, in the order of the numbers. The first one bec
 2. The storm of 30 July 2016, replayed on the real ground
 3. The backward run: the price climbs the streams from the damaged buildings
 4. Nine dry dams for $19.2 million, and what they avoid
-5. The same money spent by simpler rules
-6. The price map against 62 more runs of the storm
-7. A dam set by hand. This computer had no graphics card, so the run took 287 seconds
-8. Todmorden, England, built from open maps and priced in the same way (also without a graphics card)
+5. The biggest of the nine dams at the height of the storm
+6. The same money spent by simpler rules
+7. The price map against 62 more runs of the storm
+8. A dam set by hand. The run took 526 seconds: this computer has no graphics card and was busy recording the video
+9. Todmorden, England, built from open maps and priced in the same way (also without a graphics card)
 
 **Tracks, if the form asks**
 Civil & Structural Engineering, and Smart Cities & Urban Planning

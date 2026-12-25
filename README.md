@@ -5,7 +5,7 @@
 [Open the live demo](https://joshuat1105.github.io/hackathon-project-completion/). It needs a browser with WebGL 2.
 There is nothing to install.
 
-![The valley above Ellicott City, stained by the damage that one more bucket of rain would do](docs/images/price-map.jpg)
+![Dry Run. The flooded main street of Ellicott City in the storm, with the price of the water climbing the streams in pink](docs/images/cover.jpg)
 
 A flood map shows where the water ends up. Dry Run asks where extra rain does the most damage. It replays a real flash
 flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets
