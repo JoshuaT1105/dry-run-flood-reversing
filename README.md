@@ -11,7 +11,7 @@ A flood map shows where the water ends up. Dry Run asks where extra rain does th
 flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets
 back to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain (10 litres)
 landing there. In our model of the 2016 storm the costliest rain did not fall on lower Main Street, where the shops
-flooded: almost all of the worst ground is more than a mile (1.6 km) away, up the valley, though only ⟨ALL⟩ of all the
+flooded: almost all of the worst ground is more than a mile (1.6 km) away, up the valley, though only 62% of all the
 land is.
 
 It uses those prices to look for small dry dams that would help (banks of earth that hold a storm back and let it out

@@ -109,10 +109,10 @@ makes the next one a little cheaper. So the price is used to decide where to loo
 running the whole storm again.
 
 **What the map shows.** In the 2016 storm the costliest rain does not fall beside lower Main Street, where the shops
-flooded. Take the tenth of the land where one more bucket costs most: ⟨FAR⟩ of it is more than a mile from the middle of
-lower Main Street, though only ⟨ALL⟩ of all the land is. Within 400 m of that point a bucket costs about ⟨NEARC⟩ cents
-on average. Two to three kilometres away it costs about ⟨FARC⟩ cents. Two likely reasons, which we have not tested
-apart: rain near the street has run off before the streams peak, and it passes fewer damaged buildings on its way.
+flooded. Take the tenth of the land where one more bucket costs most: 96% of it is more than a mile from the middle of
+lower Main Street, though only 62% of all the land is. Within 400 m of that point a bucket costs about 4 cents on
+average. Two to three kilometres away it costs about 25 cents. Two likely reasons, which we have not tested apart: rain
+near the street has run off before the streams peak, and it passes fewer damaged buildings on its way.
 
 ## 4. Finding the dams
 
@@ -214,7 +214,10 @@ the estimate alone avoid $1.7 million with $19.2 million, less than the $2.1 mil
 | Graphics card against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
 | The live model in a browser against the C code, 25 minutes of the real storm on the whole town | depth within one step of the display scale, price within about 12% | `tools/livecheck.ts` |
 
-⟨PATCHES⟩
+**The price map of the real valley.** The valley was cut into 31 blocks, 640 m wide. Each block got 10% more rain in one
+run of the whole storm and 10% less in another, and the change in damage was compared with the map. Weighted by rain,
+the map is 1.7% off on 4 m cells, and 1.5% off on 8 m cells. Without the limiter the 8 m map is 5.9% off and 5.2% too
+low.
 
 **The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,844. The two are
 compared in the steps in which the app stores them. The deepest water agrees within one step at all 27,483 wet cells

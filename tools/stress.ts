@@ -23,7 +23,7 @@ const arg = (k: string, d: string) => {
   return i < 0 ? d : process.argv[i + 1];
 };
 const DATA = fileURLToPath(new URL('../public/data/', import.meta.url));
-/** Inches of rain at the town's gauge in the 145 minutes modelled of the July 2016 storm. */
+/** Inches of rain at the town's gauge in the wettest two hours of the July 2016 storm. */
 const GAUGE = 5.92;
 /** Map metres of the ponds the county has finished, roughly: the middle of two mapped basins, and for H-4 its street address. */
 const PONDS = [{ name: 'H-7', x: 1178, y: 4609 }, { name: 'H-4', x: 956, y: 3877 }, { name: 'Quaker Mill', x: 1994, y: 3818 }];

@@ -24,6 +24,21 @@ const priced = async (p) => {
 };
 
 const pictures = {
+  /** The name beside the priced valley. */
+  '0-cover': async (p) => {
+    await priced(p);
+    await fly(p, { x: 1950, y: 3000, dist: 7500, yaw: 294, pitch: 45 });
+    await p.evaluate(() => {
+      const body = document.querySelector('.body'), name = document.createElement('h2'), line = document.createElement('p');
+      for (const e of document.querySelectorAll('.top, .steps, .foot, .views, .timeline, .labels')) e.style.visibility = 'hidden';
+      name.textContent = 'Dry Run';
+      line.textContent = 'Rehearse the flood before the rain does.';
+      body.replaceChildren(name, line);
+      Object.assign(body.style, { display: 'flex', flexDirection: 'column', justifyContent: 'center' });
+      Object.assign(name.style, { fontSize: '84px', margin: '0 0 14px' });
+      Object.assign(line.style, { fontSize: '29px', lineHeight: 1.25, fontWeight: 500 });
+    });
+  },
   '1-prices': async (p) => { await priced(p); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
   '2-flood': async (p) => {
     await p.waitForFunction(() => dryrun.player.flood && dryrun.player.flood.loaded >= dryrun.player.flood.length, null, { timeout: 120000 });

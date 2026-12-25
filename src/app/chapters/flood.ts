@@ -28,7 +28,7 @@ export function floodChapter(app: App): Chapter {
     cost.replaceChildren(usd(app.costAt(flood.head, m)), h('small', {}, 'in the model so far'));
   };
   player.onTime = show;
-  deep.replaceChildren(feet(deepest), h('small', {}, `${deepest.toFixed(1)} m, on lower Main Street in the model. The county recorded 4 to 6 ft inside shops there, measured from their floors and not from the street. The model is also about 0.7 m too deep here.`));
+  deep.replaceChildren(feet(deepest), h('small', {}, `${deepest.toFixed(1)} m, on lower Main Street in the model`));
 
   void (async () => {
     if (app.slow) { player.seek(player.length); app.playing(0); return void stage.rig.fly(VIEWS.valley, 0); }
@@ -56,6 +56,7 @@ export function floodChapter(app: App): Chapter {
       h('p', {}, 'This is the storm of 30 July 2016 in Ellicott City, Maryland, replayed by a flood model on the real ground. Buildings turn pink as the water damages them.'),
       status,
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), cost), h('div', {}, h('dt', {}, 'Deepest water'), deep)),
+      h('p', { class: 'small' }, 'The county recorded 4 to 6 ft of water inside shops on lower Main Street, measured from their floors and not from the street. The model is also about 0.7 m too deep there.'),
       h('p', {}, 'Two people died that night. Less than two years later, in May 2018, the street flooded again and one more person died.'),
     ],
     foot: [app.next('rewind', 'Run it backwards')],

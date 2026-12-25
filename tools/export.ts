@@ -116,7 +116,6 @@ export function filmOf(id: string, res: 4 | 8, ponds: Pond[] = [], name = '', ba
   console.log(`damage $${(r.J / 1e6).toFixed(1)}M`);
   if (!back) {
     film(name || `flood-${id}.film`, head, r.snaps.map((h) => Uint8Array.from(h, depthByte)));
-    if (!ponds.length) save(`peak-${id}.gzb`, pack(Uint8Array.from(r.hMax, depthByte)));
     return;
   }
   // $ per m3 of rain that landed on the cell

@@ -16,7 +16,7 @@
       { "id": "rewind4", "at": 23.0, "say": "The costly rain does not fall on lower Main Street. One more bucket close to it does about four cents of damage. Two to three kilometers up the valley, about twenty five.", "show": "The costly rain does not fall on lower Main Street.| One more bucket close to it does about 4 cents of damage.| Two to three kilometres up the valley, about 25 cents." }
     ] },
     { "shot": "proof1", "to": 11, "lines": [
-      { "id": "proof1", "at": 0.5, "say": "Does the price map match the flood model? We ran the storm sixty two more times, with more and with less rain on each part of the valley. On average the map was BLOCKS percent off.", "show": "Does the price map match the flood model?| We ran the storm 62 more times, with more and with less rain on each part of the valley.| On average the map was BLOCKS% off." }
+      { "id": "proof1", "at": 0.5, "say": "Does the price map match the flood model? We ran the storm sixty two more times, with more and with less rain on each part of the valley. On average the map was one point seven percent off.", "show": "Does the price map match the flood model?| We ran the storm 62 more times, with more and with less rain on each part of the valley.| On average the map was 1.7% off." }
     ] },
     { "shot": "budget", "to": 26.6, "lines": [
       { "id": "budget1", "at": 0.4, "say": "Those prices show where to look for dry dams: banks of earth that hold a storm back and let it out slowly.", "show": "Those prices show where to look for dry dams:| banks of earth that hold a storm back and let it out slowly." },

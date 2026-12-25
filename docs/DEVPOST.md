@@ -12,13 +12,13 @@ When a town floods, the rain that does the most damage may have fallen somewhere
 running the flood backwards.
 
 We tried it on the flash flood that hit Ellicott City, Maryland, on 30 July 2016. In our model the costliest rain did
-not fall on lower Main Street, where the shops flooded. Of the tenth of the land where extra rain costs most, ⟨FAR⟩ is
-more than a mile (1.6 km) away, though only ⟨ALL⟩ of all the land is. Most of it is near the US 29 highway. If the storm
+not fall on lower Main Street, where the shops flooded. Of the tenth of the land where extra rain costs most, 96% is
+more than a mile (1.6 km) away, though only 62% of all the land is. Most of it is near the US 29 highway. If the storm
 had been a little heavier, that tenth of the land would have caused about 31% of the extra damage. One more 10-litre
-bucket of rain does about ⟨NEARC⟩ cents of damage close to lower Main Street, and about ⟨FARC⟩ cents two to three
-kilometres up the valley. Two likely reasons, which we have not tested apart: rain that falls near the street has run
-off before the streams peak, and it passes fewer damaged buildings on its way. That is the price of the next bucket, not
-a share of the blame for the whole flood.
+bucket of rain does about 4 cents of damage close to lower Main Street, and about 25 cents two to three kilometres up
+the valley. Two likely reasons, which we have not tested apart: rain that falls near the street has run off before the
+streams peak, and it passes fewer damaged buildings on its way. That is the price of the next bucket, not a share of the
+blame for the whole flood.
 
 ![The valley above Ellicott City. The darker the ground, the more damage one more bucket of rain does there](⟨RAW⟩/docs/images/price-map.jpg)
 
@@ -112,7 +112,11 @@ The full method is in [the technical report](⟨REPO⟩/blob/main/docs/METHODS.m
   all at once. The promising ones are then tested with full floods: at least 109 in all, including putting the dams in
   order and testing simpler rules.
 
-⟨CHECKS⟩
+**The checks.** In single cells of a small test town the backward run matches running the flood again to under 0.01%. On
+the real valley we ran the storm 62 more times, with more and with less rain on each of 31 blocks, and the price map was
+1.7% off on average. The depths on a graphics card match the slow double-precision code to under 0.01%. Against the USGS
+estimates of the peak flows in 2016, the model is 6% high on Hudson Branch, 26% low on Tiber Branch and 23% high on New
+Cut Branch.
 
 ## Engineering feasibility
 
@@ -173,7 +177,8 @@ Nobody outside this project has used it yet. These are the uses we have in mind.
 - **The exact answer was not the useful one.** Our first fine map priced one hillside at 59 cents a bucket. The
   arithmetic had passed every test, but when we ran the storm again with more rain on that hillside, almost nothing
   changed. Small ripples in fast water grow and then stop, and a backward run only sees them grow. Now a price may not
-  move far from the prices around it, and we checked the new map against full runs. ⟨BLOCKS⟩
+  move far from the prices around it, and we checked the new map against full runs. With 62 more runs, it is 1.7% off on
+  average.
 - **Search on the grid you trust.** Our first search ran on coarse 8 m cells, where its plan avoided $3.3 million, 20%
   of the damage. On the 4 m cells whose results we show, the same dams avoid $2.6 million, 10.5% of a larger total. So
   we searched again on 4 m cells for about four hours. The new plan is only a little better, 10.8% for $19.2 million

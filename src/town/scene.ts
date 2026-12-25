@@ -39,8 +39,9 @@ export interface SurfaceClass {
 }
 
 /**
- * The one calibrated number: open ground soaks up three times the constant rate in the soil table.
- * It stands in for the larger early losses of dry July soil and was set on the 2016 flood alone.
+ * Set on the 2016 flood alone, like the lower stream's width and the valley-floor rule below (docs/METHODS.md):
+ * open ground soaks up three times the constant rate in the soil table. It stands in for the larger early losses of
+ * dry July soil.
  */
 export const INFILTRATION = 3;
 
@@ -102,7 +103,7 @@ const BLOCK = 6;
 
 /** 2022 replacement cost (Hazus 6.1, Tables 6-2 and 6-3) carried to 2026 with the ENR index. */
 const USD_M2 = { home: 1430 * 1.1, shop: 1438 * 1.1 };
-/** Shops hold contents worth about as much as the building; the curve is for ground floors. */
+/** Sheds, garages and the like do not count. */
 const NO_VALUE = new Set(['garage', 'garages', 'shed', 'roof', 'outbuilding', 'silo', 'shelter', 'parking', 'farm_auxiliary', 'barn']);
 const HOMES = new Set(['house', 'terrace', 'apartments', 'residential', 'detached', 'bungalow']);
 const SHOPS = new Set(['retail', 'commercial', 'office', 'entertainment', 'industrial', 'service', 'medical', 'post_office', 'civic', 'public']);
