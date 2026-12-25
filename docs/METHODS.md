@@ -154,8 +154,13 @@ let each pit take 98 m³ a second gave $13.4 million, which was too kind to the 
 **Smaller storms and a changed model.** `tools/stress.ts` runs the finished plan on 2016 rain scaled down to 2, 3, 4 and
 5 inches at the town's gauge. It also runs the plan and the best simple rule, on the same budget, with 20% rougher
 ground, with ground that soaks up half as much, and with 20% more rain, to see whether the plan only wins under the
-exact settings it was found with. Last, it blocks every pipe. ⟨STRESS⟩ The model was never checked on storms this small.
-It has no storm drains, so it may count too much damage in them.
+exact settings it was found with. Last, it blocks every pipe. With all the dams, damage falls like this: 2 inches, from
+$2.4 million to $2.2 million; 3 inches, from $8.9 million to $7.6 million; 4 inches, from $15.5 million to $13.5
+million; 5 inches, from $21.1 million to $18.2 million. On the same budget the plan avoids more than the rule each time:
+$2.5 million against $2.1 million with the ground a fifth rougher, $2.3 million against $1.7 million with soil that
+soaks up half as much and $1.8 million against $1.3 million with a fifth more rain. With every pipe blocked the damage
+in the 2016 storm is $23.4 million, against $22.5 million with the pipes open. The model was never checked on storms
+this small. It has no storm drains, so it may count too much damage in them.
 
 **Car parks.** The backward run also gives the price of letting the ground soak up more water. The app takes the car
 park cells where that is worth most, up to a million dollars at $202 per m², and runs the storm again. A real gravel bed

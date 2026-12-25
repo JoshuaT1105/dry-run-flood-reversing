@@ -27,6 +27,10 @@ For less money than that rule, $18.3 million, the first eight of our dams avoid 
 rough: the same storm does $16.6 million of damage on 8 m cells and $25.2 million on the 4 m cells used here, and we
 have no finer run to show where it settles.
 
+**Does the answer hold?** We changed the model three ways: rougher ground, soil that soaks up half as much, and a fifth
+more rain. On the same budget the plan stayed ahead of the best simple rule each time. In copies of the storm scaled
+down to 3, 4 and 5 inches of rain, the dams avoid 13% to 14% of the damage.
+
 **What they would not do.** They would not have kept Main Street dry. In the middle of lower Main Street the water still
 peaks at 2.5 m, instead of 2.9 m. All nine dams overflow in that storm. The model assumes they hold, but a real bank of
 earth can wash out, and that could be worse than having no dam. It would take about 7 storms like it to avoid as much
@@ -72,8 +76,8 @@ your dams to anyone you send it to, and a button saves them as a map file for QG
 **Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for
 the same questions. Proof puts the model beside the records of both floods and shows where it is wrong. It was tuned on
 2016. There two of its three peak flows are inside the 25% uncertainty of the records and the third is just outside, and
-the water at ten doors on Main Street is 0.5 m off on average. In 2018, the test, it carries 27% to 57% too little
-water. That test is not fully blind, and Proof says why.
+      the water at ten doors on Main Street is 0.5 m off on average. In 2018, the test, it carries 27% to 57% too little
+      water. That test is not fully blind, and Proof says why.
 
 ## Innovation and creativity
 
@@ -117,8 +121,9 @@ That is far more than our small dams do. It also costs far more: over $250 milli
 
 **What it leaves out:** storm drains, blocked culverts, moving soil, land ownership, dam safety rules and what
 neighbours want. The ground is as surveyed in December 2018, so the county's three new ponds are not in it and part of
-this saving may already be made. This is a student screening tool. It says where to look first, and an engineer has to
-do the rest. Nothing here says what the county should have done.
+this saving may already be made. Two of our nine dams stand close to those ponds. Without them the plan avoids $1.6
+million. This is a student screening tool. It says where to look first, and an engineer has to do the rest. Nothing here
+says what the county should have done.
 
 ## Sustainability and societal impact
 
