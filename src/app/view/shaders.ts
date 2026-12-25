@@ -302,7 +302,7 @@ void main(void) {
     glow *= 1.0 - k;
   }
   vec3 c = lit(p, n, sun * cloudAt(at), open);
-  c = max(c, p * p * k * 0.38) + glow * glow * 1.6;
+  c = max(c, p * p * k * (wall ? 0.38 : 0.66)) + glow * glow * 1.6;
   gl_FragColor = vec4(finish(c, vW), 1.0);
 }`;
 
