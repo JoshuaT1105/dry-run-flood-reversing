@@ -74,10 +74,10 @@ your dams to anyone you send it to, and a button saves them as a map file for QG
 ![A visitor's own dam, with the flood model running on their graphics card](⟨RAW⟩/docs/images/build.jpg)
 
 **Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for
-the same questions. Proof puts the model beside the records of both floods and shows where it is wrong. It was tuned on
-2016. There two of its three peak flows are inside the 25% uncertainty of the records and the third is just outside, and
-      the water at ten doors on Main Street is 0.5 m off on average. In 2018, the test, it carries 27% to 57% too little
-      water. That test is not fully blind, and Proof says why.
+the same questions. Proof puts the model beside the records of both floods and shows where it is wrong. In the 2016
+flood, which it was tuned on, two of its three peak flows are inside the 25% uncertainty of the records and the third is
+just outside, and the water at ten doors on Main Street is 0.5 m off on average. In 2018, the test, it carries 27% to
+57% too little water. That test is not fully blind, and Proof says why.
 
 ## Innovation and creativity
 
