@@ -192,13 +192,10 @@ million with $19.2 million, less than the $2.1 million of the best simple rule.
 
 ⟨PATCHES⟩
 
-**The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,843. The two are
+**The live model.** Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,844. The two are
 compared in the steps in which the app stores them. The deepest water agrees within one step at all 27,483 wet cells
-(about 3 cm where the water is 2 m deep). The prices agree within three steps (about 12%) at 99.8% of the 83,151 cells
-where a bucket costs more than 0.2 cents. The other 149 cells hold 0.2% of the total price. The largest group is a patch
-of ten cells that is right at a tipping point: running the storm again with a little more rain there costs about $31 per
-m³, and with a little less it saves about $17. The price jumps at that point, so the two programs may land on either
-side of it.
+(about 3 cm where the water is 2 m deep). The prices agree within three steps (about 12%) at all but 29 of the 83,323
+cells where a bucket costs more than 0.2 cents. Those 29 hold 0.06% of the total price.
 
 **Step length.** On the 8 m grid the storm was run with steps of 0.7, 0.5, 0.35 and 0.2 of the limit. Damage was $16.6
 million every time. Against the shortest step, peak depths differ by 1.3 cm (root mean square over wet cells) at 0.7 and
