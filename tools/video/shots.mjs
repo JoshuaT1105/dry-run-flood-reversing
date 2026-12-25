@@ -215,7 +215,21 @@ export const shots = {
     setup: async (t) => {
       await go(t, 'anywhere');
       await fly({ x: 1950, y: 2850, dist: 10500, yaw: 292, pitch: 40 }, 0)(t);
+      // The search box starts where the list of towns has room below it, and the panel stays there until the town arrives.
       await t.page.locator('#town').focus();
+      await t.run(() => {
+        const b = document.querySelector('.body'), into = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = () => {};
+        b.style.paddingBottom = '400px';
+        const f = () => {
+          if (!/buildings placed/.test(b.innerText)) { requestAnimationFrame(f); return; }
+          Element.prototype.scrollIntoView = into;
+          b.style.paddingBottom = '';
+          b.scrollTop = 0;
+        };
+        f();
+      });
+      await scroll(268, 0.01)(t);
       await t.settle(20);
       await still(t);
       t.has = (f) => t.run(f);
