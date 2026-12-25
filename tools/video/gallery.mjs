@@ -13,7 +13,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 
 const fly = (p, to) => p.evaluate((v) => { dryrun.touched = true; void dryrun.stage.rig.fly(v, 0); }, to);
 const go = (p, c) => p.evaluate(async (k) => { dryrun.touched = true; await dryrun.go(k); }, c);
-const top = (p, y) => p.evaluate((v) => { document.querySelector('.body').scrollTop = v; }, y);
+const at = (p, words) => p.evaluate((w) => { const b = document.querySelector('.body'), h = [...b.querySelectorAll('h2, h3')].find((q) => q.textContent.includes(w)); if (h) b.scrollTop = h.offsetTop - b.offsetTop - 12; }, words);
 /** Plays the rewind to its end, so that the price map is on the ground. */
 const priced = async (p) => {
   await go(p, 'rewind');
@@ -37,8 +37,8 @@ const pictures = {
     await fly(p, { x: 2350, y: 3260, dist: 3600, yaw: 288, pitch: 34 });
   },
   '4-dams': async (p) => { await go(p, 'catch'); await p.waitForTimeout(4000); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
-  '5-rules': async (p) => { await go(p, 'catch'); await p.waitForTimeout(4000); await fly(p, { x: 1500, y: 3650, dist: 4200, yaw: 288, pitch: 38 }); await p.evaluate(() => { const b = document.querySelector('.body'), h = [...b.querySelectorAll('h2, h3')][1]; if (h) b.scrollTop = h.offsetTop - b.offsetTop - 12; }); },
-  '6-proof': async (p) => { await go(p, 'proof'); await p.waitForTimeout(3000); await top(p, 330); },
+  '5-rules': async (p) => { await go(p, 'catch'); await p.waitForTimeout(4000); await fly(p, { x: 1500, y: 3650, dist: 4200, yaw: 288, pitch: 38 }); await at(p, 'Would a simpler rule do as well?'); },
+  '6-proof': async (p) => { await go(p, 'proof'); await p.waitForTimeout(3000); await at(p, 'Is the price map right?'); },
 };
 for (const [name, set] of Object.entries(pictures)) {
   if (only && !name.includes(only)) continue;

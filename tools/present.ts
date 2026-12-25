@@ -23,7 +23,7 @@ const arg = (k: string, d: string) => {
   return i < 0 ? d : process.argv[i + 1];
 };
 const DATA = fileURLToPath(new URL('../public/data/', import.meta.url));
-interface Plan { res: 4 | 8; picks: Wish[]; rules: { name: string; note: string; picks: Wish[] }[]; places: number; dams: number; floods: number; backs: number }
+interface Plan { res: 4 | 8; picks: Wish[]; rules: { name: string; note: string; picks: Wish[]; half?: Wish[] }[]; places: number; dams: number; floods: number; backs: number }
 /** One run: a storm and dams in the order they are built, as found by the search. */
 interface Ask { id: string; res: 4 | 8; from: 4 | 8; picks: Wish[] }
 interface Kept { usd: number; depth: number; hurt: Record<string, number> }
@@ -105,6 +105,10 @@ const [steps, others, test] = await Promise.all([
   Promise.all(rules.map(async (q) => ({ ...q, r: await flood('2016', q.picks, `${q.name}, $${(cost(q.built) / 1e6).toFixed(1)}M`, base) }))),
   flood('2018', picks, '2018, all dams', base18),
 ]);
+// The best of the simpler rules at every smaller budget too: the same rule with less money stops earlier in its list.
+const best = others.filter((q) => !q.name.startsWith('Random') && q.r.worse <= MAX_HARM).sort((a, b) => a.r.usd - b.r.usd)[0];
+const path = await Promise.all(best.picks.map((_, i) => flood('2016', best.picks.slice(0, i + 1), `${best.name}, first ${i + 1}, $${(cost(best.built.slice(0, i + 1)) / 1e6).toFixed(1)}M`, base)));
+const half = best.half && dams(best.half), part = half && (await flood('2016', best.half!, `${best.name}, half the money`, base));
 const last = steps.at(-1)!;
 if (last.worse > MAX_HARM) { console.log(`STOPPED: on ${res} m cells the plan does $${(last.worse / 1000).toFixed(0)}k of new harm, over the limit of $${MAX_HARM / 1000}k. Nothing was written.`); process.exit(1); }
 // How deep the water runs over each crest at worst. A few millimetres are only the rain that falls on the dam.
@@ -136,6 +140,7 @@ const out = {
   ponds: ponds.map((p, i) => ({ x: xy(p.cell)[0], y: xy(p.cell)[1], height: p.height, crest: +p.crest.toFixed(2), volume: Math.round(p.volume), cost: Math.round(p.cost), cda: +p.cda.toFixed(3), hectares: Math.round(p.hectares), line: ends(p), cells: p.dam, over: over[i] })),
   steps: [base, ...steps].map((r, n) => ({ count: n, cost: cost(ponds.slice(0, n)), storage: storage(ponds.slice(0, n)), damage: r.usd, depth: r.depth, worse: r.worse, hurt: r.hurt, peak: pack(r.file, `peak-plan-${n}.gzb`) })),
   best: ponds.length, film: 'flood-plan.film', others: compared,
+  rival: { name: best.name, half: half && part ? { count: half.length, cost: cost(half), damage: part.usd } : null, steps: [base, ...path].map((r, n) => ({ count: n, cost: cost(best.built.slice(0, n)), damage: r.usd })) },
   live: coarse.map((p) => [((p.cell % T8.s.nx) + T8.s.col0 + 0.5) * 8, (T8.rows - Math.floor(p.cell / T8.s.nx) - T8.s.row0 - 0.5) * 8, p.height, +p.cda.toFixed(2)]),
   soak: (JSON.parse(readFileSync(DATA + 'bucket-2016.json', 'utf8')) as { soak?: object }).soak ?? null,
   test: { storm: '2018', before: base18.usd, after: test.usd, depthBefore: base18.depth, depthAfter: test.depth, worse: test.worse },

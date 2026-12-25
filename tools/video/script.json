@@ -10,7 +10,7 @@
       { "id": "rewind1", "at": 0.4, "say": "Dry Run plays the flood backwards. Pink dye starts at the damaged buildings and climbs back up the streams.", "show": "Dry Run plays the flood backwards.| Pink dye starts at the damaged buildings and climbs back up the streams." },
       { "id": "rewind2", "at": 7.6, "say": "This is not an animation trick. The arithmetic of the flood is worked through in reverse, one step at a time, until it reaches the falling rain.", "show": "This is not an animation trick. The arithmetic of the flood is worked through in reverse,| one step at a time, until it reaches the falling rain." },
       { "id": "rewind3", "at": 16.6, "say": "What is left is a price for every patch of ground: the damage done by one more bucket of rain landing there.", "show": "What is left is a price for every patch of ground:| the damage done by one more bucket of rain landing there." },
-      { "id": "rewind4", "at": 24.6, "say": "On some land a bucket costs many cents. On other land it costs almost nothing." }
+      { "id": "rewind4", "at": 24.6, "say": "If the storm had been a little heavier, a tenth of the land would have caused almost a third of the extra damage." }
     ] },
     { "shot": "budget", "to": 24, "lines": [
       { "id": "budget1", "at": 0.5, "say": "Those prices show where to look for dry dams: banks of earth that stay empty until a storm.", "show": "Those prices show where to look for dry dams:| banks of earth that stay empty until a storm." },

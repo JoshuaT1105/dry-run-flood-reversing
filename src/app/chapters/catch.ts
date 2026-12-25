@@ -3,10 +3,13 @@ import { type App, type Chapter, PLAY_SPEED, type PlansFile, VIEWS } from '../ap
 import { getBytes } from '../data.ts';
 import { bars } from '../ui/charts.ts';
 import { curve } from '../ui/curve.ts';
-import { against, count, feet, h, usd } from '../ui/dom.ts';
+import { against, count, feet, h, s, usd } from '../ui/dom.ts';
 import { shorter } from './bench.ts';
 
 const million = (v: number) => `$${(v / 1e6).toFixed(1)}M`, words = (v: number) => `$${(v / 1e6).toFixed(1)} million`;
+
+/** a short piece of the line it explains */
+const swatch = (dashed = false) => s('svg', { viewBox: '0 0 22 8', width: 22, height: 8, 'aria-hidden': 'true' }, s('line', { x1: 0, x2: 22, y1: 4, y2: 4, stroke: dashed ? '#5d6f74' : '#00739e', 'stroke-width': 2, ...(dashed && { 'stroke-dasharray': '5 3' }) }));
 
 const cents = (v: number) => count(Math.max(0, Math.round(100 * v)), 'cent');
 
@@ -28,7 +31,8 @@ export function catchChapter(app: App): Chapter {
   // The slider is money. The plan is the longest run of dams, in building order, that the money pays for.
   const most = Math.ceil(P.steps[P.best].cost / 1e6) * 1e6, afford = (m: number) => P.steps.reduce((a, q, i) => (i <= P.best && q.cost <= m + 1 ? i : a), 0);
   const slider = h('input', { type: 'range', min: 0, max: most / 1e6, step: 0.1, value: most / 1e6, id: 'budget' });
-  const money = curve(P.steps.slice(0, P.best + 1).map((q) => ({ cost: q.cost, saved: base.damage - q.damage, count: q.count })), most);
+  const money = curve(P.steps.slice(0, P.best + 1).map((q) => ({ cost: q.cost, saved: base.damage - q.damage, count: q.count })), most, P.rival?.steps.map((q) => ({ cost: q.cost, saved: base.damage - q.damage, count: q.count })));
+  const key = P.rival && h('div', { class: 'keys' }, h('span', {}, swatch(), 'Dry Run'), h('span', {}, swatch(true), `${P.rival.name}, the best simple rule`));
   const spend = () => {
     const m = Number(slider.value) * 1e6, q = P.steps[at];
     cost.textContent = m ? words(m) : 'nothing';
@@ -120,6 +124,8 @@ export function catchChapter(app: App): Chapter {
   const under = (c: number) => P.steps[afford(c)].damage, over = (c: number) => (P.steps.find((q, i) => i <= P.best && q.cost >= c - 1) ?? spent).damage;
   const rival = P.others.map((o) => ({ name: o.name, lead: o.damage - under(o.cost), lag: over(o.cost) - o.damage })).sort((a, b) => a.lead - b.lead)[0];
   const verdict = rival.lead > 5e4 ? `For the same money or less, Dry Run avoids at least ${usd(rival.lead)} more than each of these rules.` : rival.lag > 5e4 ? `Here a simpler rule did better: "${rival.name}" avoids ${usd(rival.lag)} more for no more money.` : `"${rival.name}" does about as well as Dry Run here.`;
+  // The same comparison with half the money, where choosing well matters more.
+  const theirs = P.rival?.half, early = theirs ? ` With half the money, Dry Run avoids ${usd(base.damage - under(spent.cost / 2))} and "${P.rival!.name}" ${usd(Math.max(0, base.damage - theirs.damage))}.` : '';
   const change = Math.round(100 * (1 - T.after / T.before));
   const test = change >= 1 ? `cut the model's damage by ${change}%, from ${words(T.before)} to ${words(T.after)}` : change <= -1 ? `made the model's damage ${-change}% worse` : 'made almost no difference';
   const tops = (year: 2016 | 2018) => P.ponds.filter((p) => p.over[year] > 0.05).length, high = P.ponds.map((p) => p.height), size = Math.min(...high) === Math.max(...high) ? `${high[0]} m` : `${Math.min(...high)} to ${Math.max(...high)} m`;
@@ -133,7 +139,7 @@ export function catchChapter(app: App): Chapter {
     body: [
       h('h2', {}, 'Catch the water that does the harm.'),
       h('p', {}, `A dry dam is a bank of earth, here ${size} high. It stays empty until a storm. Then it holds water back and lets it out slowly through a pipe. Set a budget.`),
-      h('div', { class: 'field' }, h('label', { for: 'budget' }, 'Budget', cost), slider, money.root),
+      h('div', { class: 'field' }, h('label', { for: 'budget' }, 'Budget', cost), slider, money.root, ...(key ? [key] : [])),
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), left), h('div', {}, h('dt', {}, 'Dams'), dams), h('div', {}, h('dt', {}, 'Lower Main Street'), deep)),
       watch, note,
       h('h3', {}, 'How it chose them'),
@@ -141,7 +147,7 @@ export function catchChapter(app: App): Chapter {
       h('h3', {}, 'Would a simpler rule do as well?'),
       h('p', { class: 'small' }, `Damage avoided in the 2016 storm when about ${million(spent.cost)} is spent each way. All of them choose from the same dams. Dry Run has one advantage: it also adjusted its pipes as it went, with full floods.`),
       bars(rows.map((q) => ({ name: q.name, value: Math.max(0, q.value), text: q.value < 0 ? 'none' : million(q.value), strong: q.strong, more: q.more })), 'Damage avoided by each way of spending the money'),
-      h('p', {}, verdict),
+      h('p', {}, verdict + early),
       ...(P.soak ? [
         h('h3', {}, 'Or let the car parks soak it up?'),
         h('p', {}, `The same backward run also prices the ground itself. The best ${(P.soak.area / 1e4).toFixed(1)} hectares of car park, rebuilt with permeable paving for ${words(P.soak.cost)}, would avoid ${usd(Math.max(0, P.soak.saved))} to ${usd(Math.max(0, P.soak.most))} of damage in this storm. That is ${Math.max(0, Math.round((100 * P.soak.saved) / P.soak.cost))} to ${cents(P.soak.most / P.soak.cost)} for each dollar. The first dam avoids ${cents((base.damage - P.steps[1].damage) / P.steps[1].cost)}.`),

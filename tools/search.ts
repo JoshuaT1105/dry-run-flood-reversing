@@ -1,6 +1,6 @@
 /**
  * Looks for the dams that save the most for a budget in the 2016 storm.
- *   node tools/search.ts --res 4 --budget 20 --minutes 360 --out plan.json [--from plan.json|cheapest]
+ *   node tools/search.ts --res 4 --budget 20 --minutes 360 --out plan.json [--from plan.json,other.json|cheapest]
  * With --res 8 it searches the coarse grid, which is about eight times faster but gives a different answer.
  *
  * 1. Find every dam the ground allows.
@@ -19,7 +19,7 @@ import { build, findSites, siteAt, type Pond, type Site } from '../src/plan/pond
 import { damage } from '../src/town/damage.ts';
 import { readStorms } from '../src/town/storms.ts';
 import { json } from './load.ts';
-import { CACHE, harmed, keyOf, MAX_HARM, overlaps, runner, town, wish, type Wish } from './plan.ts';
+import { CACHE, harmed, keyOf, MAX_HARM, overlaps, runner, town, wish } from './plan.ts';
 import { price, record, roadsOf } from './sites.ts';
 
 const arg = (k: string, d: string) => {
@@ -126,16 +126,25 @@ const sized = (ids: string[]): Pick[] => ids.map((id) => ({ id, cda: pipeOf.get(
 const byPrice = [...first].filter((p) => p.saves > 0).sort((a, b) => b.saves / b.pond.cost - a.saves / a.pond.cost).map((p) => p.pond);
 const byVolume = [...all].sort((a, b) => b.volume / b.cost - a.volume / a.cost);
 
+const score = (o: Outcome, l: Pick[]) => (cost(l) > budget || o.worse > MAX_HARM ? Infinity : o.usd + worth * cost(l));
+
 // ---------------------------------------------------------------- build up
 const from = arg('from', '');
 if (from === 'cheapest') { now = sized(fill(byVolume, budget)); have = await run(now); tell('start from the cheapest storage'); }
 else if (from) {
-  const j = JSON.parse(readFileSync(from, 'utf8')) as { picks: Wish[]; tries?: string[]; sweeps?: string[]; taught?: [string, number, number][] };
-  j.taught?.forEach((q) => learn(...q));
-  j.tries?.forEach((n) => tries.add(n));
-  j.sweeps?.forEach((n) => sweeps.add(n));
-  now = j.picks.filter((p) => { if (!byId.has(p.id)) console.log(`no such dam any more: ${p.id}`); return byId.has(p.id); }).map((p) => ({ id: p.id, cda: p.cda }));
-  have = await run(now);
+  // The best of the plans given, counting money as the search below does.
+  const starts = from.split(',').map((f) => {
+    const j = JSON.parse(readFileSync(f, 'utf8')) as { picks: { id: string; cda: number }[]; tries?: string[]; sweeps?: string[]; taught?: [string, number, number][] };
+    j.taught?.forEach((q) => learn(...q));
+    j.tries?.forEach((n) => tries.add(n));
+    j.sweeps?.forEach((n) => sweeps.add(n));
+    return { f, l: j.picks.filter((p) => { if (!byId.has(p.id)) console.log(`no such dam any more: ${p.id}`); return byId.has(p.id); }).map((p) => ({ id: p.id, cda: p.cda })) };
+  });
+  const got = await Promise.all(starts.map(async (q) => ({ ...q, o: await run(q.l) })));
+  got.forEach((q) => console.log(`    ${q.f}: ${q.l.length} dams, $${(cost(q.l) / M).toFixed(1)}M, damage $${(q.o.usd / M).toFixed(2)}M, new harm $${(q.o.worse / 1000).toFixed(0)}k`));
+  got.sort((a, b) => score(a.o, a.l) - score(b.o, b.l));
+  now = got[0].l;
+  have = got[0].o;
   tell('start');
 }
 if (from !== 'cheapest') for (let priced = appraise(now), idle = 0, since = 0, asked = new Set<string>(); idle < 4 && performance.now() < end; ) {
@@ -179,7 +188,6 @@ if (from !== 'cheapest') for (let priced = appraise(now), idle = 0, since = 0, a
 }
 
 // ---------------------------------------------------------------- try to beat it
-const score = (o: Outcome, l: Pick[]) => (cost(l) > budget || o.worse > MAX_HARM ? Infinity : o.usd + worth * cost(l));
 const tried = new Set<string>([nameOf(now)]);
 let seed = Number(arg('seed', '1')), dry = 0;
 const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -238,13 +246,16 @@ if (!process.argv.includes('--no-order')) {
 }
 // ---------------------------------------------------------------- simpler rules, same money, same pipes
 const money = cost(now), shuffled = () => all.map((q) => ({ q, v: rand() })).sort((a, b) => a.v - b.v).map((v) => v.q);
+/** A rule's dams for all of the money, and for half of it. */
+const both = (order: { id: string }[]) => ({ picks: sized(fill(order, money)), half: sized(fill(order, money / 2)) });
 const rules = [
-  { name: 'Backward run alone', note: 'The best prices from one backward run, with no trial floods.', picks: sized(fill(byPrice, money)) },
-  { name: 'Cheapest storage first', note: 'Dams that hold the most water per dollar.', picks: sized(fill(byVolume, money)) },
-  { name: 'Biggest streams first', note: 'Dams where the most land drains through.', picks: sized(fill([...all].sort((a, b) => b.hectares - a.hectares || b.volume - a.volume), money)) },
-  { name: 'Deepest water first', note: 'Dams where the flood map is deepest.', picks: sized(fill([...all].sort((a, b) => clear[b.cell] - clear[a.cell] || b.volume - a.volume), money)) },
-  ...[1, 2, 3].map((i) => ({ name: `Random ${i}`, note: '', picks: sized(fill(shuffled(), money)) })),
+  { name: 'Backward run alone', note: 'The best prices from one backward run, with no trial floods.', ...both(byPrice) },
+  { name: 'Cheapest storage first', note: 'Dams that hold the most water per dollar.', ...both(byVolume) },
+  { name: 'Biggest streams first', note: 'Dams where the most land drains through.', ...both([...all].sort((a, b) => b.hectares - a.hectares || b.volume - a.volume)) },
+  { name: 'Deepest water first', note: 'Dams where the flood map is deepest.', ...both([...all].sort((a, b) => clear[b.cell] - clear[a.cell] || b.volume - a.volume)) },
+  ...[1, 2, 3].map((i) => ({ name: `Random ${i}`, note: '', ...both(shuffled()) })),
 ];
 for (const q of rules) { const o = await run(q.picks); console.log(`  ${q.name.padEnd(24)} ${q.picks.length} dams $${(cost(q.picks) / M).toFixed(1)}M: damage $${(o.usd / M).toFixed(2)}M, new harm $${(o.worse / 1000).toFixed(0)}k`); }
-file({ rules: rules.map((q) => ({ ...q, picks: q.picks.map((w) => wish(byId.get(w.id)!, w.cda, s, rows)) })) });
+const full = (l: Pick[]) => l.map((w) => wish(byId.get(w.id)!, w.cda, s, rows));
+file({ rules: rules.map((q) => ({ ...q, picks: full(q.picks), half: full(q.half) })) });
 tell('written');

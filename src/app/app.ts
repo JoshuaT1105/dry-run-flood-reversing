@@ -53,6 +53,8 @@ export interface PlansFile {
   /** the best million dollars of car park rebuilt with permeable paving, on its own: m2, $, and $ of damage avoided if the bed fills evenly or as fast as water comes */
   soak: { area: number; cost: number; saved: number; most: number } | null;
   /** the same money spent by simpler rules */
+  /** the best of the simpler rules, dam by dam */
+  rival?: { name: string; /** its dams if it only has half the money */ half: { count: number; cost: number; damage: number } | null; steps: { count: number; cost: number; damage: number }[] };
   others: { name: string; note: string; count: number; cost: number; storage: number; damage: number; depth: number; worse: number }[];
   /** the chosen plan on the storm it never saw */
   test: { storm: string; before: number; after: number; depthBefore: number; depthAfter: number; worse: number };
