@@ -21,6 +21,7 @@ jobs:
       - run: gcc -Ofast -march=native -fopenmp tools/native/flood.c -o tools/native/flood -lm
       - run: npx vitest run
   site:
+    if: ${{ !github.event.repository.private }} # Pages needs a public repository on a free account
     runs-on: ubuntu-latest
     permissions:
       contents: read

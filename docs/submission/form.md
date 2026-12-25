@@ -1,0 +1,45 @@
+# What goes in each box
+
+**Project name**
+Dry Run
+
+**Elevator pitch** (125 of 200 characters)
+Runs a flood backwards to find where one more bucket of rain does the most damage, then looks for small dams that would help.
+
+**About the project**
+Paste all of story.md.
+
+**Built with**
+typescript, webgl, playcanvas, glsl, vite, c, python, html5, css3, lidar, openstreetmap, overture-maps, nexrad, github-pages
+
+**"Try it out" links**
+https://joshuat1105.github.io/hackathon-project-completion/
+https://github.com/JoshuaT1105/hackathon-project-completion
+
+**Video demo link**
+the YouTube address, once the video is up
+
+**YouTube title**
+Dry Run: a flood, running backwards
+
+**YouTube description**
+Dry Run runs a flood backwards to find where one more bucket of rain does the most damage, then looks for small dams that would help. Made for the Smart Infrastructure hackathon.
+Try it: https://joshuat1105.github.io/hackathon-project-completion/
+Code and sources: https://github.com/JoshuaT1105/hackathon-project-completion
+Map data © OpenStreetMap contributors and Overture Maps Foundation (ODbL). Elevation and lidar courtesy of the U.S. Geological Survey. © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0). Weather radar: NOAA. Town names: GeoNames (CC BY 4.0). World terrain: Mapzen Terrain Tiles.
+Built with Claude Code, an AI coding assistant. The voice is a computer voice (Kokoro).
+
+**Image gallery**
+Everything in the gallery folder, in the order of the numbers. The first one becomes the cover. If it asks for captions:
+0. (none)
+1. The price map: the darker the ground, the more damage one more bucket of rain does there
+2. The storm of 30 July 2016, replayed on the real ground
+3. The backward run: the price climbs the streams from the damaged buildings
+4. Nine dry dams for $19.2 million, and what they avoid
+5. The same money spent by simpler rules
+6. The price map against 62 more runs of the storm
+7. A dam set by hand. This computer had no graphics card, so the run took 287 seconds
+8. Todmorden, England, built from open maps and priced in the same way (also without a graphics card)
+
+**Tracks, if the form asks**
+Civil & Structural Engineering, and Smart Cities & Urban Planning

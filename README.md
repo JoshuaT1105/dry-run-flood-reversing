@@ -2,8 +2,8 @@
 
 **Rehearse the flood before the rain does.**
 
-[Open the live demo](⟨DEMO⟩) or [watch the video](⟨VIDEO⟩). It needs a browser with WebGL 2. There is nothing to
-install.
+[Open the live demo](https://joshuat1105.github.io/hackathon-project-completion/). It needs a browser with WebGL 2.
+There is nothing to install.
 
 ![The valley above Ellicott City, stained by the damage that one more bucket of rain would do](docs/images/price-map.jpg)
 
