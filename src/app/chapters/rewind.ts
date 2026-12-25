@@ -1,7 +1,7 @@
 /** Chapter 2: the backward run. Dye leaves the damaged buildings, climbs the streams and stains the ground. */
 import type { Film } from '../data.ts';
 import { type App, type Chapter, REWIND_SPEED, VIEWS } from '../app.ts';
-import { h } from '../ui/dom.ts';
+import { h, perBucket } from '../ui/dom.ts';
 
 /** Bytes shown as palest and darkest dye: a little under 1 cent, and $1 a bucket. Hardly any ground costs more. */
 export const DYE = { lo: 56, hi: 192 };
@@ -13,7 +13,7 @@ export function dyeLegend(): HTMLElement {
 
 export function rewindChapter(app: App): Chapter {
   const { stage, player } = app;
-  let alive = true;
+  let alive = true, done = false;
   stage.setDams([]);
   stage.setDams([], true);
   app.bucket = null;
@@ -24,14 +24,21 @@ export function rewindChapter(app: App): Chapter {
   const say = (text: string, cls = 'small') => { status.hidden = false; status.replaceChildren(h('p', { class: cls, role: 'status' }, text)); };
 
   let map: ReturnType<App['loadBucket']>;
+  // The way on opens when the map is there. Until then the same place skips to it.
+  const on = app.next('catch', 'Catch that water'), skip = h('button', { type: 'button', class: 'btn', onclick: () => { say('Fetching the price map.'); void finish().then((ok) => { if (ok) status.hidden = true; }); } }, 'Skip to the price map');
+
   /** Shows the finished price map. Resolves with false if it could not be fetched. */
   const finish = async (): Promise<boolean> => {
     let b: Awaited<typeof map>;
     try { b = await map; } catch {
       if (alive) say('The price map did not download. Check the connection, then press "Watch again".', 'note');
+      skip.replaceWith(on);
       return false;
     }
     if (!alive) return false;
+    if (done) return true;
+    done = true;
+    skip.replaceWith(on);
     app.playing(0);
     player.stain = player.wave = null;
     stage.setStain(b.grid, b.map, b.map, -10, -10, 0);
@@ -41,12 +48,17 @@ export function rewindChapter(app: App): Chapter {
     stage.showDamage(0);
     app.timeline.root.hidden = true; // the film is over: "Watch again" starts it anew
     app.bucket = b;
-    const share = b.facts.shareOfHarmByShareOfLand, tenth = Math.round(100 * (share[10] ?? 0));
+    const share = b.facts.shareOfHarmByShareOfLand, tenth = Math.round(100 * (share[10] ?? 0)), W = app.proof?.where, B = app.proof?.blocks;
+    // Two places to compare: a block of the valley by the highway and one just above lower Main Street.
+    const tag = (name: string, text: (v: string) => string) => { const q = B?.list.find((v) => v.name === name), [i, j] = name.split(',').map(Number); return q ? [{ x: (i + 0.5) * B!.wide, y: (j + 0.5) * B!.wide, text: text(perBucket(q.says)) }] : []; };
+    app.tag([...tag('1,5', (v) => `One more bucket here: ${v} of damage`), ...tag('4,5', (v) => `Here: ${v}`)]);
     after.replaceChildren(
       h('h3', {}, 'Now every patch of ground has a price.'),
       h('p', {}, 'It is the damage caused by one more 10-litre bucket of rain landing there during this storm. Point at the model to read it.'),
       dyeLegend(),
-      h('p', {}, `If this storm had been a little heavier, about ${tenth}% of the extra damage would have come from the darkest tenth of the land. More rain on the palest ground hardly matters: it soaks in, or it reaches the town after the water has peaked.`),
+      ...(W && W.top > 0.9 ? [h('p', {}, `You might expect the worst ground to be beside Main Street. It is not. Almost all of the darkest tenth of the land is more than a mile from there, most of it near US 29. Close to lower Main Street one more bucket does about ${perBucket(W.near)} of damage. Two to three kilometres away it does about ${perBucket(W.far)}.`)] : []),
+      ...(B ? [h('p', { class: 'small' }, `Is that right? We checked by running the whole storm again with more and with less rain on each part of the valley. Proof has the results.`)] : []),
+      h('p', {}, `If this storm had been a little heavier, about ${tenth}% of the extra damage would have come from that darkest tenth. More rain on the palest ground hardly matters.`),
       h('p', { class: 'small' }, 'This is the price of the next bucket, on the ground as it is today. It does not share out the blame for the whole flood, and paving the ground would change it.'),
     );
     after.hidden = false;
@@ -67,13 +79,14 @@ export function rewindChapter(app: App): Chapter {
       if (films.some((f) => f.loaded < f.length)) status.append(h('div', { class: 'run back' }, bar));
       await Promise.all(films.map((f, i) => f.whole((v) => { share[i] = v; bar.style.width = `${(100 * (share[0] + share[1] + share[2])) / 3}%`; })));
     } catch {
-      if (!alive) return;
+      if (!alive || done) return;
       say('The backward run did not download. Check the connection, then press "Watch again".', 'note');
       if (await finish()) say('The film of the backward run did not download, so this is its result. "Watch again" fetches it anew.', 'note');
       return;
     }
-    if (!alive) return;
-    say('Watch the dye leave the buildings and climb the streams.');
+    if (!alive || done) return;
+    say('Watch the dye leave the buildings and climb the streams. The darker the pink, the more one extra bucket would have cost.');
+    status.append(dyeLegend());
     player.flood = app.flood;
     player.stain = back;
     player.wave = wave;
@@ -101,13 +114,14 @@ export function rewindChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'On steep ground small ripples in fast water make the exact answer run away to absurd prices. So a limiter keeps the price in each cell close to the prices around it one step later. The Proof chapter shows how close the result comes to the truth.'),
         h('p', { class: 'small' }, `The price is for a small extra amount of rain. It says what the next bucket does, not what all the rain did. Ground where a bucket does less than about half a cent of damage is left unstained.`)),
     ],
-    foot: [app.next('catch', 'Catch that water'), h('button', { type: 'button', class: 'btn plain', onclick: () => void app.go('rewind') }, 'Watch again')],
+    foot: [skip, h('button', { type: 'button', class: 'btn plain', onclick: () => void app.go('rewind') }, 'Watch again')],
     leave: () => {
       alive = false;
       app.playing(0);
       player.onEnd = () => app.timeline.setPlaying(false);
       player.stain = player.wave = null;
       app.bucket = null;
+      app.tag([]);
     },
   };
 }

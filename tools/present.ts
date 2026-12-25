@@ -134,6 +134,7 @@ for (const [i, w] of picks.entries()) {
 
 // Files for the app.
 const pack = (file: string, name: string) => { writeFileSync(DATA + name, gzipSync(Uint8Array.from(wet(file), depthByte), { level: 9 })); return name; };
+const facts = JSON.parse(readFileSync(DATA + 'bucket-2016.json', 'utf8')) as { soak?: object; volume: number };
 const out = {
   grid: { cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res },
   dams: plan!.dams, places: plan!.places, floods: plan!.floods, backs: plan!.backs,
@@ -142,7 +143,7 @@ const out = {
   best: ponds.length, film: 'flood-plan.film', others: compared,
   rival: { name: best.name, half: half && part ? { count: half.length, cost: cost(half), damage: part.usd } : null, steps: [base, ...path].map((r, n) => ({ count: n, cost: cost(best.built.slice(0, n)), damage: r.usd })) },
   live: coarse.map((p) => [((p.cell % T8.s.nx) + T8.s.col0 + 0.5) * 8, (T8.rows - Math.floor(p.cell / T8.s.nx) - T8.s.row0 - 0.5) * 8, p.height, +p.cda.toFixed(2)]),
-  soak: (JSON.parse(readFileSync(DATA + 'bucket-2016.json', 'utf8')) as { soak?: object }).soak ?? null,
+  soak: facts.soak ?? null, rain: Math.round(facts.volume),
   test: { storm: '2018', before: base18.usd, after: test.usd, depthBefore: base18.depth, depthAfter: test.depth, worse: test.worse },
 };
 writeFileSync(DATA + 'plans.json', JSON.stringify(out));

@@ -8,8 +8,10 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { gradient, run } from '../src/solver/reference.ts';
-import { HUDSON_GAUGE } from '../src/town/records.ts';
+import { DEPTHS_2016, HUDSON_GAUGE } from '../src/town/records.ts';
+import { harmOfByte } from '../src/app/scales.ts';
 import { readStorms } from '../src/town/storms.ts';
 import { rng, town as testTown } from '../tests/scenes.ts';
 import { json } from './load.ts';
@@ -51,9 +53,18 @@ const miss = [2.5e-2, 1.25e-2].map((e) => Math.abs(run(t, storm, dmg, false, und
 console.log(`single cells: worst ${(100 * worst).toFixed(4)}% of ${checked}; Taylor rate ${rate.toFixed(2)}`);
 
 // The price map of the real valley against more and less rain on every block of it, from tools/blocks.ts. And the same storm on 8 m cells.
-interface Blocks { wide: number; limited: { off: number; lean: number }; blocks: { water: number; limited: number; more: number; less: number }[] }
+interface Blocks { wide: number; limited: { off: number; lean: number }; blocks: { name: string; water: number; limited: number; more: number; less: number }[] }
 const fine = JSON.parse(readFileSync(arg('blocks4', ''), 'utf8')) as Blocks, rough = JSON.parse(readFileSync(arg('blocks8', ''), 'utf8')) as Blocks, cent = (v: number) => +v.toFixed(2);
 const s16 = storms['2016'], T = town(8, s16), coarse = record(T.s, s16, T.s.grid, [], false).J;
+
+// Where the costly rain falls: distances from the middle of lower Main Street, over all the land of the 4 m price map.
+const DATA = new URL('../public/data/', import.meta.url), MILE = 1609;
+const map = gunzipSync(readFileSync(new URL('bucket-2016.gzb', DATA))), F = JSON.parse(readFileSync(new URL('bucket-2016.json', DATA), 'utf8')) as { cols: number; x0: number; y1: number; res: number }, inside = town(4, s16).s.active;
+const land = Array.from(map, (b, k) => ({ b, far: Math.hypot(F.x0 + ((k % F.cols) + 0.5) * F.res - 3228, F.y1 - (Math.floor(k / F.cols) + 0.5) * F.res - 3290) })).filter((_, k) => inside[k]);
+const top = [...land].sort((p, q) => q.b - p.b).slice(0, Math.round(land.length / 10)), beyond = (l: typeof land) => l.filter((q) => q.far > MILE).length / l.length;
+const mean = (from: number, to: number) => { const l = land.filter((q) => q.far >= from && q.far < to); return l.reduce((a, q) => a + harmOfByte(q.b), 0) / l.length; };
+const where = { top: +beyond(top).toFixed(3), all: +beyond(land).toFixed(3), near: +mean(0, 400).toFixed(1), far: +mean(2000, 3000).toFixed(1) };
+console.log('where the costly rain falls', where);
 
 const gpu = JSON.parse(readFileSync(arg('gpu', ''), 'utf8').replace(/^[^{]*/, '').replace(/}[^}]*$/, '}')) as { peak: { rel: number }; source: { rel: number } };
 const pct = (q: number) => (100 * q < 0.01 ? 'under 0.01%' : `${(100 * q).toFixed(100 * q < 0.1 ? 3 : 2)}%`);
@@ -66,15 +77,18 @@ const tests = [
 
 const off = (f: { model: number; seen: number }) => f.model / f.seen - 1, by = flows.filter((f) => f.year === 2018), low = by.filter((f) => off(f) < -0.25).length;
 const err = depths.reduce((a, q) => a + Math.abs(q.model - q.seen), 0) / depths.length, bias = depths.reduce((a, q) => a + q.model - q.seen, 0) / depths.length;
+// The four addresses at the bottom of the street, where the water was deepest.
+const foot = depths.filter((q) => DEPTHS_2016.some((r) => r.place === q.place && r.x > 3200)), deep = foot.reduce((a, q) => a + q.model - q.seen, 0) / foot.length;
 const list = by.map((f) => `${f.name} ${Math.abs(Math.round(100 * off(f)))}% ${off(f) < 0 ? 'low' : 'high'}`).join(', ');
 const out = {
   flows, depths, timing, tests, totals: { fine: v[2016].J / 1e6, coarse: coarse / 1e6 },
+  where,
   blocks: {
     wide: fine.wide, off: fine.limited.off, lean: fine.limited.lean, coarse: rough.limited.off,
-    list: fine.blocks.map((b) => ({ water: Math.round(b.water), says: cent(b.limited), more: cent(b.more), less: cent(b.less) })).sort((p, q) => q.says - p.says),
+    list: fine.blocks.map((b) => ({ name: b.name, water: Math.round(b.water), says: cent(b.limited), more: cent(b.more), less: cent(b.less) })).sort((p, q) => q.says - p.says),
   },
-  verdict2018: `In 2018 the model carries ${low === by.length ? 'too little water on every branch' : low ? `too little water on ${low} of ${by.length} branches` : 'flows inside the uncertainty of the records'}: ${list}. The highest water comes at ${timing[2].model}; the gauge says ${timing[2].seen}.`,
-  verdictDepths: `On average the model is ${err.toFixed(1)} m off at these doors, and ${Math.abs(bias) < 0.05 ? 'neither high nor low overall' : `${Math.abs(bias).toFixed(1)} m too ${bias > 0 ? 'deep' : 'shallow'} overall`}. Nine of the ten records are measured from shop floors, the model from the street outside.`,
+  verdict2018: `At the Hudson gauge the highest water comes at ${timing[2].model} in the model and at ${timing[2].seen} in the record. But the model carries ${low === by.length ? 'too little water on every branch' : low ? `too little water on ${low} of ${by.length} branches` : 'flows inside the uncertainty of the records'}: ${list}.`,
+  verdictDepths: `On average the model is ${err.toFixed(1)} m off at these doors, and ${Math.abs(bias) < 0.05 ? 'neither high nor low overall' : `${Math.abs(bias).toFixed(1)} m too ${bias > 0 ? 'deep' : 'shallow'} overall`}. On the lower street, where the water was deepest, it is about ${Math.abs(deep).toFixed(1)} m too ${deep > 0 ? 'deep' : 'shallow'}. Nine of the ten records are measured from shop floors, the model from the street outside.`,
 };
-writeFileSync(fileURLToPath(new URL('../public/data/proof.json', import.meta.url)), JSON.stringify(out, null, 1));
+writeFileSync(fileURLToPath(new URL('proof.json', DATA)), JSON.stringify(out, null, 1));
 console.log(out.verdict2018, '\n' + out.verdictDepths);

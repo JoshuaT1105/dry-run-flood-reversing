@@ -2,6 +2,9 @@
 import { type App, type Chapter, PLAY_SPEED, VIEWS } from '../app.ts';
 import { feet, h, usd } from '../ui/dom.ts';
 
+/** Storm minutes per second while the water arrives. */
+const SLOW = 3;
+
 export function floodChapter(app: App): Chapter {
   const { stage, player, flood } = app;
   let alive = true;
@@ -17,7 +20,7 @@ export function floodChapter(app: App): Chapter {
   app.timeline.root.hidden = false;
   app.timeline.set(app.timelineOf(flood));
 
-  const cost = h('dd', {}), deep = h('dd', {});
+  const cost = h('dd', {}), deep = h('dd', {}), status = h('p', { class: 'small', role: 'status', hidden: true }, 'Fetching the storm.');
   const deepest = Math.max(...flood.head.levels.map((l) => l[1]));
   const show = (m: number) => {
     app.timeline.at(m);
@@ -25,26 +28,34 @@ export function floodChapter(app: App): Chapter {
     cost.replaceChildren(usd(app.costAt(flood.head, m)), h('small', {}, 'in the model so far'));
   };
   player.onTime = show;
-  deep.replaceChildren(`${deepest.toFixed(1)} m`, h('small', {}, `${feet(deepest)}, at the flood's peak`));
+  deep.replaceChildren(feet(deepest), h('small', {}, `${deepest.toFixed(1)} m, on lower Main Street in the model. The county recorded 4 to 6 ft inside shops there.`));
 
   void (async () => {
-    // Start a little before the streets fill, so the first seconds already move.
-    player.seek(app.slow ? player.length : 26);
-    app.playing(app.slow ? 0 : PLAY_SPEED);
-    await stage.rig.fly(VIEWS.valley, 5);
+    if (app.slow) { player.seek(player.length); app.playing(0); return void stage.rig.fly(VIEWS.valley, 0); }
+    // Open on Main Street just before the water comes, slowly at first. The film arrives from the front, so wait for that minute.
+    const START = 66, PEAK = app.peakMinute();
+    if (!app.touched) await stage.rig.fly(VIEWS.street, 0);
+    const late = setTimeout(() => { status.hidden = false; }, 300);
+    await flood.until(START + 6).catch(() => {}); // if it broke off, playing says so
+    clearTimeout(late);
+    status.hidden = true;
     if (!alive) return;
-    while (alive && player.speed > 0 && player.minute < 52) await new Promise((r) => setTimeout(r, 200));
-    if (alive && player.speed > 0 && !app.touched) await stage.rig.fly(VIEWS.street, 6);
+    player.seek(START);
+    app.playing(SLOW);
+    while (alive && player.speed === SLOW && player.minute < PEAK) await new Promise((r) => setTimeout(r, 100));
+    if (!alive || player.speed !== SLOW) return; // paused, moved or left
+    app.playing(PLAY_SPEED);
+    if (!app.touched) await stage.rig.fly(VIEWS.valley, 6);
   })();
 
   return {
     body: [
       h('h2', {}, 'Six inches of rain in two hours.'),
-      h('p', {}, 'On the evening of 30 July 2016 the streams above Ellicott City filled and came down Main Street. This is that storm, replayed by a flood model on the real ground.'),
-      h('p', {}, 'Buildings take on pink dye as the water damages them.'),
+      h('p', {}, 'A flood map shows where the water ends up. Dry Run goes further. It runs the flood backwards, to find where one more bucket of rain does the most damage.'),
+      h('p', {}, 'This is the storm of 30 July 2016 in Ellicott City, Maryland, replayed by a flood model on the real ground. Buildings turn pink as the water damages them.'),
+      status,
       h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, 'Damage'), cost), h('div', {}, h('dt', {}, 'Deepest water'), deep)),
       h('p', {}, 'Two people died that night. Less than two years later, in May 2018, the street flooded again and one more person died.'),
-      h('p', { class: 'small' }, 'The usual flood map stops here: it shows where the water ends up. Dry Run asks where extra rain does the most damage.'),
     ],
     foot: [app.next('rewind', 'Run it backwards')],
     leave: () => { alive = false; app.playing(0); },

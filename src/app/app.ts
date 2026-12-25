@@ -42,6 +42,8 @@ export interface PlansFile {
   /** dams tried in the search: how many, and at how many places on the streams */
   dams: number;
   places: number;
+  /** m3 of rain on the watershed in the 2016 storm */
+  rain?: number;
   /** full floods and backward runs the search took */
   floods: number;
   backs: number;
@@ -61,6 +63,16 @@ export interface PlansFile {
   /** the same dams on the 8 m grid of the live model, as far as they fit there */
   live?: Spot[];
 }
+/** Harder questions for the plan: smaller storms, other settings, blocked pipes (tools/stress.ts). */
+export interface StressFile {
+  gauge: number;
+  storms: { inches: number; before: number; after: number; depthBefore: number; depthAfter: number; worse: number }[];
+  hold: { name: string; before: number; plan: number; rule: number }[];
+  blocked: number;
+  foot: { before: number; after: number };
+  near: { count: number; within: number; cost: number; damage: number };
+}
+
 /** What the county's tunnel does in the model, alone and with the dams (tools/tunnel.ts). */
 export interface TunnelFile { capacity: number; tunnel: Record<string, { damage: number; depth: number }>; both: Record<string, { damage: number; depth: number }> }
 
@@ -71,13 +83,15 @@ export interface ProofFile {
   tests: { name: string; result: string }[];
   verdict2018: string;
   verdictDepths: string;
+  /** the darkest tenth of the land and all of it, as shares more than a mile from lower Main Street; mean price within 400 m of it and 2 to 3 km away, $ per m3 */
+  where?: { top: number; all: number; near: number; far: number };
   /** damage of the 2016 storm on both grids, million dollars */
   totals?: { fine: number; coarse: number };
   /**
    * The price map against new runs: rain changed by a tenth on every block of the valley in turn. How far off the map
    * is and which way it leans, as shares of the true price; $ per m3 for each block; and how far off it is on 8 m cells.
    */
-  blocks?: { wide: number; off: number; lean: number; coarse: number; list: { water: number; says: number; more: number; less: number }[] };
+  blocks?: { wide: number; off: number; lean: number; coarse: number; list: { name: string; water: number; says: number; more: number; less: number }[] };
 }
 export interface BucketFacts { damage: number; volume: number; shareOfHarmByShareOfLand: number[] }
 
@@ -116,6 +130,7 @@ export class App {
   town!: LoadedTown;
   plans: PlansFile | null = null;
   tunnel: TunnelFile | null = null;
+  stress: StressFile | null = null;
   proof: ProofFile | null = null;
   player!: Player;
   live!: Live;
@@ -140,6 +155,7 @@ export class App {
   /** where the buttons over the map are: left, top, right, bottom */
   private controls: [number, number, number, number] = [0, 0, 0, 0];
   private places = 0;
+  private tags: { x: number; y: number; e: HTMLElement }[] = [];
   private labels = LABELS.map((l) => h('span', { class: l.water ? 'water' : '' }, l.text));
   readonly hover = h('div', { class: 'hover', hidden: true });
   step: StepId = 'flood';
@@ -383,6 +399,13 @@ export class App {
     return this.flood.head.levels.reduce((a, b) => (b[1] > a[1] ? b : a))[0] / 60;
   }
 
+  /** Short notes that stay on a place of the model. */
+  tag(l: { x: number; y: number; text: string }[]): void {
+    this.tags.forEach((t) => t.e.remove());
+    this.tags = l.map((t) => ({ x: t.x, y: t.y, e: h('span', { class: 'tag' }, t.text) }));
+    this.labels[0].parentElement!.append(...this.tags.map((t) => t.e));
+  }
+
   /** Crosshair pointer while dams can be placed. */
   placing(on: boolean): void {
     this.box.classList.toggle('placing', on);
@@ -483,6 +506,13 @@ export class App {
       e.style.opacity = show ? '1' : '0';
       if (show) { e.style.transform = `translate(${p!.x.toFixed(1)}px, ${p!.y.toFixed(1)}px) translate(-50%, -100%)`; taken.push([p!.x - 12, p!.y - 34, p!.x + 12, p!.y]); }
     });
+    for (const t of this.tags) {
+      const p = this.stage.project(t.x, t.y, 30), w = t.e.offsetWidth / 2 + 3, x = Math.max(w, Math.min(this.box.clientWidth - w, p.x)), show = this.stage === this.home.stage && p.ok;
+      t.e.style.opacity = show ? '1' : '0';
+      if (!show) continue;
+      t.e.style.transform = `translate(${x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+      taken.push([x - w, p.y - 44, x + w, p.y + 12]);
+    }
     LABELS.forEach((l, i) => {
       const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], w = (this.widths[i] ||= e.offsetWidth) / 2 + 3, spot: [number, number, number, number] = [p.x - w, p.y - 18, p.x + w, p.y];
       const show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > 0 && p.x < this.box.clientWidth - 40 && !taken.some((q) => q[0] < spot[2] && q[2] > spot[0] && q[1] < spot[3] && q[3] > spot[1]);

@@ -255,7 +255,8 @@ const rules = [
   { name: 'Deepest water first', note: 'Dams where the flood map is deepest.', ...both([...all].sort((a, b) => clear[b.cell] - clear[a.cell] || b.volume - a.volume)) },
   ...[1, 2, 3].map((i) => ({ name: `Random ${i}`, note: '', ...both(shuffled()) })),
 ];
-for (const q of rules) { const o = await run(q.picks); console.log(`  ${q.name.padEnd(24)} ${q.picks.length} dams $${(cost(q.picks) / M).toFixed(1)}M: damage $${(o.usd / M).toFixed(2)}M, new harm $${(o.worse / 1000).toFixed(0)}k`); }
+const done = await Promise.all(rules.map((q) => run(q.picks)));
+for (const [i, q] of rules.entries()) { const o = done[i]; console.log(`  ${q.name.padEnd(24)} ${q.picks.length} dams $${(cost(q.picks) / M).toFixed(1)}M: damage $${(o.usd / M).toFixed(2)}M, new harm $${(o.worse / 1000).toFixed(0)}k`); }
 const full = (l: Pick[]) => l.map((w) => wish(byId.get(w.id)!, w.cda, s, rows));
 file({ rules: rules.map((q) => ({ ...q, picks: full(q.picks), half: full(q.half) })) });
 tell('written');

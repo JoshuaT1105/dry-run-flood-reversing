@@ -38,6 +38,10 @@ export interface BenchPlace {
   /** the finished plan, for a button that sets it, and how many dams it has in full */
   plan?: Spot[];
   whole?: number;
+  /** the dams come before the storm in the panel, and a run goes backwards only if asked: for a town whose price map is there already */
+  dams1st?: boolean;
+  /** called when a run begins */
+  began?: () => void;
   /** where this ground is on Earth, for the map file */
   at: Place;
   town: string;
@@ -91,7 +95,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     if (next) { const n = next; next = null; void probe(n.x, n.y); }
   };
 
-  const stop = () => { live.stop(); cancel(); busy = false; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; suggest.disabled = !priced; };
+  const stop = () => { live.stop(); cancel(); busy = false; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; suggest.disabled = false; };
   /** The visitor pressed Stop. */
   const halt = () => { stop(); say(halted); };
 
@@ -159,6 +163,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     // The storm and the dams as they are now: the controls stay live during the run.
     const S = P.storm(), k = S.key, mine = dams.slice();
     busy = true;
+    P.began?.();
     suggest.disabled = true;
     go.textContent = 'Stop';
     progress.hidden = false;
@@ -179,19 +184,24 @@ export function bench(app: App, P: BenchPlace): Bench {
     if (!mine.length) bare.set(k, r.usd);
     const was = bare.get(k)!, versus = !mine.length ? 'with no dams' : was < 1 ? 'none without the dams' : `${against(r.usd, was)} ${usd(was)}`;
     const second = P.street
-      ? h('div', {}, h('dt', {}, P.street.name), h('dd', {}, `${r.depth.toFixed(1)} m`, h('small', {}, `${feet(r.depth)} at the deepest`)))
+      ? h('div', {}, h('dt', {}, P.street.name), h('dd', {}, feet(r.depth), h('small', {}, `${r.depth.toFixed(1)} m at the deepest`)))
       : h('div', {}, h('dt', {}, 'Buildings damaged'), h('dd', {}, r.buildings.toLocaleString('en-US'), h('small', {}, 'in this square')));
     result.prepend(h('dl', { class: 'facts' },
       h('div', {}, h('dt', {}, 'Damage'), h('dd', {}, usd(r.usd), h('small', {}, versus))), second));
+    if (!mine.length && P.dams1st) result.append(h('p', { class: 'small' }, 'Now set a dam and run it again to compare.'));
     if (!wantBack) stop();
   };
 
   const heightOut = h('output', {}, `${height} m`), heightIn = h('input', { type: 'range', id: 'dam-height', min: 2, max: 7, step: 0.5, value: height });
   heightIn.addEventListener('input', () => { height = Number(heightIn.value); heightOut.textContent = `${height} m`; });
-  const back = h('input', { type: 'checkbox', id: 'backwards', checked: true });
+  const back = h('input', { type: 'checkbox', id: 'backwards', checked: !P.dams1st });
   const suggest = h('button', { type: 'button', class: 'btn dam', disabled: true, onclick: () => void auto() }, 'Suggest dams');
   const auto = async () => {
-    if (P.storm().key !== priced) { say('The map on the model is for another storm. Run this one backwards first.', 'note'); return; }
+    if (P.storm().key !== priced) {
+      back.checked = true;
+      say('Suggestions come from a backward run of this storm. It is switched on now, so press "Run the storm" and then ask again.', 'note');
+      return;
+    }
     go.disabled = suggest.disabled = true;
     const l = await live.suggest(2e7, dams.map((d) => d.id));
     go.disabled = suggest.disabled = false;
@@ -245,7 +255,7 @@ export function bench(app: App, P: BenchPlace): Bench {
       return;
     }
     P.streams();
-    go.disabled = plan.disabled = false;
+    go.disabled = plan.disabled = suggest.disabled = false;
     const secs = live.guess(P.storm().minutes);
     say(`Ready. One storm should take about ${secs < 90 ? `${Math.max(5, Math.round(secs / 5) * 5)} seconds` : `${Math.round(secs / 60)} minutes`} on this computer, and longer to run backwards.`);
     app.onPoint = (p) => {
@@ -276,14 +286,13 @@ export function bench(app: App, P: BenchPlace): Bench {
 
   return {
     go, moved: link,
-    parts: [
-      ...P.controls,
-      h('div', { class: 'field' }, h('label', { for: 'backwards', class: 'check' }, back, 'Run it backwards too, to price the rain')),
-      status, when, progress, result,
-      h('h3', {}, 'Dams'), list, total, h('div', { class: 'links' }, copy, keep), plan,
-      h('div', { class: 'field' }, h('label', { for: 'dam-height' }, 'Tallest dam allowed', heightOut), heightIn),
-      suggest, h('p', { class: 'small after' }, 'Suggestions need a backward run first. They stop at $20 million or 12 dams.'),
-    ],
+    parts: (() => {
+      const news = [status, when, progress, result];
+      const rain = [...P.controls, h('div', { class: 'field' }, h('label', { for: 'backwards', class: 'check' }, back, 'Run it backwards too, to price the rain'))];
+      const wall = [plan, list, total, h('div', { class: 'links' }, copy, keep), h('div', { class: 'field' }, h('label', { for: 'dam-height' }, 'Tallest dam allowed', heightOut), heightIn)];
+      const help = [suggest, h('p', { class: 'small after' }, 'Suggestions need a backward run first. They stop at $20 million or 12 dams.')];
+      return P.dams1st ? [...news, h('h3', {}, 'Dams'), ...wall, h('h3', {}, 'Storm'), ...rain, ...help] : [...rain, ...news, h('h3', {}, 'Dams'), ...wall, ...help];
+    })(),
     leave: () => {
       alive = false;
       cancel();

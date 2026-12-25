@@ -112,6 +112,8 @@ summary { cursor: pointer; font-weight: 650; font-size: 15px; }
 .labels span { position: absolute; left: 0; top: 0; font-size: 14px; font-weight: 650; white-space: nowrap; color: var(--ink); text-shadow: 0 0 4px #fff, 0 0 10px #fff, 0 0 2px #fff; will-change: transform; }
 .labels span.pin { min-width: 21px; height: 21px; margin-top: -9px; padding: 3px 5px 0; border-radius: 11px; background: #f6b708; color: var(--ink); font-size: 13px; line-height: 17px; text-align: center; text-shadow: none; box-shadow: 0 0 0 1.5px var(--ink); }
 .labels span.pin::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }
+.labels span.tag { margin-top: -10px; padding: 7px 11px 5px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 15px; text-shadow: none; }
+.labels span.tag::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 10px; margin-left: -1px; background: var(--ink); }
 .labels span.water { color: #004a68; font-style: italic; }
 .hover { position: absolute; left: 0; top: 0; pointer-events: none; background: var(--ink); color: #fff; padding: 9px 13px 7px; border-radius: 6px; font-size: 14px; line-height: 1.3; white-space: nowrap; }
 .hover b { display: block; font-size: 20px; letter-spacing: -0.01em; }

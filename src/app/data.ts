@@ -163,6 +163,11 @@ export class Film {
     }
   }
 
+  /** Resolves when the film is in as far as this minute of the storm. */
+  until(minute: number): Promise<void> {
+    return this.arrived(Math.min(this.length - 1, Math.max(0, Math.ceil((minute - this.head.first) / this.head.every))));
+  }
+
   ready(i: number): boolean {
     return this.parts[i] !== null && this.parts[i] !== undefined;
   }

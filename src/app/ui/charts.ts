@@ -82,3 +82,26 @@ export function agree(dots: Dot[], label: string): HTMLElement {
   });
   return h('div', { class: 'chart' }, s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label }, ...kids, ...hits));
 }
+
+/** Damage in storms of more and more rain, without the dams and with them. */
+export function stormLines(l: { inches: number; before: number; after: number }[]): HTMLElement {
+  const W = 368, H = 156, x0 = 40, x1 = W - 14, y0 = H - 40, y1 = 12, most = Math.max(...l.map((q) => Math.max(q.before, q.after))), step = most > 12e6 ? 10e6 : most > 4e6 ? 2e6 : 1e6;
+  const lo = Math.min(...l.map((q) => q.inches)), hi = Math.max(...l.map((q) => q.inches)), x = (v: number) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0), y = (v: number) => y0 - (v / most) * (y0 - y1), kids: SVGElement[] = [];
+  for (let v = 0; v <= most; v += step) kids.push(s('line', { class: 'grid', x1: x0, x2: x1, y1: y(v), y2: y(v) }), s('text', { x: x0 - 8, y: y(v) + 4, 'text-anchor': 'end' }, v ? `$${v / 1e6}M` : '$0'));
+  for (let v = Math.ceil(lo); v <= hi; v++) kids.push(s('text', { x: x(v), y: y0 + 18, 'text-anchor': 'middle' }, v));
+  kids.push(s('text', { x: (x0 + x1) / 2, y: H - 4, 'text-anchor': 'middle' }, 'inches of rain in two hours'));
+  const path = (f: (q: (typeof l)[number]) => number) => l.map((q, i) => `${i ? 'L' : 'M'}${x(q.inches).toFixed(1)} ${y(f(q)).toFixed(1)}`).join('');
+  kids.push(s('path', { d: path((q) => q.before), fill: 'none', stroke: '#5d6f74', 'stroke-width': 2 }), s('path', { d: path((q) => q.after), fill: 'none', stroke: '#00739e', 'stroke-width': 2 }));
+  const money = (v: number) => `$${(v / 1e6).toFixed(1)} million`;
+  const hits = l.map((q) => {
+    kids.push(s('circle', { cx: x(q.inches), cy: y(q.before), r: 4, fill: '#5d6f74', stroke: '#eef2f0', 'stroke-width': 1.5 }), s('circle', { cx: x(q.inches), cy: y(q.after), r: 4, fill: '#00739e', stroke: '#eef2f0', 'stroke-width': 1.5 }));
+    const hit = s('rect', { class: 'hit', x: x(q.inches) - 22, y: 0, width: 44, height: y0 + 6 });
+    hint(hit, `${q.inches.toFixed(Number.isInteger(q.inches) ? 0 : 1)} inches of rain`, `${money(q.before)} of damage without dams, ${money(q.after)} with them.`);
+    return hit;
+  });
+  const swatch = (c: string) => s('svg', { viewBox: '0 0 22 8', width: 22, height: 8, 'aria-hidden': 'true' }, s('line', { x1: 0, x2: 22, y1: 4, y2: 4, stroke: c, 'stroke-width': 2 }));
+  const spoken = l.map((q) => `${q.inches} inches, ${money(q.before)} without dams, ${money(q.after)} with them`).join('; ');
+  return h('div', { class: 'chart' },
+    h('div', { class: 'keys' }, h('span', {}, swatch('#5d6f74'), 'Damage without dams'), h('span', {}, swatch('#00739e'), 'With the dams')),
+    s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Damage by size of storm: ${spoken}.` }, ...kids, ...hits));
+}
