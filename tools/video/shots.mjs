@@ -70,6 +70,8 @@ export const shots = {
       await backwards(t);
       await t.wide(true);
       await t.run(() => dryrun.player.seek(118));
+      // The voice gives averages over larger areas than the two labels do.
+      await t.run(() => { const s = document.createElement('style'); s.textContent = '.labels .tag { visibility: hidden; }'; document.head.append(s); });
       await t.settle(6);
     },
     at: [
@@ -100,7 +102,7 @@ export const shots = {
         s.dispatchEvent(new Event('input'));
       }, (i + 1) / 135)]),
       [11.8, heading('Would a simpler rule', 1.6)],
-      [11.8, fly({ x: 1950, y: 3250, dist: 7400, yaw: 296, pitch: 42 }, 15)],
+      [11.8, fly({ x: 1950, y: 2900, dist: 10000, yaw: 294, pitch: 41 }, 12)], // all nine dams
       [21.9, heading('And the tunnel', 1.6)],
     ],
   },

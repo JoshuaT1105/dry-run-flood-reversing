@@ -29,7 +29,7 @@
     ] },
     { "shot": "build", "to": 14, "lines": [
       { "id": "build1", "at": 0.4, "say": "You can try your own. Set a dam, press run, and the full flood model runs on your own graphics card.", "show": "You can try your own. Set a dam, press run,| and the full flood model runs on your own graphics card." },
-      { "id": "build2", "at": 8.0, "say": "There is no account and nothing to install, so anyone can try it for free.", "show": "There is no account and nothing to install, so anyone can try it for free.| (This run is sped up.)" }
+      { "id": "build2", "at": 8.0, "say": "There is no account and nothing to install, so anyone can try it for free.", "show": "There is no account and nothing to install, so anyone can try it for free.| (This run is sped up: the computer that recorded it has no graphics card.)" }
     ] },
     { "shot": "anywhere", "to": 19, "lines": [
       { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds a rough model from open maps and prices the rain there too.", "show": "It is not only for one town. Type a name,| and Dry Run builds a rough model from open maps and prices the rain there too." },
