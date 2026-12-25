@@ -85,7 +85,8 @@ least 4 to 6 ft of water stays on lower Main Street.
 
 We put the tunnel in the model too. Taking its stated 98 m³ a second out of the stream, at the two places where the county says
 the water will go in, cuts the damage in the 2016 storm from $25.2 million to $15.3 million. That is far more than our small
-dams do. With both, it falls to ⟨BOTH⟩ million. So dams are one part of an answer, and Dry Run says so.
+dams do. It also costs far more: over $250 million in the county's report of February 2026. With the tunnel and the dams
+together the damage falls to ⟨BOTH⟩. So dams are one part of an answer, and the app says so.
 
 **Would the dams pay for themselves?** We cannot say. The Weather Service puts the chance of rain like that of July 2016 at
 this gauge at 1 in 1,000 or less in any year, and a second such storm came 22 months later. We tested those two storms. We

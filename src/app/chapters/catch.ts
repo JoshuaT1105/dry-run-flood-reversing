@@ -162,7 +162,7 @@ export function catchChapter(app: App): Chapter {
           { name: 'The tunnel', ...avoided(W.tunnel[2016].damage), strong: false, more: `Damage falls from ${words(base.damage)} to ${words(W.tunnel[2016].damage)}. Lower Main Street is ${W.tunnel[2016].depth.toFixed(1)} m deep.` },
           { name: 'Both', ...avoided(W.both[2016].damage), strong: false, more: `Damage falls from ${words(base.damage)} to ${words(W.both[2016].damage)}. Lower Main Street is ${W.both[2016].depth.toFixed(1)} m deep.` },
         ], 'Damage avoided in the 2016 storm by the dams, the tunnel and both'),
-        h('p', {}, `Small dams are no substitute for it, which agrees with the county's own studies.${W.tunnel[2016].damage - W.both[2016].damage > 5e4 ? ` Added to the tunnel, these dams avoid another ${usd(W.tunnel[2016].damage - W.both[2016].damage)}.` : ''}`),
+        h('p', {}, `Small dams are no substitute for it, which agrees with the county's own studies. The tunnel also costs more, over $250 million in the county's report of February 2026.${W.tunnel[2016].damage - W.both[2016].damage > 5e4 ? ` Added to the tunnel, these dams avoid another ${usd(W.tunnel[2016].damage - W.both[2016].damage)}.` : ''}`),
         h('p', { class: 'small' }, 'Our two inlets are plain pits in the stream bed. The county\'s real inlets are more complicated and may catch more or less.'),
       ] : []),
       h('h3', {}, 'Does it work on a storm it never saw?'),

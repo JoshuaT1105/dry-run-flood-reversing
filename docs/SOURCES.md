@@ -30,7 +30,8 @@ machine the project was built on. Extracts were cross-checked against a second s
 | Quaker Mill pond, opened 2023 | 10 acre-feet, $3.55 million | [county news](https://www.howardcountymd.gov/News021323b), same report | extract |
 | H-4 pond, opened September 2025 | 15.6 acre-feet; cost reported between $4.3 and $9.1 million | [county news](https://www.howardcountymd.gov/News091025b) | extract |
 | T-1 and NC-3 ponds, in design | 70 acre-feet, $40.9 million; 63 (or 44) acre-feet, $18.4 million | [county project list](https://www.howardcountymd.gov/county-executive/flood-mitigation-projects) | extract |
-| North Tunnel, being dug | 18 ft wide, 98 m³/s | [county news](https://www.howardcountymd.gov/News032521c) | extract |
+| North Tunnel, being dug | 18 ft wide, 26,000 gallons (98 m³) a second; water goes in at the 8800 block of Frederick Road, by Papillon Drive, and at Parking Lot F, by Ellicott Mills Drive | [county news](https://www.howardcountymd.gov/News032521c), [council update, April 2023](https://cc.howardcountymd.gov/sites/default/files/2023-05/2023-04-26%20Council%20Presentation.pdf) | extract |
+| What the North Tunnel costs | more than $250 million: we read two figures, $252 and $261 million | [county financial report, February 2026](https://cc.howardcountymd.gov/sites/default/files/2026-02/Q3%20FY2026%20Safe%20and%20Sound%20Financial%20Report.pdf) | extract |
 | What the 2017 study found | without tunnels at least 4 to 6 ft of water stays on lower Main Street | [SGH review of the study](http://www.preservationmaryland.org/wp-content/uploads/2018/10/2018-10-04-181502-Ellicott-City-Flood-Mitigation-Review-Report.pdf) | extract |
 
 ## Ground, buildings, rain
