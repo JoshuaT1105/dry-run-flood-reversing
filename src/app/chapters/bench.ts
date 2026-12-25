@@ -68,6 +68,8 @@ export function bench(app: App, P: BenchPlace): Bench {
   const bar = h('i'), progress = h('div', { class: 'run', hidden: true }, bar);
   const go = h('button', { type: 'button', class: 'btn', disabled: true, onclick: () => (busy ? halt() : void run()) }, 'Run the storm');
   const say = (text: string, cls = 'small') => status.replaceChildren(h('p', { class: cls }, text));
+  /** The same, for an answer to a button that may be far from the status line. */
+  const answer = (text: string, cls = 'small') => { say(text, cls); status.scrollIntoView({ block: 'nearest' }); };
 
   const draw = () => stage.setDams(dams.map((p) => ({ line: p.line, crest: p.crest })));
   const refresh = () => {
@@ -97,7 +99,7 @@ export function bench(app: App, P: BenchPlace): Bench {
 
   const stop = () => { live.stop(); cancel(); busy = false; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; suggest.disabled = false; };
   /** The visitor pressed Stop. */
-  const halt = () => { stop(); say(halted); };
+  const halt = () => { stop(); answer(halted); };
 
   /** Forward run, and backward if asked. Resolves with the damage, or null if it was stopped. */
   const once = (S: BenchStorm, backwards: boolean, ponds: PondBrief[], text: string) => new Promise<{ usd: number; buildings: number; depth: number } | null>((ok) => {
@@ -167,6 +169,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     suggest.disabled = true;
     go.textContent = 'Stop';
     progress.hidden = false;
+    progress.scrollIntoView({ block: 'center' });
     progress.classList.remove('back');
     bar.style.width = '0';
     result.replaceChildren();
@@ -199,7 +202,7 @@ export function bench(app: App, P: BenchPlace): Bench {
   const auto = async () => {
     if (P.storm().key !== priced) {
       back.checked = true;
-      say('Suggestions come from a backward run of this storm. It is switched on now, so press "Run the storm" and then ask again.', 'note');
+      answer('Suggestions come from a backward run of this storm. It is switched on now, so press "Run the storm" and then ask again.', 'note');
       return;
     }
     go.disabled = suggest.disabled = true;
@@ -208,7 +211,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     if (!alive) return;
     dams.push(...l);
     refresh();
-    say(l.length ? `Added ${count(l.length, 'dam')} costing about ${usd(l.reduce((a, d) => a + d.cost, 0))}, picked by a quick estimate from the map. Run the storm to see what they really do.` : 'No other dam that would help much fits on these streams.');
+    answer(l.length ? `Added ${count(l.length, 'dam')} costing about ${usd(l.reduce((a, d) => a + d.cost, 0))}, picked by a quick estimate from the map. Run the storm to see what they really do.` : 'No other dam that would help much fits on these streams.');
   };
 
   const copy = h('button', { type: 'button', class: 'link', hidden: true, onclick: () => void share() }, 'Copy a link to these dams and this storm');
@@ -216,9 +219,9 @@ export function bench(app: App, P: BenchPlace): Bench {
     link();
     try {
       await navigator.clipboard.writeText(location.href);
-      say('Link copied. Whoever opens it finds these dams and this storm, ready to run.');
+      answer('Link copied. Whoever opens it finds these dams and this storm, ready to run.');
     } catch {
-      say('This browser did not allow copying. The address bar holds the link.', 'note');
+      answer('This browser did not allow copying. The address bar holds the link.', 'note');
     }
   };
   const keep = h('button', { type: 'button', class: 'link', hidden: true, onclick: () => save() }, 'Save these dams as a map file');
@@ -226,7 +229,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     const a = h('a', { href: URL.createObjectURL(new Blob([mapFile(dams, P.at, P.town)], { type: 'application/geo+json' })), download: 'dry-run-dams.geojson' });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    say('Saved as GeoJSON, which QGIS and most other map programs open. It has the place, height, storage, pipe and rough cost of each dam.');
+    answer('Saved as GeoJSON, which QGIS and most other map programs open. It has the place, height, storage, pipe and rough cost of each dam.');
   };
   /** Sets these dams in place of any others. */
   const set = async (l: Spot[], more = '') => {
@@ -242,7 +245,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     settled = true;
     refresh();
     const lost = l.length - got.length;
-    say(`${count(got.length, 'dam')} set.${lost ? ` ${count(lost, 'dam')} did not fit this ground and ${lost > 1 ? 'were' : 'was'} left out.` : ''}${more} Change the storm if you like, then run it.`);
+    answer(`${count(got.length, 'dam')} set.${lost ? ` ${count(lost, 'dam')} did not fit this ground and ${lost > 1 ? 'were' : 'was'} left out.` : ''}${more} Change the storm if you like, then run it.`);
   };
   const plan = h('button', { type: 'button', class: 'btn dam', hidden: !P.plan?.length, disabled: true, onclick: () => { if (!busy) void set(P.plan!, ' ' + shorter(P.plan!.length, P.whole)); } }, 'Set Dry Run’s own plan');
 

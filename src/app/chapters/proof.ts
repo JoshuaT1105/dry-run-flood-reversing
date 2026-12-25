@@ -31,10 +31,10 @@ export function proofChapter(app: App): Chapter {
       h('h2', {}, 'Where it is right, and where it is not.'),
       ...(P ? [
         ...(B ? [
-          h('h3', {}, 'Is the price map right?'),
+          h('h3', {}, 'Does the price map match the model?'),
           h('p', {}, `We ran the whole storm ${2 * B.list.length} more times, with a little more and a little less rain on each part of the valley, and compared the damage with what the map says.`),
           agree(B.list.map((q, i) => ({ ...q, about: `Block ${i + 1}, which gets ${Math.round(q.water / 1000).toLocaleString('en-US')} million litres of rain. ${q.less.toFixed(1)} with less rain, ${q.more.toFixed(1)} with more.` })), 'Price of rain on each block of the valley, from the map and from running the storm again'),
-          h('p', {}, `The map is ${share(B.off)} off on average${Math.abs(B.lean) >= 0.02 ? `, mostly too ${B.lean > 0 ? 'high' : 'low'}` : ''}. On the coarser 8 m cells of the live model it is ${share(B.coarse)} off. The line through a dot shows how much the price changes between less rain and more.`),
+          h('p', {}, `The map is ${share(B.off)} off on average${Math.abs(B.lean) >= 0.02 ? `, mostly too ${B.lean > 0 ? 'high' : 'low'}` : ''}. On the coarser 8 m cells of the live model it is ${share(B.coarse)} off. The line through a dot shows how much the price changes between less rain and more. This checks the backward run against the forward one. How well the model matches the real floods comes next.`),
           h('p', { class: 'small' }, `The valley was cut into ${B.list.length} blocks, ${B.wide} m wide. Each got 10% more rain in one run and 10% less in another.`),
           h('details', {}, h('summary', {}, 'The blocks as a table'),
             h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Block'), h('th', { class: 'n' }, 'Map'), h('th', { class: 'n' }, 'Less rain'), h('th', { class: 'n' }, 'More rain'))),

@@ -28,19 +28,23 @@ export function rewindChapter(app: App): Chapter {
   // The way on opens when the map is there. Until then the same place skips to it.
   const on = app.next('catch', 'Catch that water'), skip = h('button', { type: 'button', class: 'btn', onclick: () => { say('Fetching the price map.'); void finish().then((ok) => { if (ok) status.hidden = true; }); } }, 'Skip to the price map');
 
+  /** The way on takes the place of the skip button, and the keyboard's place with it. */
+  const onward = () => { const had = document.activeElement === skip; skip.replaceWith(on); if (had) on.focus({ preventScroll: true }); };
+
   /** Shows the finished price map. Resolves with false if it could not be fetched. */
   const finish = async (): Promise<boolean> => {
     let b: Awaited<typeof map>;
     try { b = await map; } catch {
       if (alive) say('The price map did not download. Check the connection, then press "Watch again".', 'note');
-      skip.replaceWith(on);
+      onward();
       return false;
     }
     if (!alive) return false;
     if (done) return true;
     done = true;
     intro.classList.add('read');
-    skip.replaceWith(on);
+    const had = document.activeElement === skip;
+    onward();
     app.playing(0);
     player.stain = player.wave = null;
     stage.setStain(b.grid, b.map, b.map, -10, -10, 0);
@@ -54,16 +58,18 @@ export function rewindChapter(app: App): Chapter {
     // Two places to compare: a block of the valley by the highway and one just above lower Main Street.
     const tag = (name: string, text: (v: string) => string) => { const q = B?.list.find((v) => v.name === name), [i, j] = name.split(',').map(Number); return q ? [{ x: (i + 0.5) * B!.wide, y: (j + 0.5) * B!.wide, text: text(perBucket(q.says)) }] : []; };
     app.tag([...tag('1,5', (v) => `One more bucket here: ${v} of damage`), ...tag('4,5', (v) => `Here: ${v}`)]);
+    const title = h('h3', { tabIndex: -1 }, 'Now every patch of ground has a price.');
     after.replaceChildren(
-      h('h3', {}, 'Now every patch of ground has a price.'),
-      h('p', {}, 'It is the damage caused by one more 10-litre bucket of rain landing there during this storm. Point at the model to read it.'),
+      title,
+      h('p', {}, 'It is the damage caused by one more 10-litre bucket of rain landing there during this storm. ' + (app.finger ? 'Tap' : 'Point at') + ' the model to read it.'),
       dyeLegend(),
-      ...(W && W.top > 0.9 ? [h('p', {}, `You might expect the worst ground to be beside Main Street. It is not. Almost all of the darkest tenth of the land is more than a mile from there, most of it near US 29. Close to lower Main Street one more bucket does about ${perBucket(W.near)} of damage. Two to three kilometres away it does about ${perBucket(W.far)}.`)] : []),
-      ...(B ? [h('p', { class: 'small' }, `Is that right? We checked by running the whole storm again with more and with less rain on each part of the valley. Proof has the results.`)] : []),
+      ...(W && W.top > 0.9 ? [h('p', {}, `You might expect the worst ground to be beside lower Main Street, where the shops flooded. It is not. ${Math.round(100 * W.top)}% of the darkest tenth of the land is more than a mile (1.6 km) away, though only ${Math.round(100 * W.all)}% of all the land is. Most of it is near US 29. Close to lower Main Street one more bucket does about ${perBucket(W.near)} of damage. Two to three kilometres away it does about ${perBucket(W.far)}.`)] : []),
+      ...(B ? [h('p', { class: 'small' }, `Does the map match the model? We checked by running the whole storm again with more and with less rain on each part of the valley. Proof has the results.`)] : []),
       h('p', {}, `If this storm had been a little heavier, about ${tenth}% of the extra damage would have come from that darkest tenth. More rain on the palest ground hardly matters.`),
       h('p', { class: 'small' }, 'This is the price of the next bucket, on the ground as it is today. It does not share out the blame for the whole flood, and paving the ground would change it.'),
     );
     after.hidden = false;
+    if (had) title.focus({ preventScroll: true }); // read out to those who asked for it
     if (!app.touched) void stage.rig.fly(VIEWS.above, 4);
     return true;
   };
@@ -112,7 +118,7 @@ export function rewindChapter(app: App): Chapter {
       intro, status, after,
       h('details', {}, h('summary', {}, 'How this works'),
         h('p', { class: 'small' }, `The flood model is a long chain of arithmetic. Dry Run differentiates that chain step by step, from the last to the first (the discrete adjoint method). One backward run gives the price of rain on every patch of ground at once. Testing patches one by one would need one full flood run for each of them.`),
-        h('p', { class: 'small' }, 'On steep ground small ripples in fast water make the exact answer run away to absurd prices. So a limiter keeps the price in each cell close to the prices around it one step later. The Proof chapter shows how close the result comes to the truth.'),
+        h('p', { class: 'small' }, 'On steep ground small ripples in fast water make the exact answer run away to absurd prices. So a limiter keeps the price in each cell close to the prices around it one step later. The Proof chapter shows how close the result comes to running the model again.'),
         h('p', { class: 'small' }, `The price is for a small extra amount of rain. It says what the next bucket does, not what all the rain did. Ground where a bucket does less than about half a cent of damage is left unstained.`)),
     ],
     foot: [skip, h('button', { type: 'button', class: 'btn plain', onclick: () => void app.go('rewind') }, 'Watch again')],

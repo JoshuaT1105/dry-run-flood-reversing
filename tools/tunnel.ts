@@ -15,7 +15,7 @@ import { cellAt, CURVES, setRain } from '../src/town/scene.ts';
 import { readStorms } from '../src/town/storms.ts';
 import { json } from './load.ts';
 import { runNative } from './native.ts';
-import { CACHE, keyOf, minutesOf, runner, town, type Wish } from './plan.ts';
+import { CACHE, keyOf, minutesOf, planKey, runner, town, type Wish } from './plan.ts';
 import { roadsOf } from './sites.ts';
 
 const arg = (k: string, d: string) => {
@@ -63,7 +63,10 @@ if (ask) {
   process.exit(0);
 }
 
-const picks = arg('plan', '') ? (JSON.parse(readFileSync(arg('plan', ''), 'utf8')) as { picks: Wish[] }).picks : [];
+const DATA = fileURLToPath(new URL('../public/data/', import.meta.url));
+const plan = arg('plan', '') ? (JSON.parse(readFileSync(arg('plan', ''), 'utf8')) as { res: number; picks: Wish[] }) : null, picks = plan?.picks ?? [];
+if (plan && plan.res !== 4) throw new Error('this needs a plan that was searched on 4 m cells');
+if (plan && (JSON.parse(readFileSync(DATA + 'plans.json', 'utf8')) as { key?: string }).key !== planKey(picks)) throw new Error('plans.json shows another plan: run tools/present.ts with this one first');
 const pool = runner(fileURLToPath(import.meta.url), Number(arg('side', '4')), 1);
 const go = async (id: string, l: Wish[], name: string) => {
   const r = await pool.run<Kept>({ id, picks: l, inlets: INLETS } satisfies Ask, `${CACHE}${keyOf(['tunnel', 'shared', id, INLETS, MOST, PIT, WIDE, l.map((w) => [w.id, w.cda])])}.tunnel`);
@@ -71,4 +74,4 @@ const go = async (id: string, l: Wish[], name: string) => {
   return { damage: r.usd, depth: r.depth };
 };
 const [a, b, c, d] = await Promise.all([go('2016', [], 'tunnel'), arg('only', '') ? null : go('2018', [], 'tunnel'), picks.length ? go('2016', picks, 'tunnel and dams') : null, picks.length ? go('2018', picks, 'tunnel and dams') : null]);
-if (c && d) writeFileSync(fileURLToPath(new URL('../public/data/tunnel.json', import.meta.url)), JSON.stringify({ capacity: MOST, inlets: INLETS, tunnel: { 2016: a, 2018: b }, both: { 2016: c, 2018: d } }));
+if (c && d) writeFileSync(DATA + 'tunnel.json', JSON.stringify({ key: planKey(picks), capacity: MOST, inlets: INLETS, tunnel: { 2016: a, 2018: b }, both: { 2016: c, 2018: d } }));

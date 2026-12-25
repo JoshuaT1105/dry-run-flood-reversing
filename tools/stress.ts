@@ -15,7 +15,7 @@ import { cellAt, CURVES, setRain } from '../src/town/scene.ts';
 import { readStorms } from '../src/town/storms.ts';
 import { json } from './load.ts';
 import { lineSection, runNative } from './native.ts';
-import { CACHE, harmed, keyOf, minutesOf, runner, town, type Wish } from './plan.ts';
+import { CACHE, harmed, keyOf, minutesOf, planKey, runner, town, type Wish } from './plan.ts';
 import { roadsOf } from './sites.ts';
 
 const arg = (k: string, d: string) => {
@@ -23,11 +23,11 @@ const arg = (k: string, d: string) => {
   return i < 0 ? d : process.argv[i + 1];
 };
 const DATA = fileURLToPath(new URL('../public/data/', import.meta.url));
-/** Inches the town's rain gauge took in the two hours of the July 2016 storm. */
+/** Inches of rain at the town's gauge in the 145 minutes modelled of the July 2016 storm. */
 const GAUGE = 5.92;
-/** Map metres of the ponds the county has finished, roughly: a mapped basin, a street address and a street corner. */
-const PONDS = [{ name: 'H-7', x: 1178, y: 4609 }, { name: 'H-4', x: 956, y: 3877 }, { name: 'Quaker Mill', x: 2037, y: 3977 }];
-const CLOSE = 200;
+/** Map metres of the ponds the county has finished, roughly: the middle of two mapped basins, and for H-4 its street address. */
+const PONDS = [{ name: 'H-7', x: 1178, y: 4609 }, { name: 'H-4', x: 956, y: 3877 }, { name: 'Quaker Mill', x: 1994, y: 3818 }];
+const CLOSE = 300;
 
 /** What is different from the presented run: shares of the rain, the roughness and the soaking rate, and blocked pipes. */
 interface Change { rain?: number; rough?: number; soak?: number; blocked?: boolean }
@@ -57,8 +57,9 @@ if (ask) {
 
 interface Plan { res: number; picks: Wish[]; rules: { name: string; picks: Wish[] }[] }
 const plan = JSON.parse(readFileSync(arg('plan', ''), 'utf8')) as Plan;
-const shown = JSON.parse(readFileSync(DATA + 'plans.json', 'utf8')) as { rival: { name: string } };
+const shown = JSON.parse(readFileSync(DATA + 'plans.json', 'utf8')) as { key: string; rival: { name: string } };
 if (plan.res !== 4) throw new Error('this needs a plan that was searched on 4 m cells');
+if (shown.key !== planKey(plan.picks)) throw new Error('plans.json shows another plan: run tools/present.ts with this one first');
 const rule = plan.rules.find((q) => q.name === shown.rival.name)!.picks;
 const pool = runner(fileURLToPath(import.meta.url), Number(arg('side', '4')), 1);
 const wet = (f: string) => {
@@ -73,6 +74,9 @@ const go = async (name: string, picks: Wish[], change: Change) => {
 
 const far = (w: Wish) => Math.min(...PONDS.map((q) => Math.hypot(w.x - q.x, w.y - q.y))), rest = plan.picks.filter((w) => far(w) > CLOSE);
 for (const w of plan.picks) console.log(`  ${w.id} at ${Math.round(w.x)}, ${Math.round(w.y)}: ${Math.round(far(w))} m from the closest finished pond`);
+// The rule stops at whatever fits its budget. For a fair race the plan gets no more money than the rule spent.
+const money = (l: Wish[]) => l.reduce((a, w) => a + w.cost, 0), fair = plan.picks.filter((_, i) => money(plan.picks.slice(0, i + 1)) <= money(rule) + 1);
+console.log(`  the race: ${fair.length} dams for $${(money(fair) / 1e6).toFixed(1)}M against ${rule.length} for $${(money(rule) / 1e6).toFixed(1)}M`);
 const twists: { name: string; change: Change }[] = [
   { name: 'the ground a fifth rougher', change: { rough: 1.2 } },
   { name: 'soil that soaks up half as much', change: { soak: 0.5 } },
@@ -88,11 +92,11 @@ const [none, all, near, blocked, storms, hold] = await Promise.all([
     return { inches, before: a.usd, after: b.usd, depthBefore: a.depth, depthAfter: b.depth, worse: harmed(s, wet(a.file), wet(b.file)) };
   })),
   Promise.all(twists.map(async (t) => {
-    const [a, b, c] = await Promise.all([go(`${t.name}, no dams`, [], t.change), go(`${t.name}, all dams`, plan.picks, t.change), go(`${t.name}, ${shown.rival.name}`, rule, t.change)]);
+    const [a, b, c] = await Promise.all([go(`${t.name}, no dams`, [], t.change), go(`${t.name}, first ${fair.length} dams`, fair, t.change), go(`${t.name}, ${shown.rival.name}`, rule, t.change)]);
     return { name: t.name, before: a.usd, plan: b.usd, rule: c.usd };
   })),
 ]);
 writeFileSync(DATA + 'stress.json', JSON.stringify({
-  gauge: GAUGE, storms, hold, blocked: blocked.usd, foot: { before: none.foot, after: all.foot },
-  near: { count: plan.picks.length - rest.length, within: CLOSE, cost: rest.reduce((a, w) => a + w.cost, 0), damage: near.usd },
+  key: shown.key, gauge: GAUGE, storms, hold, race: { count: fair.length, cost: money(fair), rule: money(rule) }, blocked: blocked.usd, foot: { before: none.foot, after: all.foot },
+  near: { count: plan.picks.length - rest.length, within: CLOSE, cost: money(rest), damage: near.usd },
 }));

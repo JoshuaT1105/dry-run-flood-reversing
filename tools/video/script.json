@@ -6,16 +6,16 @@
     ] },
     { "shot": "flood", "to": 13, "lines": [
       { "id": "flood1", "at": 0.5, "say": "On the thirtieth of July, twenty sixteen, six inches of rain fell on Ellicott City, Maryland, in two hours.", "show": "On 30 July 2016, six inches of rain fell on Ellicott City, Maryland,| in two hours." },
-      { "id": "flood2", "at": 7.8, "say": "Three small streams came down Main Street. Two people died." }
+      { "id": "flood2", "at": 7.8, "say": "Three small streams burst onto Main Street. Two people died." }
     ] },
     { "shot": "rewind", "to": 31, "lines": [
       { "id": "rewind1", "at": 0.4, "say": "Dry Run starts at the damaged buildings and works back up the streams.", "show": "Dry Run starts at the damaged buildings| and works back up the streams." },
       { "id": "rewind2", "at": 6.0, "say": "This is not an animation trick. The arithmetic of the flood is worked through in reverse, one step at a time, until it reaches the falling rain.", "show": "This is not an animation trick. The arithmetic of the flood is worked through in reverse,| one step at a time, until it reaches the falling rain." },
-      { "id": "rewind3", "at": 15.2, "say": "What is left is a price for every patch of ground: the damage done by one more bucket of rain landing there.", "show": "What is left is a price for every patch of ground:| the damage done by one more bucket of rain landing there." },
-      { "id": "rewind4", "at": 23.0, "say": "The costly rain does not fall on Main Street. Almost all of the worst ground is more than a mile away.", "show": "The costly rain does not fall on Main Street.| Almost all of the worst ground is more than a mile away." }
+      { "id": "rewind3", "at": 15.2, "say": "What is left is a price for every patch of ground: the damage done by one more bucket of rain landing there.", "show": "What is left is a price for every patch of ground:| the damage done by one more bucket (10 litres) of rain landing there." },
+      { "id": "rewind4", "at": 23.0, "say": "The costly rain does not fall on lower Main Street. Almost all of the worst ground is more than a mile away.", "show": "The costly rain does not fall on lower Main Street.| Almost all of the worst ground is more than a mile away." }
     ] },
     { "shot": "proof1", "to": 11, "lines": [
-      { "id": "proof1", "at": 0.5, "say": "Is the price map right? We ran the whole storm sixty two more times, with more and with less rain on each part of the valley. The map was BLOCKS percent off.", "show": "Is the price map right? We ran the whole storm 62 more times, with more and with less rain| on each part of the valley. The map was BLOCKS% off." }
+      { "id": "proof1", "at": 0.5, "say": "Is the price map right? We ran the flood model sixty two more times, with more and with less rain on each part of the valley. The map was BLOCKS percent off.", "show": "Is the price map right? We ran the flood model 62 more times, with more and with less rain| on each part of the valley. The map was BLOCKS% off." }
     ] },
     { "shot": "budget", "to": 24, "lines": [
       { "id": "budget1", "at": 0.4, "say": "Those prices show where to look for dry dams: banks of earth that hold a storm back and let it out slowly.", "show": "Those prices show where to look for dry dams:| banks of earth that hold a storm back and let it out slowly." },

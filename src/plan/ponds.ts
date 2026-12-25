@@ -38,7 +38,7 @@ export const G2 = 2 * 9.81;
 const MAX_LINE = 200, MAX_POOL_M2 = 60000;
 
 /**
- * Cost in 2026 dollars. Storage at $330/m3, in line with Ellicott City's finished ponds ($284 to
+ * Cost in 2026 dollars. Storage at $330/m3, in line with Ellicott City's finished ponds ($288 to
  * $339/m3), plus the earth in the dam at $75/m3 (Maryland contract prices for fill).
  */
 export const STORAGE_USD = 330, FILL_USD = 75;

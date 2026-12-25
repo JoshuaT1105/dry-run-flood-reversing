@@ -94,7 +94,7 @@ export function buildChapter(app: App): Chapter {
       h('p', {}, `${app.finger ? 'Tap a stream to see the dam that fits, tap again to build it' : 'Point at a stream to see the dam that fits, click to build it'}, then run the storm.`),
       hint,
       ...b.parts,
-      h('p', { class: 'small' }, 'Nothing here is recorded: the flood model runs on your own graphics card, on 8 m cells. The recorded runs and the first price map use 4 m cells, so the totals differ. Compare runs here with each other.'),
+      h('p', { class: 'small' }, 'Nothing here is recorded: the flood model runs on your own graphics card, on 8 m cells. The recorded runs and the first price map use 4 m cells, so the totals differ, and so can the answer to which dams work best: one set that took 20% off the damage on 8 m cells took only 10.5% off on 4 m cells. Use this to explore, not to choose.'),
     ],
     foot: [b.go, app.next('anywhere', 'Try another town', 'btn plain')],
     leave: () => { alive = false; b.leave(); app.timeline.root.hidden = false; },

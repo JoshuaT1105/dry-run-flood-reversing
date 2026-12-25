@@ -12,9 +12,9 @@ When a town floods, the rain that does the most damage may have fallen somewhere
 the flood backwards.
 
 We tried it on the flash flood that hit Ellicott City, Maryland, on 30 July 2016. In our model the costliest rain did not fall
-on Main Street, where the shops flooded. Of the tenth of the land where extra rain costs most, ⟨FAR⟩ is more than a mile away.
-One more bucket of rain does about ⟨NEARC⟩ cents of damage close to lower Main Street, and about ⟨FARC⟩ cents two to three
-kilometres up the valley.
+on lower Main Street, where the shops flooded. Of the tenth of the land where extra rain costs most, ⟨FAR⟩ is more than a mile
+(1.6 km) away, though only ⟨ALL⟩ of all the land is. One more 10-litre bucket of rain does about ⟨NEARC⟩ cents of damage close to lower Main Street, and about ⟨FARC⟩ cents two to three
+kilometres up the valley. That is the price of the next bucket, not a share of the blame for the whole flood.
 
 ![The valley above Ellicott City. The darker the ground, the more damage one more bucket of rain does there](⟨RAW⟩/docs/images/price-map.jpg)
 
@@ -34,7 +34,7 @@ knowledge Dry Run is the first. [The sources](⟨REPO⟩/blob/main/docs/SOURCES.
 
 ## The problem
 
-In July 2016 six inches of rain fell on Ellicott City in two hours, and three small streams came down Main Street. Two people
+In July 2016 six inches of rain fell on Ellicott City in two hours, and three small streams burst onto Main Street. Two people
 died, and the Weather Service recorded $22.4 million of property damage. In May 2018 it happened again, and one more person
 died.
 
@@ -48,14 +48,16 @@ backwards. Pink dye starts at the damaged buildings, climbs the streams and leav
 
 ![Dams on the price map, with the budget and the damage they avoid](⟨RAW⟩/docs/images/dams.jpg)
 
-**Catch and Build** turn the prices into dry dams. Set a budget and see which dams it buys, what they avoid, and how they compare
+**Catch and Build** turn the prices into dry dams: banks of earth across a stream, with a pipe at the bottom, that stay empty until
+a storm brings more water than the pipe can carry. The prices say where to look, and a full run of the storm decides. Set a budget and see which dams it buys, what they avoid, and how they compare
 with simpler ways of spending the same money. Then set your own, change the storm, and run the flood model yourself in the
 browser. A link carries your dams to anyone you send it to, and a button saves them as a map file for QGIS.
 
 ![A visitor's own dam, with the flood model running on their graphics card](⟨RAW⟩/docs/images/build.jpg)
 
 **Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for the same
-questions. Proof puts the model beside the records of both floods and shows where it is wrong.
+questions. Proof puts the model beside the records of both floods and shows where it is wrong: in the 2018 test it carries 27% to 57% too
+little water.
 
 ## Innovation and creativity
 
@@ -83,7 +85,7 @@ The full method is in [the technical report](⟨REPO⟩/blob/main/docs/METHODS.m
 
 The dams are banks of earth ⟨HEIGHTS⟩ high across a stream. The stream runs through a pipe at the bottom. Water stands behind the
 dam only when more comes than the pipe can carry. Each site is checked against the real ground, buildings and roads, and the
-search rejects any plan that causes more than $50,000 of new damage in all. A real dam also needs a safe way for water to pass
+search rejects any plan that causes more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper. A real dam also needs a safe way for water to pass
 over or around it, which our cost does not include.
 
 The cost rule is $330 for each m³ of storage plus the earth in the dam. It comes from two finished ponds above Ellicott City,
@@ -91,7 +93,7 @@ which cost about $290 and $340 for each m³. Reports on a third disagree, from a
 
 **What the county is doing.** Howard County has built three storage ponds above the town since 2022 and is digging a tunnel. We put
 the tunnel in the model too. Taking its stated 98 m³ a second out of the stream, at the two places where the county says the
-water will go in, cuts the damage in the 2016 storm from $25.2 million to $15.3 million. That is far more than our small dams
+water will go in, cuts the model's damage in the 2016 storm from $25.2 million to $15.3 million. That is far more than our small dams
 do. It also costs far more: over $250 million in the county's report of February 2026. With both, the damage falls to ⟨BOTH⟩.
 Small dams are one part of an answer, and the app says so.
 

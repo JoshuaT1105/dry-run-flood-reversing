@@ -16,13 +16,16 @@ mkdirSync(CACHE, { recursive: true });
 /** Changes whenever the model, the maps, the storms or the rules for dams change, so no old run is ever mixed in. */
 export const FINGERPRINT = (() => {
   const h = createHash('sha1'), out = ROOT + 'data-pipeline/out/';
-  for (const f of ['tools/native/flood.c', 'tools/native/flood', 'src/town/scene.ts', 'src/town/damage.ts', 'src/town/drainage.ts', 'src/town/storms.ts', 'src/plan/ponds.ts', 'tools/plan.ts']) h.update(readFileSync(ROOT + f));
+  for (const f of ['tools/native/flood.c', 'tools/native/flood', 'src/town/scene.ts', 'src/town/damage.ts', 'src/town/drainage.ts', 'src/town/storms.ts', 'src/plan/ponds.ts', 'src/solver/glsl.ts', 'tools/plan.ts', 'tools/native.ts', 'tools/sites.ts', 'tools/load.ts']) h.update(readFileSync(ROOT + f));
   const m = JSON.parse(readFileSync(out + 'manifest.json', 'utf8').replaceAll('NaN', 'null'));
   for (const r of [4, 8]) for (const k of ['z16', 'building', 'surface', 'passage', 'watershed', 'water']) h.update(readFileSync(out + m.grids[r].layers[k].file));
-  for (const f of ['manifest.json', 'storms.json', 'buildings.json']) h.update(readFileSync(out + f));
+  for (const f of ['manifest.json', 'storms.json', 'buildings.json', 'roads.json']) h.update(readFileSync(out + f));
   return h.digest('hex');
 })();
 export const keyOf = (what: unknown) => createHash('sha1').update(FINGERPRINT + JSON.stringify(what)).digest('hex').slice(0, 14);
+
+/** A short name for a plan, written into every file made from it, so that the results of two plans are never shown together. */
+export const planKey = (l: { id: string; cda: number }[]) => createHash('sha1').update(JSON.stringify(l.map((w) => [w.id, +w.cda.toFixed(4)]))).digest('hex').slice(0, 10);
 
 /** Dollars of new damage: added up wherever water ends up more than 5 cm deeper than without the dams. */
 export function harmed(s: Scene, before: ArrayLike<number>, after: ArrayLike<number>): number {

@@ -90,10 +90,11 @@ kept for the tests that need it. Section 5 shows what it does to the errors.
 buckets, and each one it stops makes the next one a little cheaper. So the price is used to decide where to look,
 and every plan is then checked by running the whole storm again.
 
-**What the map shows.** In the 2016 storm the costly rain does not fall beside the damage. Take the tenth of the land where one more
-bucket costs most: ⟨FAR⟩ of it is more than a mile from lower Main Street, though only ⟨ALL⟩ of all the land is. Within 400 m of
-the street a bucket costs about ⟨NEARC⟩ cents on average. Two to three kilometres away it costs about ⟨FARC⟩ cents. Rain near the
-street runs off early, before the streams peak. Rain from the upper valley arrives with the peak.
+**What the map shows.** In the 2016 storm the costliest rain does not fall beside lower Main Street, where the shops flooded. Take the tenth of the land where one more
+bucket costs most: ⟨FAR⟩ of it is more than a mile from the middle of lower Main Street, though only ⟨ALL⟩ of all the land is. Within 400 m of
+that point a bucket costs about ⟨NEARC⟩ cents on average. Two to three kilometres away it costs about ⟨FARC⟩ cents. Two likely
+reasons, which we have not tested apart: rain near the street has run off before the streams peak, and it passes fewer damaged
+buildings on its way.
 
 ## 4. Finding the dams
 
@@ -124,6 +125,11 @@ searches from different starts met at nearly the same answer: 15 dams for $20 mi
 the damage on that grid. Built on 4 m cells, the same dams took 10.5% off, no better for the money than simply buying the cheapest storage. The two grids
 do not agree on which dams work. So the search now runs on 4 m cells from the start, on the dams that fit that ground.
 
+**Where the plan came from.** One search on 4 m cells was not enough either. Runs from different starts ended at plans of nearly the same worth
+with quite different dams. So we put about 17 more starting plans together from dams that had done well in the trials, ran each,
+and let the search go on from the best. That gave the plan shown, which is kept in `tools/ellicott-plan.json`. The best plans we
+found all leave about $22.5 million of damage. Running the search command again gives a plan of its own, which may differ from this one.
+
 **The simpler rules** get the same money, the same list of possible dams and pipes sized by one backward run. Dry Run also
 adjusts its pipes as it goes, with full floods. The plans do not cost exactly the same, so each rule is compared with the
 part of the plan that costs no more than the rule does.
@@ -139,7 +145,7 @@ model. The two share the 98 m³ a second by the land that drains to each. The wa
 $13.4 million, which was too kind to the tunnel.
 
 **Smaller storms and a changed model.** `tools/stress.ts` runs the finished plan on 2016 rain scaled down to 2, 3, 4 and 5 inches at the
-town's gauge. It also runs the plan and the best simple rule with 20% rougher ground, with ground that soaks up half as much, and
+town's gauge. It also runs the plan and the best simple rule, on the same budget, with 20% rougher ground, with ground that soaks up half as much, and
 with 20% more rain, to see whether the plan only wins under the exact settings it was found with. Last, it blocks every pipe.
 ⟨STRESS⟩ The model was never checked on storms this small. It has no storm drains, so it may count too much damage in them.
 

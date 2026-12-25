@@ -31,8 +31,9 @@ async function start(): Promise<void> {
     const stage = await Stage.create(canvas, town.stage);
     drawing = false;
     bar.style.width = '95%';
-    app.tunnel = tunnel;
-    app.stress = stress;
+    // Results of another plan are left out rather than shown beside this one.
+    app.tunnel = tunnel?.key === plans?.key ? tunnel : null;
+    app.stress = stress?.key === plans?.key ? stress : null;
     await app.open(stage, town, plans, proof);
     loading.style.opacity = '0';
     setTimeout(() => loading.remove(), 700);

@@ -8,11 +8,12 @@
 
 A flood map shows where the water ends up. Dry Run asks where extra rain does the most damage. It replays a real flash
 flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets back
-to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain landing there.
-In our model of the 2016 storm the costliest rain did not fall on Main Street: almost all of the worst ground is more than a
-mile away, up the valley.
+to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain (10 litres)
+landing there. In our model of the 2016 storm the costliest rain did not fall on lower Main Street, where the shops flooded:
+almost all of the worst ground is more than a mile away, up the valley.
 
-It uses those prices to look for small dry dams that would help, and checks each choice by running the whole storm again.
+It uses those prices to look for small dry dams that would help (banks of earth that hold a storm back and let it out slowly
+through a pipe), and checks each choice by running the whole storm again.
 
 It is a web page. There is no server of ours, no account and no tracking. Only the Anywhere chapter contacts anyone else:
 it asks two public map archives for the square you choose. The flood model runs on the visitor's own graphics card through
@@ -20,7 +21,8 @@ WebGL 2. Build and Anywhere run it live. Flood, Rewind and Catch play runs made 
 model on finer 4 m cells.
 
 The case study is Ellicott City, Maryland, which flooded in July 2016 and again in May 2018. The model was tuned on 2016
-and tested on 2018. The 2018 test is not fully blind, and the Proof chapter says why.
+and tested on 2018, where it carries 27% to 57% too little water. The 2018 test is also not fully blind, and the Proof chapter
+says why.
 
 ## What it found
 
@@ -88,10 +90,10 @@ follow [data-pipeline/README.md](data-pipeline/README.md) and build the C versio
 node tools/export.ts town                                      # the ground, buildings and storms
 node tools/export.ts flood 2016 --res 4                        # the flood film
 node tools/export.ts back 2016 --res 4                         # the backward run and the bucket map
-node tools/search.ts --budget 20 --minutes 360 --out plan.json # the dam search
-node tools/present.ts --plan plan.json                         # every step of the plan, run again for the app
-node tools/tunnel.ts --plan plan.json                          # the tunnel the county is digging, alone and with the dams
-node tools/stress.ts --plan plan.json                          # smaller storms, a changed model, blocked pipes
+node tools/search.ts --budget 20 --minutes 360 --out plan.json # a dam search of your own; the plan shown is tools/ellicott-plan.json
+node tools/present.ts --plan tools/ellicott-plan.json          # every step of the plan, run again for the app
+node tools/tunnel.ts --plan tools/ellicott-plan.json           # the tunnel the county is digging, alone and with the dams
+node tools/stress.ts --plan tools/ellicott-plan.json           # smaller storms, a changed model, blocked pipes
 node tools/validate.ts --storm 2016 --res 4 --dump out/v16     # the model against the records
 node tools/validate.ts --storm 2018 --res 4 --dump out/v18
 PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs > out/gpu.txt

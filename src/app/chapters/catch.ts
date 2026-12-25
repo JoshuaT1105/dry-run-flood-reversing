@@ -49,7 +49,13 @@ export function catchChapter(app: App): Chapter {
 
   // What lies on the ground: the price of rain that led to these places, or the damage and the deepest water.
   let priced = true, map: Awaited<ReturnType<App['loadBucket']>> | null = null;
-  const pick = (v: boolean) => h('input', { type: 'radio', name: 'ground', checked: v === priced, onchange: () => { priced = v; lay(); } });
+  const fetchMap = () => app.loadBucket().then((m) => { map = m; if (note.textContent!.includes('price map')) note.replaceChildren(); if (alive) lay(); }, () => {
+    priced = false;
+    if (!alive) return;
+    lay();
+    note.replaceChildren(h('p', { class: 'note' }, 'The price map did not download. Check the connection, then choose "Price of rain" again.'));
+  });
+  const pick = (v: boolean) => h('input', { type: 'radio', name: 'ground', checked: v === priced, onchange: () => { priced = v; lay(); if (v && !map) void fetchMap(); } });
   const byPrice = pick(true), byWater = pick(false);
   const lay = () => {
     byPrice.checked = priced;
@@ -62,8 +68,10 @@ export function catchChapter(app: App): Chapter {
   };
   const pins = (n: number) => stage.setDams(P.ponds.slice(0, n).map((p) => ({ line: p.line, crest: p.crest })));
 
+  let landed = false;
   const show = async (drop = false) => {
     const n = at, step = P.steps[n];
+    if (!drop) landed = true;
     lost = -1;
     spend();
     dams.replaceChildren(String(step.count), h('small', {}, step.count ? `${words(step.cost)}, holding ${Math.round(step.storage / 1000).toLocaleString('en-US')} million litres` : 'none built'));
@@ -88,15 +96,13 @@ export function catchChapter(app: App): Chapter {
   };
   /** The dams come down on the price map one after another, in the order they would be built. */
   const arrive = async () => {
-    await Promise.race([app.loadBucket().then((m) => { map = m; }, () => { priced = false; }), new Promise((r) => setTimeout(r, 4000))]);
+    await Promise.race([fetchMap(), new Promise((r) => setTimeout(r, 4000))]);
     if (!alive) return;
-    lay();
     const n = at;
-    for (let i = 1; i <= n && alive && at === n && !player.flood; i++) {
+    for (let i = 1; i <= n && alive && !landed; i++) {
       pins(i);
       if (!app.slow) await new Promise((r) => setTimeout(r, Math.min(450, 3600 / n)));
     }
-    if (alive && !map) void app.loadBucket().then((m) => { map = m; if (alive && !player.flood) lay(); }, () => {}); // it was only late
   };
   slider.addEventListener('input', () => {
     const n = afford(Number(slider.value) * 1e6), same = n === at && n !== lost && !player.flood;
@@ -136,9 +142,10 @@ export function catchChapter(app: App): Chapter {
       player.reset();
       app.timeline.root.hidden = false;
       app.timeline.set(app.timelineOf(app.flood, film));
-      player.onTime = (m) => { app.timeline.at(m); app.showHurt(film.head, m); };
-      player.seek(20);
+      player.onTime = (m) => { app.timeline.at(m); app.showHurt(film.head, m, priced && map ? 0 : 1); };
+      player.seek(app.slow ? app.peakMinute() : 20);
       app.playing(app.slow ? 0 : PLAY_SPEED);
+      if (app.slow) note.replaceChildren(h('p', { class: 'small' }, 'This is the storm at its height. Press Play below the model to run it, or drag the time.'));
     } catch {
       note.replaceChildren(h('p', { class: 'note' }, 'The recording did not download. Check the connection and press the button again.'));
     } finally {
@@ -157,8 +164,8 @@ export function catchChapter(app: App): Chapter {
   const verdict = rival.lead > 5e4 ? `For the same money or less, Dry Run avoids at least ${usd(rival.lead)} more than each of these rules.` : rival.lag > 5e4 ? `Here a simpler rule did better: "${rival.name}" avoids ${usd(rival.lag)} more for no more money.` : `"${rival.name}" does about as well as Dry Run here.`;
   // The same comparison with half the money, where choosing well matters more.
   const theirs = P.rival?.half, early = theirs ? ` With half the money, Dry Run avoids ${usd(base.damage - under(spent.cost / 2))} and "${P.rival!.name}" ${usd(Math.max(0, base.damage - theirs.damage))}.` : '';
-  const ahead = Q ? Q.hold.filter((q) => q.rule - q.plan > 0).length : 0;
-  const held = Q && P.rival ? `We also changed the model and ran both again, with ${Q.hold.map((q) => q.name).join(', ').replace(/, ([^,]*)$/, ' and with $1').replace(/, /g, ', with ')}. ${ahead === Q.hold.length ? `Dry Run stayed ahead of "${P.rival.name}" every time.` : ahead ? `Dry Run stayed ahead of "${P.rival.name}" in ${ahead} of ${Q.hold.length}.` : `Dry Run did not stay ahead of "${P.rival.name}".`}` : '';
+  const ahead = Q ? Q.hold.filter((q) => q.rule - q.plan > 5e4).length : 0;
+  const held = Q && P.rival ? `We also changed the model and ran both again on the same budget, with ${Q.hold.map((q) => q.name).join(', ').replace(/, ([^,]*)$/, ' and with $1').replace(/, /g, ', with ')}. ${ahead === Q.hold.length ? `Dry Run stayed ahead of "${P.rival.name}" every time.` : ahead ? `Dry Run stayed ahead of "${P.rival.name}" in ${ahead} of ${Q.hold.length}.` : `Dry Run did not stay ahead of "${P.rival.name}".`}` : '';
 
   const change = Math.round(100 * (1 - T.after / T.before));
   const test = change >= 1 ? `cut the model's damage by ${change}%, from ${words(T.before)} to ${words(T.after)}` : change <= -1 ? `made the model's damage ${-change}% worse` : 'made almost no difference';
@@ -169,7 +176,8 @@ export function catchChapter(app: App): Chapter {
   // Is it worth it? The first dams that do most of the good, and how often such a storm would have to come.
   const most60 = P.steps.findIndex((q, i) => i > 0 && base.damage - q.damage >= 0.6 * saved), few = P.steps[most60];
   const bank = P.ponds.reduce((a, p) => a + p.cost - 330 * p.volume, 0), range = (perM3: number) => bank + perM3 * spent.storage;
-  const avoided = (v: number) => ({ value: Math.max(0, base.damage - v), text: million(base.damage - v) });
+  const avoided = (v: number) => ({ value: Math.max(0, base.damage - v), text: base.damage - v > 5e4 ? million(base.damage - v) : 'none' });
+  const does = (gain: number, of: number) => (gain > 5e4 ? `avoid ${usd(gain)} of ${usd(of)}` : gain < -5e4 ? `add ${usd(-gain)} to ${usd(of)}` : `make almost no difference to ${usd(of)}`);
   /** The width of a round pipe that lets this much through, if six tenths of its opening count. */
   const pipe = (cda: number) => Math.sqrt((4 * cda) / 0.6 / Math.PI);
   const small = Q?.storms.filter((q) => q.before > 1e5).slice(0, 2) ?? [];
@@ -188,11 +196,11 @@ export function catchChapter(app: App): Chapter {
       note,
       h('h3', {}, 'Is it worth the money?'),
       h('p', {}, `These dams would cost about ${words(spent.cost)} and avoid ${words(saved)} of damage in this storm, ${Math.round((100 * saved) / base.damage)}% of it. They would have to meet about ${Math.round(spent.cost / saved)} storms like this one to avoid as much damage as they cost, before counting smaller storms. Lives are not in this sum.`),
-      h('p', {}, `${most60 > 0 && most60 < P.best ? `The first ${count(few.count, 'dam')} would cost ${words(few.cost)} and do ${Math.round((100 * (base.damage - few.damage)) / saved)}% of the good. ` : ''}On their own the dams would not have kept this street dry.`),
+      h('p', {}, `${most60 > 0 && most60 < P.best ? `The first ${few.count === 1 ? 'dam' : `${few.count} dams`} would cost ${words(few.cost)} and do ${Math.round((100 * (base.damage - few.damage)) / saved)}% of the good. ` : ''}On their own the dams would not have kept this street dry.`),
       ...(Q && small.length ? [
         h('h3', {}, 'What about smaller storms?'),
         stormLines([...Q.storms, { inches: Q.gauge, before: base.damage, after: spent.damage }]),
-        h('p', {}, small.map((q, i) => `${i ? 'With' : 'In a storm like this one but with only'} ${q.inches} inches${i ? '' : ' of rain'} the dams avoid ${usd(q.before - q.after)} of ${usd(q.before)}${i ? '' : ' of damage'}.`).join(' ')),
+        h('p', {}, small.map((q, i) => `${i ? 'With' : 'In a storm like this one but with only'} ${q.inches} inches${i ? '' : ' of rain'} the dams ${does(q.before - q.after, q.before)}${i ? '' : ' of damage'}.`).join(' ')),
         h('p', { class: 'small' }, 'These are scaled copies of the 2016 storm. The model was never checked on storms this small, and it has no storm drains, so it may count too much damage in them.'),
       ] : []),
       h('h3', {}, 'Would a simpler rule do as well?'),
@@ -212,14 +220,14 @@ export function catchChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'Our two inlets are plain pits in the stream bed. The county\'s real inlets are more complicated and may catch more or less.'),
       ] : []),
       h('h3', {}, 'What else should you know?'),
-      h('p', {}, `In the 2018 storm, which the search never saw, the same dams ${test}. ${tops(2016) ? `In the 2016 storm water runs over the top of ${tops(2016)} of the ${count(P.ponds.length, 'dam')}.` : 'In the 2016 storm no dam is topped.'}`),
+      h('p', {}, `In the 2018 storm, which the search never saw, the same dams ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''} ${tops(2016) ? `In the 2016 storm water runs over the top of ${tops(2016)} of the ${count(P.ponds.length, 'dam')}.` : 'In the 2016 storm no dam is topped.'}`),
       fold('The dams, one by one',
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Dam'), ...['Height, m', 'Holds, million litres', 'Pipe, m', 'Water over the top, m', 'Cost'].map((v) => h('th', { class: 'n' }, v)))),
           h('tbody', {}, ...P.ponds.map((p, i) => h('tr', {}, h('td', {}, i + 1), ...[p.height, (p.volume / 1000).toFixed(1), pipe(p.cda).toFixed(1), p.over[2016] > 0.05 ? p.over[2016].toFixed(1) : 'none', million(p.cost)].map((v) => h('td', { class: 'n' }, v)))))),
         h('p', { class: 'small' }, `Water over the top is for the 2016 storm. The pipe is the width of one round pipe that lets about as much through. All the dams together hold ${Math.round(spent.storage / 1000)} million litres${P.rain ? `, about ${Math.round((100 * spent.storage) / P.rain)}% of the rain that fell on the valley` : ''}.`),
         h('p', { class: 'small' }, `The cost rule is $330 for each m³ a dam holds, plus the earth in the bank. Two finished ponds in the county cost about $290 and $340 for each m³. Reports on a third disagree, from about $220 to $470. At those two prices this whole plan would cost ${words(range(220))} or ${words(range(470))}.`)),
       fold('How it chose them',
-        h('p', { class: 'small' }, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. One backward run estimates how much damage each of them would avoid. The promising ones were then built in the model and the whole storm was run again for each. In all, that took ${P.floods} full floods and ${P.backs} backward runs. The count includes putting the dams in order and testing the simpler rules.`)),
+        h('p', { class: 'small' }, `Dry Run found ${P.dams} dams that would fit, at ${P.places} places on these streams. One backward run estimates how much damage each of them would avoid. The promising ones were then built in the model and the whole storm was run again for each. That took at least ${P.floods} full floods and ${P.backs} backward runs, counting putting the dams in order and testing the simpler rules.`)),
       fold('How it does on a storm it never saw',
         h('p', { class: 'small' }, `The dams were chosen on the 2016 storm only. In the storm of 27 May 2018 they ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''}`),
         h('p', { class: 'small' }, `Holding water back can make it deeper somewhere else. Counting every place that ends up more than 5 cm deeper, the new damage is ${moved(spent.worse)} in the 2016 storm and ${moved(T.worse)} in the 2018 storm. The totals already include it.`)),

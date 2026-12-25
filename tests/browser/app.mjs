@@ -101,6 +101,16 @@ async function budget() {
   check('the slider speaks the budget on show', (await p.getAttribute('#budget', 'aria-valuetext')).startsWith(`$${(one + 0.1).toFixed(1)} million, 1 dam,`), await p.getAttribute('#budget', 'aria-valuetext'));
   const odd = (await p.text()).match(/[^\n]*(NaN|undefined|\b1 dams|\b1 cents|-\d+%|\$-)[^\n]*/);
   check('no odd numbers in the text', !odd, odd?.[0]);
+  // The price map gives way to the water, and the film shows every dam even if it is started at once.
+  await p.click('label:has(input[name="ground"]) >> text=Deepest water');
+  check('the ground can show the water', await p.evaluate(() => !dryrun.bucket && document.body.scrollTop === 0 && document.documentElement.scrollTop === 0));
+  await p.click('label:has(input[name="ground"]) >> text=Price of rain');
+  check('and the price again', await p.until('!!dryrun.bucket'));
+  await p.go('catch');
+  await p.click('.foot .btn.plain');
+  check('the film starts', await p.until('!!dryrun.player.flood'));
+  await p.waitForTimeout(1500);
+  check('with every dam on the model', await p.evaluate(() => dryrun.stage.pins.length === dryrun.plans.best));
   await p.go('build');
   check('the water leaves with the dams', await p.evaluate(() => { const w = dryrun.stage; return w.pins.length === 0; }));
   check('no errors on the page', p.errors.length === 0, p.errors.join('; '));
@@ -169,6 +179,11 @@ async function links() {
 
   p = await open({ permissions: ['clipboard-read', 'clipboard-write'] }, undefined, `#build/2018/120/${at}_1-1-30-0`);
   check('a link sets its dams', await p.until(says('1 dam set. 1 dam did not fit this ground and was left out.'), 90000));
+  // Choosing a storm far down the panel must not push the page itself out of the window.
+  await p.evaluate(() => { const b = document.querySelector('.body'); b.scrollTop = b.scrollHeight; });
+  await p.click('label:has(input[value="2016"])');
+  await p.click('label:has(input[value="2018"])');
+  check('the page stays in its place', await p.evaluate(() => document.body.scrollTop === 0 && document.documentElement.scrollTop === 0));
   check('and its storm', (await p.text()).includes('20% more') && await p.evaluate(() => document.querySelector('input[value="2018"]').checked));
   await p.click('text=Copy a link');
   await p.until(says('Link copied.'));

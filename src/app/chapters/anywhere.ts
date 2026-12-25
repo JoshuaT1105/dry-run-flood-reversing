@@ -2,7 +2,7 @@
 import { evenStorm } from '../../town/storms.ts';
 import type { FromMaker, ToMaker } from '../anywhere/protocol.ts';
 import { SUN } from '../anywhere/paint.ts';
-import type { App, Chapter } from '../app.ts';
+import { type App, type Chapter, VIEWS } from '../app.ts';
 import { getBytes } from '../data.ts';
 import { Live } from '../live/live.ts';
 import { around } from '../mapfile.ts';
@@ -75,6 +75,16 @@ export function anywhereChapter(app: App): Chapter {
   app.bucket = null;
   app.timeline.root.hidden = true;
   app.named(false); // the names on the model are those of another town
+  // Whatever the last chapter left on the model goes: the ground stays, as an example of what is built.
+  app.stage.showWave(0);
+  app.stage.showStain(0);
+  app.stage.showWater(0);
+  app.stage.showDamage(0);
+  app.stage.setDams([]);
+  if (!guest) void app.stage.rig.fly(VIEWS.all, 2);
+
+  const intro = h('p', {}, 'Dry Run can build a model of almost any town from open maps, in this browser. Run a storm over it, forwards and backwards. Then set dams there, or let it suggest some, and run the storm again.');
+  const towns = h('div', { class: 'towns' }, ...TRY.map((p) => h('button', { type: 'button', onclick: () => void build(p) }, h('b', {}, p.name), h('span', {}, p.where.split(', ')[0]))));
 
   const found = h('ul', { class: 'found', id: 'found', role: 'listbox', 'aria-label': 'Towns found', hidden: true });
   const field = h('input', { type: 'search', id: 'town', placeholder: 'Town, country or latitude, longitude', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'found' });
@@ -119,6 +129,9 @@ export function anywhereChapter(app: App): Chapter {
 
   const open = () => {
     const G = guest!, stage = app.stage, g = G.live;
+    // The town is on the table: its storm and dams get the room of the introduction.
+    intro.hidden = true;
+    towns.classList.add('few');
     app.guestLive = () => g.tick();
     B = bench(app, {
       stage, live: g, ...G.kept, tallest: 5, view: G.view, close: G.close,
@@ -148,6 +161,7 @@ export function anywhereChapter(app: App): Chapter {
     progress.hidden = false;
     bar.style.width = '0';
     status.replaceChildren(h('p', { class: 'small' }, `Fetching the ground, buildings and roads of ${p.name}.`));
+    progress.scrollIntoView({ block: 'nearest' }); // the button may be far above it on a phone
     worker = new Worker(new URL('../anywhere/make.ts', import.meta.url), { type: 'module' });
     const fail = (why: string) => { progress.hidden = true; status.replaceChildren(h('p', { class: 'note' }, `${p.name} could not be built. ${why}`)); };
     worker.onerror = (e) => fail(e.message || 'The browser stopped the builder.');
@@ -190,12 +204,12 @@ export function anywhereChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Now try your own town.'),
-      h('p', {}, 'Dry Run can build a model of almost any town from open maps, in this browser. Run a storm over it, forwards and backwards. Then set dams there, or let it suggest some, and run the storm again.'),
-      h('div', { class: 'towns' }, ...TRY.map((p) => h('button', { type: 'button', onclick: () => void build(p) }, h('b', {}, p.name), h('span', {}, p.where.split(', ')[0])))),
+      intro,
+      towns,
       h('div', { class: 'field' }, h('label', { for: 'town' }, 'Or type any other town'), h('div', { class: 'combo' }, field, found), hint),
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
-        h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. There, dams chosen on 8 m cells did about half as much good on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
+        h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. Even in Ellicott City, dams chosen on 8 m cells did only about half as much good on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
         h('p', { class: 'small' }, 'Your search stays on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Town names come from GeoNames.')),
     ],
     foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],

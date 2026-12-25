@@ -15,7 +15,7 @@ import { readStorms } from '../src/town/storms.ts';
 import { depthByte, filmOf } from './export.ts';
 import { json } from './load.ts';
 import { runNative } from './native.ts';
-import { CACHE, harmed, keyOf, MAX_HARM, minutesOf, overlaps, place, runner, town, type Wish } from './plan.ts';
+import { CACHE, harmed, keyOf, MAX_HARM, minutesOf, overlaps, place, planKey, runner, town, type Wish } from './plan.ts';
 import { roadsOf } from './sites.ts';
 
 const arg = (k: string, d: string) => {
@@ -136,6 +136,7 @@ for (const [i, w] of picks.entries()) {
 const pack = (file: string, name: string) => { writeFileSync(DATA + name, gzipSync(Uint8Array.from(wet(file), depthByte), { level: 9 })); return name; };
 const facts = JSON.parse(readFileSync(DATA + 'bucket-2016.json', 'utf8')) as { soak?: object; volume: number };
 const out = {
+  key: planKey(picks),
   grid: { cols: s.nx, rows: s.ny, res, x0: s.col0 * res, y1: 6144 - s.row0 * res },
   dams: plan!.dams, places: plan!.places, floods: plan!.floods, backs: plan!.backs,
   ponds: ponds.map((p, i) => ({ x: xy(p.cell)[0], y: xy(p.cell)[1], height: p.height, crest: +p.crest.toFixed(2), volume: Math.round(p.volume), cost: Math.round(p.cost), cda: +p.cda.toFixed(3), hectares: Math.round(p.hectares), line: ends(p), cells: p.dam, over: over[i] })),

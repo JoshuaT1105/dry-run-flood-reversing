@@ -22,9 +22,14 @@ const heading = (words, secs, up = 10) => async (t) => {
   await scroll(y, secs)(t);
 };
 
+/** Holds the film until something is true on the page. The model takes minutes here, seconds on a graphics card. */
+const until = async (t, f, a) => {
+  for (let i = 0; i < 20000 && !(await t.run(f, a)); i++) { if (i % 10 === 9) await t.settle(1); await new Promise((r) => setTimeout(r, 120)); }
+};
+
 /** Opens Rewind and holds it at the start of the backward film. */
 const backwards = async (t) => {
-  await t.run(async () => { dryrun.touched = true; await dryrun.go('rewind'); });
+  await t.run(async () => { dryrun.touched = true; await dryrun.go('rewind'); dryrun.touched = true; });
   for (let i = 0; i < 200 && !(await t.run(() => dryrun.player.speed < 0)); i++) await t.settle(1);
   await t.run(() => dryrun.playing(0));
 };
@@ -143,13 +148,15 @@ export const shots = {
       [5.6, (t) => { t.hide(); }],
       [6.0, fly({ x: 2650, y: 3300, dist: 2600, yaw: 288, pitch: 38 }, 9)],
     ],
-    // Waits for the model, not for the clock.
+    // Keeps the film in step with the model: the storm without the dam, then with it, then the result.
     each: async (t, s) => {
-      if (s < 5.4) return;
-      for (let i = 0; i < 600; i++) {
-        if (await t.run(() => !!dryrun.live.latest || !!document.querySelector('.result')?.childElementCount)) return;
-        await new Promise((r) => setTimeout(r, 50));
-      }
+      if (s < 5.6) return;
+      const second = s >= 9.2, u = Math.min(1, (s - (second ? 9.2 : 5.6)) / 3.6);
+      await until(t, ({ second, u }) => {
+        if (document.querySelector('.result')?.childElementCount) return true;
+        const now = /Now with your dams/.test(document.querySelector('.body').innerText), share = parseFloat(document.querySelector('.run i')?.style.width || '0') / 100;
+        return second ? now && share >= u - 0.02 : now || share >= u - 0.02;
+      }, { second, u: s >= 12.8 ? 9 : u });
     },
   },
   /** Another town, from its name: built, flooded and priced by the live model. Waits for the model, not for the clock. */
@@ -173,7 +180,7 @@ export const shots = {
       [8.6, (t) => t.hide()],
       [13.2, async (t) => {
         // The rest of the flood and the backward run take minutes here. The film goes on when the map is there.
-        for (let i = 0; i < 9000 && !(await t.run(() => !!dryrun.bucket)); i++) { await t.settle(1); await new Promise((r) => setTimeout(r, 400)); }
+        await until(t, () => !!dryrun.bucket);
         await fly({ x: 2560, y: 2560, dist: 8200, yaw: 350, pitch: 44 }, 5)(t);
       }],
     ],
@@ -181,7 +188,7 @@ export const shots = {
       if (s < 2.2) return;
       if (s < 7 && !(await t.run(() => /buildings placed/.test(document.querySelector('.body').innerText)))) { await new Promise((r) => setTimeout(r, 700)); return; }
       if (!t.flown) { t.flown = true; await t.run(() => { dryrun.touched = true; void dryrun.stage.rig.fly({ dist: 6200, yaw: 372, pitch: 36 }, 9); }); }
-      if (s > 8.4 && s < 13.2) for (let i = 0; i < 8; i++) { await t.run(() => 0); await new Promise((r) => setTimeout(r, 120)); }
+      if (s > 8.4 && s < 13.2) await until(t, (u) => /backwards, uphill/.test(document.querySelector('.body').innerText) || parseFloat(document.querySelector('.body .bench-run i, .body .run:not([hidden]) i')?.style.width || '0') >= 100 * u, (s - 8.4) / 4.8);
     },
   },
   /** The last picture: the priced town, turning, beside the name. */
@@ -214,7 +221,7 @@ export const shots = {
   proof1: {
     secs: 12,
     setup: async (t) => { await go(t, 'proof'); await loaded(t, 'flood-2016.film'); await t.settle(20); },
-    at: [[0.6, heading('Is the price map right?', 2)]],
+    at: [[0.6, heading('Does the price map match', 2)]],
   },
   /** The model against the records of both floods. */
   proof2: {

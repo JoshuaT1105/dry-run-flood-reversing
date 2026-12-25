@@ -89,7 +89,7 @@ export function stormLines(l: { inches: number; before: number; after: number }[
   const lo = Math.min(...l.map((q) => q.inches)), hi = Math.max(...l.map((q) => q.inches)), x = (v: number) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0), y = (v: number) => y0 - (v / most) * (y0 - y1), kids: SVGElement[] = [];
   for (let v = 0; v <= most; v += step) kids.push(s('line', { class: 'grid', x1: x0, x2: x1, y1: y(v), y2: y(v) }), s('text', { x: x0 - 8, y: y(v) + 4, 'text-anchor': 'end' }, v ? `$${v / 1e6}M` : '$0'));
   for (let v = Math.ceil(lo); v <= hi; v++) kids.push(s('text', { x: x(v), y: y0 + 18, 'text-anchor': 'middle' }, v));
-  kids.push(s('text', { x: (x0 + x1) / 2, y: H - 4, 'text-anchor': 'middle' }, 'inches of rain in two hours'));
+  kids.push(s('text', { x: (x0 + x1) / 2, y: H - 4, 'text-anchor': 'middle' }, 'inches of rain at the town\'s gauge'));
   const path = (f: (q: (typeof l)[number]) => number) => l.map((q, i) => `${i ? 'L' : 'M'}${x(q.inches).toFixed(1)} ${y(f(q)).toFixed(1)}`).join('');
   kids.push(s('path', { d: path((q) => q.before), fill: 'none', stroke: '#5d6f74', 'stroke-width': 2 }), s('path', { d: path((q) => q.after), fill: 'none', stroke: '#00739e', 'stroke-width': 2 }));
   const money = (v: number) => `$${(v / 1e6).toFixed(1)} million`;

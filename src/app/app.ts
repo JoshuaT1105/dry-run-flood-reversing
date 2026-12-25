@@ -37,6 +37,8 @@ export interface PlanStep {
   peak: string;
 }
 export interface PlansFile {
+  /** which plan this is; the files of tunnel.ts and stress.ts have to name the same one */
+  key?: string;
   /** the results here are full runs on this grid */
   grid: GridFrame;
   /** dams tried in the search: how many, and at how many places on the streams */
@@ -65,16 +67,19 @@ export interface PlansFile {
 }
 /** Harder questions for the plan: smaller storms, other settings, blocked pipes (tools/stress.ts). */
 export interface StressFile {
+  key?: string;
   gauge: number;
   storms: { inches: number; before: number; after: number; depthBefore: number; depthAfter: number; worse: number }[];
   hold: { name: string; before: number; plan: number; rule: number }[];
+  /** in `hold` the plan gets no more money than the rule spent */
+  race?: { count: number; cost: number; rule: number };
   blocked: number;
   foot: { before: number; after: number };
   near: { count: number; within: number; cost: number; damage: number };
 }
 
 /** What the county's tunnel does in the model, alone and with the dams (tools/tunnel.ts). */
-export interface TunnelFile { capacity: number; tunnel: Record<string, { damage: number; depth: number }>; both: Record<string, { damage: number; depth: number }> }
+export interface TunnelFile { key?: string; capacity: number; tunnel: Record<string, { damage: number; depth: number }>; both: Record<string, { damage: number; depth: number }> }
 
 export interface ProofFile {
   flows: { name: string; year: number; model: number; seen: number }[];
@@ -162,7 +167,15 @@ export class App {
   /** the visitor has moved the camera in this chapter, so leave it alone */
   touched = false;
   /** what the map under the pointer means right now */
-  bucket: { grid: GridFrame; map: Uint8Array } | null = null;
+  private priced: { grid: GridFrame; map: Uint8Array } | null = null;
+  /** The price map on the ground, or null. The price bubble and its ring go with it. */
+  get bucket(): { grid: GridFrame; map: Uint8Array } | null { return this.priced; }
+  set bucket(b: { grid: GridFrame; map: Uint8Array } | null) {
+    this.priced = b;
+    if (b || !this.stage) return;
+    this.hover.hidden = true;
+    this.stage.setCursor(0, 0, 0, 0);
+  }
   onPick: ((x: number, y: number) => void) | null = null;
   onPoint: ((p: { x: number; y: number } | null) => void) | null = null;
 
@@ -512,10 +525,11 @@ export class App {
       if (show) { e.style.transform = `translate(${p!.x.toFixed(1)}px, ${p!.y.toFixed(1)}px) translate(-50%, -100%)`; taken.push([p!.x - 12, p!.y - 34, p!.x + 12, p!.y]); }
     });
     for (const t of this.tags) {
-      const p = this.stage.project(t.x, t.y, 30), w = t.e.offsetWidth / 2 + 3, x = Math.max(w, Math.min(this.box.clientWidth - w, p.x)), show = this.stage === this.home.stage && p.ok;
+      const p = this.stage.project(t.x, t.y, 30), w = t.e.offsetWidth / 2 + 3, x = Math.max(w, Math.min(this.box.clientWidth - w, p.x)), show = this.stage === this.home.stage && p.ok && p.x > 0 && p.x < this.box.clientWidth && p.y > 40 && p.y < this.box.clientHeight;
       t.e.style.opacity = show ? '1' : '0';
       if (!show) continue;
       t.e.style.transform = `translate(${x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+      t.e.style.setProperty('--tip', `${Math.max(6 - w, Math.min(w - 6, p.x - x)).toFixed(1)}px`); // pushed in from the edge, it still points at its own place
       taken.push([x - w, p.y - 44, x + w, p.y + 12]);
     }
     LABELS.forEach((l, i) => {

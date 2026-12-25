@@ -38,7 +38,7 @@ const pictures = {
   },
   '4-dams': async (p) => { await go(p, 'catch'); await p.waitForTimeout(4000); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
   '5-rules': async (p) => { await go(p, 'catch'); await p.waitForTimeout(4000); await fly(p, { x: 1500, y: 3650, dist: 4200, yaw: 288, pitch: 38 }); await at(p, 'Would a simpler rule do as well?'); },
-  '6-proof': async (p) => { await go(p, 'proof'); await p.waitForTimeout(3000); await at(p, 'Is the price map right?'); },
+  '6-proof': async (p) => { await go(p, 'proof'); await p.waitForTimeout(3000); await at(p, 'Does the price map match'); },
 };
 for (const [name, set] of Object.entries(pictures)) {
   if (only && !name.includes(only)) continue;

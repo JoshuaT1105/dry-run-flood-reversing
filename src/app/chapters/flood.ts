@@ -35,11 +35,12 @@ export function floodChapter(app: App): Chapter {
     // Open on Main Street just before the water comes, slowly at first. The film arrives from the front, so wait for that minute.
     const START = 66, PEAK = app.peakMinute();
     if (!app.touched) await stage.rig.fly(VIEWS.street, 0);
-    const late = setTimeout(() => { status.hidden = false; }, 300);
+    show(0);
+    const late = setTimeout(() => { status.hidden = false; }, 300), was = player.minute;
     await flood.until(START + 6).catch(() => {}); // if it broke off, playing says so
     clearTimeout(late);
     status.hidden = true;
-    if (!alive) return;
+    if (!alive || player.speed || player.minute !== was) return; // left, or the visitor has taken over the timeline
     player.seek(START);
     app.playing(SLOW);
     while (alive && player.speed === SLOW && player.minute < PEAK) await new Promise((r) => setTimeout(r, 100));

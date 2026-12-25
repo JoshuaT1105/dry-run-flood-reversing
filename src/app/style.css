@@ -68,7 +68,7 @@ button, input, select { font: inherit; color: inherit; }
 .field output { font-variant-numeric: tabular-nums; }
 input[type='range'] { width: 100%; accent-color: var(--ink); height: 24px; margin: 0; }
 .choice { display: flex; gap: 0; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; }
-.choice label { flex: 1; margin: 0; font-weight: 600; justify-content: center; text-align: center; cursor: pointer; padding: 8px 6px 6px; font-size: 15px; display: block; }
+.choice label { position: relative; /* keeps the hidden input beside its words, or the browser scrolls the page to find it */ flex: 1; margin: 0; font-weight: 600; justify-content: center; text-align: center; cursor: pointer; padding: 8px 6px 6px; font-size: 15px; display: block; }
 .choice label:has(:checked) { background: var(--ink); color: #fff; }
 .choice label:has(:focus-visible) { outline: 3px solid var(--water); outline-offset: -3px; }
 .choice input { position: absolute; opacity: 0; pointer-events: none; }
@@ -87,7 +87,11 @@ input[type='range'] { width: 100%; accent-color: var(--ink); height: 24px; margi
 .towns button:hover { border-color: var(--ink); }
 .towns b { display: block; font-size: 16px; }
 .towns span { font-size: 14px; color: var(--ink-2); }
-.unnamed .labels { visibility: hidden; }
+.towns.few { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.towns.few button { padding: 5px 9px 3px; }
+.towns.few b { font-size: 14px; font-weight: 600; }
+.towns.few span { display: none; }
+.unnamed .labels span:not(.pin) { visibility: hidden; }
 .slot:empty + .btn.plain { padding-left: 0; }
 
 /* charts */
@@ -121,7 +125,7 @@ summary { cursor: pointer; font-weight: 650; font-size: 15px; }
 .labels span.pin { min-width: 21px; height: 21px; margin-top: -9px; padding: 3px 5px 0; border-radius: 11px; background: #f6b708; color: var(--ink); font-size: 13px; line-height: 17px; text-align: center; text-shadow: none; box-shadow: 0 0 0 1.5px var(--ink); }
 .labels span.pin::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }
 .labels span.tag { margin-top: -10px; padding: 7px 11px 5px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 15px; text-shadow: none; }
-.labels span.tag::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 10px; margin-left: -1px; background: var(--ink); }
+.labels span.tag::after { content: ''; position: absolute; left: calc(50% + var(--tip, 0px)); top: 100%; width: 2px; height: 10px; margin-left: -1px; background: var(--ink); }
 .labels span.water { color: #004a68; font-style: italic; }
 .hover { position: absolute; left: 0; top: 0; pointer-events: none; background: var(--ink); color: #fff; padding: 9px 13px 7px; border-radius: 6px; font-size: 14px; line-height: 1.3; white-space: nowrap; }
 .hover b { display: block; font-size: 20px; letter-spacing: -0.01em; }
