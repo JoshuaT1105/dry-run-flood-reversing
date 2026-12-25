@@ -4,29 +4,37 @@
 
 Tracks: Civil & Structural Engineering (main), Smart Cities & Urban Planning
 
-Live demo: ⟨DEMO⟩ (needs a browser with WebGL 2; nothing to install, no account)
-Code: ⟨REPO⟩
-Video: ⟨VIDEO⟩
+- Live demo: ⟨DEMO⟩ (needs a browser with WebGL 2; nothing to install, no account)
+- Code: ⟨REPO⟩
+- Video: ⟨VIDEO⟩
 
-When a town floods, the rain that does the most damage may have fallen somewhere else. Dry Run finds out where, by running
-the flood backwards.
+When a town floods, the rain that does the most damage may have fallen somewhere else. Dry Run finds out where, by
+running the flood backwards.
 
-We tried it on the flash flood that hit Ellicott City, Maryland, on 30 July 2016. In our model the costliest rain did not fall
-on lower Main Street, where the shops flooded. Of the tenth of the land where extra rain costs most, ⟨FAR⟩ is more than a mile
-(1.6 km) away, though only ⟨ALL⟩ of all the land is. One more 10-litre bucket of rain does about ⟨NEARC⟩ cents of damage close to lower Main Street, and about ⟨FARC⟩ cents two to three
-kilometres up the valley. That is the price of the next bucket, not a share of the blame for the whole flood.
+We tried it on the flash flood that hit Ellicott City, Maryland, on 30 July 2016. In our model the costliest rain did
+not fall on lower Main Street, where the shops flooded. Of the tenth of the land where extra rain costs most, ⟨FAR⟩ is
+more than a mile (1.6 km) away, though only ⟨ALL⟩ of all the land is. One more 10-litre bucket of rain does about
+⟨NEARC⟩ cents of damage close to lower Main Street, and about ⟨FARC⟩ cents two to three kilometres up the valley. That
+is the price of the next bucket, not a share of the blame for the whole flood.
 
 ![The valley above Ellicott City. The darker the ground, the more damage one more bucket of rain does there](⟨RAW⟩/docs/images/price-map.jpg)
 
 ## What it found
 
-⟨RESULT⟩
+**What $19.2 million would buy.** Nine small dry dams cut the model's damage in the 2016 storm from $25.2 million to
+$22.5 million, about 11%. The best simple rule we tried, cheapest storage first, avoids $2.1 million for $18.9 million.
+The first eight of our dams cost $18.3 million and avoid $2.6 million.
+
+**What they would not do.** They would not have kept Main Street dry. The deepest water there falls from 2.9 m to 2.5 m.
+All nine dams overflow in that storm, and it would take about 7 storms like it to avoid as much damage as the dams cost,
+before counting smaller storms. In the 2018 storm they avoid only 2% of the damage. The tunnel the county is digging
+does far more, and costs far more.
 
 ## What is new
 
-A flood model is a long chain of small steps: ⟨STEPS⟩ of them, on ⟨CELLS⟩ cells. Dry Run differentiates that chain from the
-last step to the first. Engineers call this a discrete adjoint. One run forward and one run back give the price of rain on
-every cell at once. Testing the cells one by one would take ⟨CELLS⟩ flood runs.
+A flood model is a long chain of small steps: 41,088 of them, on 605,141 cells. Dry Run differentiates that chain from
+the last step to the first. Engineers call this a discrete adjoint. One run forward and one run back give the price of
+rain on every cell at once. Testing the cells one by one would take 605,141 flood runs.
 
 We searched for earlier work on 24 December 2026. We found flood models that run in a browser, and backward flood models
 that do not. We found none that does both and puts a dollar price on the rain for every cell of a real town. To our
@@ -34,123 +42,132 @@ knowledge Dry Run is the first. [The sources](⟨REPO⟩/blob/main/docs/SOURCES.
 
 ## The problem
 
-In July 2016 six inches of rain fell on Ellicott City in two hours, and three small streams burst onto Main Street. Two people
-died, and the Weather Service recorded $22.4 million of property damage. In May 2018 it happened again, and one more person
-died.
+In July 2016 six inches of rain fell on Ellicott City in two hours, and three small streams burst onto Main Street. Two
+people died, and the Weather Service recorded $22.4 million of property damage. In May 2018 it happened again, and one
+more person died.
 
-A flood map shows a town where the water ends up. It does not show where to catch it. Finding that out takes a specialist
-study, and many small towns cannot pay for one.
+A flood map shows a town where the water ends up. It does not show where to catch it. Finding that out takes a
+specialist study, and many small towns cannot pay for one.
 
 ## The solution
 
-Dry Run is a web page. **Flood and Rewind** replay the 2016 storm in 3D on the real ground, minute by minute, and then run it
-backwards. Pink dye starts at the damaged buildings, climbs the streams and leaves a price on every patch of land.
+Dry Run is a web page. **Flood and Rewind** replay the 2016 storm in 3D on the real ground, minute by minute, and then
+run it backwards. Pink dye starts at the damaged buildings, climbs the streams and leaves a price on every patch of
+land.
 
 ![Dams on the price map, with the budget and the damage they avoid](⟨RAW⟩/docs/images/dams.jpg)
 
-**Catch and Build** turn the prices into dry dams: banks of earth across a stream, with a pipe at the bottom, that stay empty until
-a storm brings more water than the pipe can carry. The prices say where to look, and a full run of the storm decides. Set a budget and see which dams it buys, what they avoid, and how they compare
-with simpler ways of spending the same money. Then set your own, change the storm, and run the flood model yourself in the
-browser. A link carries your dams to anyone you send it to, and a button saves them as a map file for QGIS.
+**Catch and Build** turn the prices into dry dams: banks of earth across a stream, with a pipe at the bottom, that stay
+empty until a storm brings more water than the pipe can carry. The prices say where to look, and a full run of the storm
+decides. Set a budget and see which dams it buys, what they avoid, and how they compare with simpler ways of spending
+the same money. Then set your own, change the storm, and run the flood model yourself in the browser. A link carries
+your dams to anyone you send it to, and a button saves them as a map file for QGIS.
 
 ![A visitor's own dam, with the flood model running on their graphics card](⟨RAW⟩/docs/images/build.jpg)
 
-**Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for the same
-questions. Proof puts the model beside the records of both floods and shows where it is wrong: in the 2018 test it carries 27% to 57% too
-little water.
+**Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for
+the same questions. Proof puts the model beside the records of both floods and shows where it is wrong: in the 2018 test
+it carries 27% to 57% too little water.
 
 ## Innovation and creativity
 
-The idea is to ask the question from the other end. Most studies of where a flood comes from run the model again for each part
-of town. Dry Run starts from the damage and works back, so one answer covers the whole valley. And it shows that work: the
-backward run is the film you watch.
+The idea is to ask the question from the other end. Most studies of where a flood comes from run the model again for
+each part of town. Dry Run starts from the damage and works back, so one answer covers the whole valley. And it shows
+that work: the backward run is the film you watch.
 
 ## Technical implementation
 
 The full method is in [the technical report](⟨REPO⟩/blob/main/docs/METHODS.md). In short:
 
-- **The flood model** solves the full shallow-water equations on lidar ground, with ⟨BUILDINGS⟩ buildings as solid blocks.
+- **The flood model** solves the full shallow-water equations on lidar ground, with 7,665 buildings as solid blocks.
   Rain comes from weather radar, matched to the town's rain gauge.
-- **It runs on the visitor's graphics card** in WebGL 2. There is no server of ours, no account and no tracking. Build and
-  Anywhere run it live. The other chapters play runs made beforehand with the C version on finer 4 m cells.
+- **It runs on the visitor's graphics card** in WebGL 2. There is no server of ours, no account and no tracking. Build
+  and Anywhere run it live. The other chapters play runs made beforehand with the C version on finer 4 m cells.
 - **It is written three times**: in plain double precision to be read, in WebGL 2 for browsers and in C for long
   searches. Tests hold the three together.
-- **The dam search** starts from ⟨DAMS⟩ dams that would fit. One backward run estimates how much damage each would avoid, all
-  at once. The promising ones are then tested with full floods: ⟨FLOODS⟩ in all, including putting the dams in order and
-  testing simpler rules.
+- **The dam search** starts from 572 dams that would fit. One backward run estimates how much damage each would avoid,
+  all at once. The promising ones are then tested with full floods: at least 109 in all, including putting the dams in
+  order and testing simpler rules.
 
 ⟨CHECKS⟩
 
 ## Engineering feasibility
 
-The dams are banks of earth ⟨HEIGHTS⟩ high across a stream. The stream runs through a pipe at the bottom. Water stands behind the
-dam only when more comes than the pipe can carry. Each site is checked against the real ground, buildings and roads, and the
-search rejects any plan that causes more than $50,000 of new damage in all, counted wherever water ends up more than 5 cm deeper. A real dam also needs a safe way for water to pass
-over or around it, which our cost does not include.
+The dams are banks of earth 3 to 5 m high across a stream. The stream runs through a pipe at the bottom. Water stands
+behind the dam only when more comes than the pipe can carry. Each site is checked against the real ground, buildings and
+roads, and the search rejects any plan that causes more than $50,000 of new damage in all, counted wherever water ends
+up more than 5 cm deeper. A real dam also needs a safe way for water to pass over or around it, which our cost does not
+include.
 
-The cost rule is $330 for each m³ of storage plus the earth in the dam. It comes from two finished ponds above Ellicott City,
-which cost about $290 and $340 for each m³. Reports on a third disagree, from about $220 to $470.
+The cost rule is $330 for each m³ of storage plus the earth in the dam. It comes from two finished ponds above Ellicott
+City, which cost about $290 and $340 for each m³. Reports on a third disagree, from about $220 to $470.
 
-**What the county is doing.** Howard County has built three storage ponds above the town since 2022 and is digging a tunnel. We put
-the tunnel in the model too. Taking its stated 98 m³ a second out of the stream, at the two places where the county says the
-water will go in, cuts the model's damage in the 2016 storm from $25.2 million to $15.3 million. That is far more than our small dams
-do. It also costs far more: over $250 million in the county's report of February 2026. With both, the damage falls to ⟨BOTH⟩.
-Small dams are one part of an answer, and the app says so.
+**What the county is doing.** Howard County has built three storage ponds above the town since 2022 and is digging a
+tunnel. We put the tunnel in the model too. Taking its stated 98 m³ a second out of the stream, at the two places where
+the county says the water will go in, cuts the model's damage in the 2016 storm from $25.2 million to $15.3 million.
+That is far more than our small dams do. It also costs far more: over $250 million in the county's report of February
+2026. With both, the damage falls to ⟨BOTH⟩. Small dams are one part of an answer, and the app says so.
 
-**What it leaves out:** storm drains, blocked culverts, moving soil, land ownership, dam safety rules and what neighbours want. The
-ground is as surveyed in December 2018, so the county's three new ponds are not in it and part of this saving may already be
-made. This is a student screening tool. It says where to look first, and an engineer has to do the rest. Nothing here says
-what the county should have done.
+**What it leaves out:** storm drains, blocked culverts, moving soil, land ownership, dam safety rules and what
+neighbours want. The ground is as surveyed in December 2018, so the county's three new ponds are not in it and part of
+this saving may already be made. This is a student screening tool. It says where to look first, and an engineer has to
+do the rest. Nothing here says what the county should have done.
 
 ## Sustainability and societal impact
 
-- **It keeps the stream.** A dry dam is empty almost all year. The valley behind it stays a valley, with no concrete channel.
-- **It is a free first look.** Town drainage studies we found cost from about $75,000 to $1 million. Dry Run does not replace
-  one. It gives a town some places to ask an engineer about. Outside Ellicott City the cells are 10 m wide, so the dams it
-  suggests there are only a starting point.
-- **It compares dams with green paving.** Rebuilding the best half hectare of car park with permeable paving avoids 4 to 11 cents
-  of damage for each dollar in the 2016 storm. The dams avoid ⟨DAMCENTS⟩, and the first one ⟨FIRSTCENTS⟩. Paving also cleans the
+- **It keeps the stream.** A dry dam is empty almost all year. The valley behind it stays a valley, with no concrete
+  channel.
+- **It is a free first look.** Town drainage studies we found cost from about $75,000 to $1 million. Dry Run does not
+  replace one. It gives a town some places to ask an engineer about. Outside Ellicott City the cells are 10 m wide, so
+  the dams it suggests there are only a starting point.
+- **It compares dams with green paving.** Rebuilding the best half hectare of car park with permeable paving avoids 4 to
+  11 cents of damage for each dollar in the 2016 storm. The dams avoid 14, and the first one 28. Paving also cleans the
   water and works in every small shower, which this sum leaves out.
-- **You can test it with heavier rain.** Warmer air holds about 7% more water for each degree Celsius. A slider in Build adds
-  rain to either storm.
+- **You can test it with heavier rain.** Warmer air holds about 7% more water for each degree Celsius. A slider in Build
+  adds rain to either storm.
 
 ## Real-world applications
 
 Nobody outside this project has used it yet. These are the uses we have in mind.
 
 - A town makes a first list of places to ask an engineer about.
-- A county compares the ground above a town: where would catching or soaking up the rain do the most, and where hardly anything?
+- A county compares the ground above a town: where would catching or soaking up the rain do the most, and where hardly
+  anything?
 - A school or a residents' group tests its own ideas before a public meeting, and sends the others a link to them.
-- An engineer uses the price map to choose which sites deserve a proper study, and opens the dams in their own map program with
-  the place, height, storage, pipe and rough cost of each.
+- An engineer uses the price map to choose which sites deserve a proper study, and opens the dams in their own map
+  program with the place, height, storage, pipe and rough cost of each.
 
 ## What we learned
 
-- **An early plan looked brilliant and was nonsense.** The program had put its dams inside road culverts, because that is where a
-  valley is narrowest. It only showed when we flew up to each dam in 3D. Now every dam needs a natural slope at both ends,
-  away from roads and houses.
-- **The exact answer was not the useful one.** Our first fine map priced one hillside at 59 cents a bucket. The arithmetic had
-  passed every test, but when we ran the storm again with more rain on that hillside, almost nothing changed. Small ripples in
-  fast water grow and then stop, and a backward run only sees them grow. Now a price may not move far from the prices around
-  it, and we checked the new map against full runs. ⟨BLOCKS⟩
-- **Search on the grid you trust.** Our first search ran on coarse 8 m cells, where its plan took 20% off the damage. On the 4 m
-  cells whose results we show, the same dams took off 10.5%, no better for the money than buying the cheapest storage. We threw
-  it away and searched again on 4 m cells, which took all night.
-⟨RULES⟩
+- **An early plan looked brilliant and was nonsense.** The program had put its dams inside road culverts, because that
+  is where a valley is narrowest. It only showed when we flew up to each dam in 3D. Now every dam needs a natural slope
+  at both ends, away from roads and houses.
+- **The exact answer was not the useful one.** Our first fine map priced one hillside at 59 cents a bucket. The
+  arithmetic had passed every test, but when we ran the storm again with more rain on that hillside, almost nothing
+  changed. Small ripples in fast water grow and then stop, and a backward run only sees them grow. Now a price may not
+  move far from the prices around it, and we checked the new map against full runs. ⟨BLOCKS⟩
+- **Search on the grid you trust.** Our first search ran on coarse 8 m cells, where its plan took 20% off the damage. On
+  the 4 m cells whose results we show, the same dams took off 10.5%, no better for the money than buying the cheapest
+  storage. We threw it away and searched again on 4 m cells, which took all night.
+- **A price is not a plan.** Buying dams straight from the backward run avoided $1.7 million with $19.2 million. That is
+  less than the simplest rule. The price is right for the next bucket, but a dam holds back millions of them, and two
+  dams on one stream share the same water. The best plan came from using the prices to choose where to look and a full
+  flood to test each choice.
 
 ## Built with
 
 TypeScript, WebGL 2, PlayCanvas Engine, Vite, C, Python. Data: USGS 3DEP lidar, NOAA NEXRAD radar, Overture Maps,
-OpenStreetMap, ESA WorldCover, FEMA Hazus, US Army Corps of Engineers depth-damage curves, GeoNames, Mapzen Terrain Tiles.
+OpenStreetMap, ESA WorldCover, FEMA Hazus, US Army Corps of Engineers depth-damage curves, GeoNames, Mapzen Terrain
+Tiles.
 
 ## What was made for this hackathon, and what was not
 
-The flood solver, its backward run, the dam finder, the 3D app and the data pipeline were all written for this hackathon.
-Not ours: the PlayCanvas engine that draws the 3D view, the libraries listed in `package.json` and
+The flood solver, its backward run, the dam finder, the 3D app and the data pipeline were all written for this
+hackathon. Not ours: the PlayCanvas engine that draws the 3D view, the libraries listed in `package.json` and
 `data-pipeline/requirements.txt`, the Overpass typeface, and the open data above. Every source is in
 [docs/SOURCES.md](⟨REPO⟩/blob/main/docs/SOURCES.md).
 
-**Use of AI.** This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions. It
-wrote most of the code and the text, looked up the sources and ran the checks. The voice in the video is a computer voice
-(Kokoro, an open model). The numbers do not come from a language model: they come from the flood model and the sources
-listed, and anyone can run the checks again with the commands in the [README](⟨REPO⟩#readme).
+**Use of AI.** This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions.
+It wrote most of the code and the text, looked up the sources and ran the checks. The voice in the video is a computer
+voice (Kokoro, an open model). The numbers do not come from a language model: they come from the flood model and the
+sources listed, and anyone can run the checks again with the commands in the [README](⟨REPO⟩#readme).

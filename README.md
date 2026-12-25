@@ -2,35 +2,43 @@
 
 **Rehearse the flood before the rain does.**
 
-[Open the live demo](⟨DEMO⟩) or [watch the video](⟨VIDEO⟩). It needs a browser with WebGL 2. There is nothing to install.
+[Open the live demo](⟨DEMO⟩) or [watch the video](⟨VIDEO⟩). It needs a browser with WebGL 2. There is nothing to
+install.
 
 ![The valley above Ellicott City, stained by the damage that one more bucket of rain would do](docs/images/price-map.jpg)
 
 A flood map shows where the water ends up. Dry Run asks where extra rain does the most damage. It replays a real flash
-flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets back
-to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain (10 litres)
-landing there. In our model of the 2016 storm the costliest rain did not fall on lower Main Street, where the shops flooded:
-almost all of the worst ground is more than a mile away, up the valley.
+flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets
+back to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain (10 litres)
+landing there. In our model of the 2016 storm the costliest rain did not fall on lower Main Street, where the shops
+flooded: almost all of the worst ground is more than a mile away, up the valley.
 
-It uses those prices to look for small dry dams that would help (banks of earth that hold a storm back and let it out slowly
-through a pipe), and checks each choice by running the whole storm again.
+It uses those prices to look for small dry dams that would help (banks of earth that hold a storm back and let it out
+slowly through a pipe), and checks each choice by running the whole storm again.
 
-It is a web page. There is no server of ours, no account and no tracking. Only the Anywhere chapter contacts anyone else:
-it asks two public map archives for the square you choose. The flood model runs on the visitor's own graphics card through
-WebGL 2. Build and Anywhere run it live. Flood, Rewind and Catch play runs made beforehand with the C version of the same
-model on finer 4 m cells.
+It is a web page. There is no server of ours, no account and no tracking. Only the Anywhere chapter contacts anyone
+else: it asks two public map archives for the square you choose. The flood model runs on the visitor's own graphics card
+through WebGL 2. Build and Anywhere run it live. Flood, Rewind and Catch play runs made beforehand with the C version of
+the same model on finer 4 m cells.
 
 The case study is Ellicott City, Maryland, which flooded in July 2016 and again in May 2018. The model was tuned on 2016
-and tested on 2018, where it carries 27% to 57% too little water. The 2018 test is also not fully blind, and the Proof chapter
-says why.
+and tested on 2018, where it carries 27% to 57% too little water. The 2018 test is also not fully blind, and the Proof
+chapter says why.
 
 ## What it found
 
-⟨RESULT⟩
+**What $19.2 million would buy.** Nine small dry dams cut the model's damage in the 2016 storm from $25.2 million to
+$22.5 million, about 11%. The best simple rule we tried, cheapest storage first, avoids $2.1 million for $18.9 million.
+The first eight of our dams cost $18.3 million and avoid $2.6 million.
+
+**What they would not do.** They would not have kept Main Street dry. The deepest water there falls from 2.9 m to 2.5 m.
+All nine dams overflow in that storm, and it would take about 7 storms like it to avoid as much damage as the dams cost,
+before counting smaller storms. In the 2018 storm they avoid only 2% of the damage. The tunnel the county is digging
+does far more, and costs far more.
 
 > **Please read this first.** Dry Run is a screening study made by a student. It is not an engineering design, not a
-> flood warning and not a flood map to rely on. Do not use it for safety decisions. What it gets wrong is listed in the
-> Proof chapter of the app and in [docs/METHODS.md](docs/METHODS.md).
+> flood warning and not a flood map to rely on. Do not use it for safety decisions. What it gets wrong is listed in
+> the Proof chapter of the app and in [docs/METHODS.md](docs/METHODS.md).
 
 ## Run it on your own computer
 
@@ -39,8 +47,8 @@ npm install
 npm run dev
 ```
 
-Then open the address it prints. You need Node 22.18 or newer and a browser with WebGL 2 (a current Chrome, Edge, Firefox or Safari).
-`npm run build` writes a site of plain files to `dist/` that any web host can serve.
+Then open the address it prints. You need Node 22.18 or newer and a browser with WebGL 2 (a current Chrome, Edge,
+Firefox or Safari). `npm run build` writes a site of plain files to `dist/` that any web host can serve.
 
 ## The six chapters
 
@@ -72,9 +80,10 @@ gcc -Ofast -march=native -fopenmp tools/native/flood.c -o tools/native/flood -lm
 npx vitest run
 ```
 
-runs the tests of the model against exact solutions, of the backward run against re-running, and of the C version against
-the plain one. Without the first line the test of the C version is skipped. (Apple's own `gcc` has no OpenMP: use one from
-Homebrew.) The graphics card version and the page itself are tested in a real browser. That needs Playwright:
+runs the tests of the model against exact solutions, of the backward run against re-running, and of the C version
+against the plain one. Without the first line the test of the C version is skipped. (Apple's own `gcc` has no OpenMP:
+use one from Homebrew.) The graphics card version and the page itself are tested in a real browser. That needs
+Playwright:
 
 ```
 PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs    # the model on the graphics card
@@ -114,11 +123,12 @@ node tools/livecheck.ts out/live.json 25 65                        # the live mo
 
 ## Licence and credits
 
-The code is under the MIT licence. The map files made from OpenStreetMap and Overture Maps (`buildings.json`, `town.json`
-and `sim-*.gzb` in `public/data`) are under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+The code is under the MIT licence. The map files made from OpenStreetMap and Overture Maps (`buildings.json`,
+`town.json` and `sim-*.gzb` in `public/data`) are under the [Open Database
+License](https://opendatacommons.org/licenses/odbl/1-0/).
 
-© OpenStreetMap contributors, Overture Maps Foundation. Elevation and lidar courtesy of the U.S. Geological Survey.
-© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
-Weather radar from NOAA. Town names from GeoNames (CC BY 4.0). World terrain from Mapzen Terrain Tiles on AWS.
-The 3D view is drawn with the [PlayCanvas](https://playcanvas.com) engine. The typeface is Overpass.
-Everything else is listed in [docs/SOURCES.md](docs/SOURCES.md).
+© OpenStreetMap contributors, Overture Maps Foundation. Elevation and lidar courtesy of the U.S. Geological Survey. ©
+ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
+Weather radar from NOAA. Town names from GeoNames (CC BY 4.0). World terrain from Mapzen Terrain Tiles on AWS. The 3D
+view is drawn with the [PlayCanvas](https://playcanvas.com) engine. The typeface is Overpass. Everything else is listed
+in [docs/SOURCES.md](docs/SOURCES.md).
