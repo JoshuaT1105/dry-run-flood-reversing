@@ -99,7 +99,7 @@ for (let i = 0; i < total; i++) {
     await page.evaluate(() => { dryrun.stage.app.autoRender = false; dryrun.stage.app.renderNextFrame = true; });
     await page.clock.runFor(TURN);
   }
-  if (t >= from) await page.screenshot({ path: `${out}/${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 });
+  if (t >= from) await page.screenshot({ path: `${out}/${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93, timeout: 0 }); // while the model runs, a picture can take minutes
   if (i % 60 === 0) console.log(`${name} ${t.toFixed(1)} s of ${to}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 await browser.close();

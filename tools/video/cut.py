@@ -2,7 +2,7 @@
 Puts the demo video together: recorded frames, spoken lines and captions.
   python cut.py script.json frames_folder voice_folder out.mp4 [--draft]
 script.json: {"rate": 60, "parts": [{"shot": "flood", "from": 0, "to": 16, "lines": [{"at": 0.8, "say": "...", "show": "..."}]}]}
-"say" is what the voice reads, "show" the caption if it should be spelled differently.
+"say" is what the voice reads, "show" the caption if it should be spelled differently. A line with "until" and no "say" is only shown.
 Captions sit in the bar under the picture, so they never cover the app.
 """
 import json, os, subprocess, sys, wave
@@ -26,6 +26,9 @@ for i, p in enumerate(J['parts']):
     chain.append(f'[{i}:v]fps={rate},scale={W}:-2,pad={W}:{H}:0:0:0x13252A,setsar=1,tpad=stop_mode=clone:stop_duration={max(0, secs - (b - a) / own):.3f},trim=duration={secs:.3f},setpts=PTS-STARTPTS[v{i}]')
     last = 0.0
     for l in p.get('lines', []):
+        if 'until' in l:  # a note without a voice
+            captions.append((clock + l['at'], clock + l['until'], l['show']))
+            continue
         wav = os.path.join(voice, l['id'] + '.wav')
         with wave.open(wav) as w:
             n = w.getnframes() / w.getframerate()
@@ -40,7 +43,7 @@ for i, p in enumerate(J['parts']):
         total, at = sum(map(len, bits)), clock + l['at']
         for k, q in enumerate(bits):
             d = n * len(q) / total
-            captions.append((at, at + d + (0.35 if k == len(bits) - 1 else 0), q.strip()))
+            captions.append((at, at + d + (max(0.35, min(1.2, secs - last)) if k == len(bits) - 1 else 0), q.strip()))
             at += d
     clock += secs
 

@@ -39,7 +39,7 @@ Everything in the gallery folder, in the order of the numbers. The first one bec
 5. The biggest of the nine dams at the height of the storm
 6. The same money spent by simpler rules
 7. The price map against 62 more runs of the storm
-8. A dam set by hand. The run took 526 seconds: this computer has no graphics card and was busy recording the video
+8. A dam set by hand. The run took 552 seconds: this computer has no graphics card and was busy recording the video
 9. Todmorden, England, built from open maps and priced in the same way (also without a graphics card)
 
 **Tracks, if the form asks**

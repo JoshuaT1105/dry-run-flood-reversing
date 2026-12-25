@@ -41,6 +41,9 @@ const title = (p) => p.evaluate(() => {
   Object.assign(line.style, { fontSize: '29px', lineHeight: 1.25, fontWeight: 500 });
 });
 
+/** The whole valley beside the panel. */
+const WHOLE = { x: 1950, y: 2950, dist: 7900, yaw: 294, pitch: 44 };
+
 const pictures = {
   /** The name beside the valley in the storm, with the price climbing its streams. */
   '0-cover': async (p) => {
@@ -55,14 +58,14 @@ const pictures = {
     await fly(p, { x: 1850, y: 2950, dist: 8300, yaw: 294, pitch: 45 });
     await title(p);
   },
-  '1-prices': async (p) => { await priced(p); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
+  '1-prices': async (p) => { await priced(p); await fly(p, WHOLE); },
   '2-flood': async (p) => {
     await p.waitForFunction(() => dryrun.player.flood && dryrun.player.flood.loaded >= dryrun.player.flood.length, null, { timeout: 120000 });
     await p.evaluate(() => { dryrun.playing(0); dryrun.player.seek(88); });
     await fly(p, { x: 3170, y: 3300, dist: 470, yaw: 294, pitch: 23 });
   },
   '3-rewind': async (p) => { await rewound(p, 76); await fly(p, { x: 2350, y: 3260, dist: 3600, yaw: 288, pitch: 34 }); },
-  '4-dams': async (p) => { await go(p, 'catch'); await p.waitForFunction(() => dryrun.stage.pins.length >= dryrun.plans.best, null, { timeout: 60000 }); await fly(p, { x: 1950, y: 3250, dist: 7600, yaw: 296, pitch: 42 }); },
+  '4-dams': async (p) => { await go(p, 'catch'); await p.waitForFunction(() => dryrun.stage.pins.length >= dryrun.plans.best, null, { timeout: 60000 }); await fly(p, WHOLE); },
   /** The biggest dam of the plan at the height of the storm. */
   '5-holding': async (p) => {
     await go(p, 'catch');
@@ -74,7 +77,7 @@ const pictures = {
       while (f.loaded < f.length) await new Promise((r) => setTimeout(r, 200));
       dryrun.playing(0); dryrun.player.seek(90);
       const d = dryrun.plans.ponds.slice(0, dryrun.plans.best).reduce((a, b) => (b.volume > a.volume ? b : a));
-      void dryrun.stage.rig.fly({ x: d.x, y: d.y, dist: 330, yaw: 250, pitch: 24 }, 0);
+      void dryrun.stage.rig.fly({ x: d.x, y: d.y, dist: 215, yaw: 283, pitch: 22 }, 0);
     });
   },
   '6-rules': async (p) => { await go(p, 'catch'); await p.waitForFunction(() => dryrun.stage.pins.length >= dryrun.plans.best, null, { timeout: 60000 }); await fly(p, { x: 1500, y: 3650, dist: 4200, yaw: 288, pitch: 38 }); await at(p, 'Would a simpler rule do as well?'); },

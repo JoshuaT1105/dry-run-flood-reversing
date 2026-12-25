@@ -17,6 +17,8 @@ tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.Offl
     kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=f'{D}/model.onnx', voices=f'{D}/voices.bin', tokens=f'{D}/tokens.txt', data_dir=f'{D}/espeak-ng-data', lexicon=lexicon, lang='en-us'), num_threads=2)))
 for p in json.load(open(script))['parts']:
     for l in p.get('lines', []):
+        if 'say' not in l:
+            continue
         f, mark = f"{out}/{l['id']}.wav", hashlib.sha1(f"{l['say']}{voice}{speed}".encode()).hexdigest()
         if not (os.path.exists(f) and os.path.exists(f + '.key') and open(f + '.key').read() == mark):
             a = tts.generate(l['say'], sid=voice, speed=speed)
