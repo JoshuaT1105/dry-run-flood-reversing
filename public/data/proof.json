@@ -1,0 +1,374 @@
+{
+ "flows": [
+  {
+   "name": "Hudson Branch",
+   "year": 2016,
+   "model": 82.79949188232422,
+   "seen": 77.9
+  },
+  {
+   "name": "Tiber Branch",
+   "year": 2016,
+   "model": 43.97920608520508,
+   "seen": 59.5
+  },
+  {
+   "name": "New Cut Branch",
+   "year": 2016,
+   "model": 115.1864013671875,
+   "seen": 94
+  },
+  {
+   "name": "Hudson Branch",
+   "year": 2018,
+   "model": 62.26741027832031,
+   "seen": 84.95
+  },
+  {
+   "name": "Tiber Branch",
+   "year": 2018,
+   "model": 32.66016387939453,
+   "seen": 76.45
+  },
+  {
+   "name": "New Cut Branch",
+   "year": 2018,
+   "model": 94.34239196777344,
+   "seen": 174.43
+  }
+ ],
+ "depths": [
+  {
+   "place": "8044 Main St",
+   "model": 1.8389108180999756,
+   "seen": 1.52,
+   "note": "more than 5 ft on the first floor"
+  },
+  {
+   "place": "8086 Main St",
+   "model": 2.284764051437378,
+   "seen": 1.83,
+   "note": "about 6 ft"
+  },
+  {
+   "place": "8090 Main St",
+   "model": 2.284764051437378,
+   "seen": 1.32,
+   "note": "about 52 in on the first floor"
+  },
+  {
+   "place": "8095 Main St",
+   "model": 2.7044618129730225,
+   "seen": 1.52,
+   "note": "about 5 ft on the first floor"
+  },
+  {
+   "place": "8134 Main St",
+   "model": 0.3770676553249359,
+   "seen": 0.15,
+   "note": "about 6 in on the first floor"
+  },
+  {
+   "place": "8143 Main St",
+   "model": 0.3770676553249359,
+   "seen": 0.61,
+   "note": "about 2 ft on the first floor"
+  },
+  {
+   "place": "8156 Main St",
+   "model": 0.3476707935333252,
+   "seen": 0,
+   "note": "none inside, floor raised above the street"
+  },
+  {
+   "place": "8180 Main St",
+   "model": 0.3707733154296875,
+   "seen": 0.03,
+   "note": "about 1 in"
+  },
+  {
+   "place": "8191 Main St",
+   "model": 0.44514840841293335,
+   "seen": 0.61,
+   "note": "24 in on the first floor"
+  },
+  {
+   "place": "8637 Main St",
+   "model": 1.6454558372497559,
+   "seen": 1.37,
+   "note": "about 54 in outside, in front"
+  }
+ ],
+ "timing": [
+  {
+   "what": "Hudson Branch gauge, highest level 2016, ft",
+   "model": "262.0",
+   "seen": "261.0"
+  },
+  {
+   "what": "Hudson Branch gauge, highest level 2018, ft",
+   "model": "261.2",
+   "seen": "261.1"
+  },
+  {
+   "what": "Time of that level in 2018",
+   "model": "5:51 pm",
+   "seen": "5:53 pm"
+  }
+ ],
+ "tests": [
+  {
+   "name": "Price of water in 12 single cells of a test town, backward run against re-running the flood: worst difference",
+   "result": "under 0.01%"
+  },
+  {
+   "name": "Halve the change, and the leftover error should fall 4 times: it falls",
+   "result": "4.6 times"
+  },
+  {
+   "name": "Water depths on a test town, browser version against slow double-precision code: difference",
+   "result": "under 0.01%"
+  },
+  {
+   "name": "Water prices on a test town, browser version against slow double-precision code: difference",
+   "result": "under 0.01%"
+  }
+ ],
+ "totals": {
+  "fine": 25.204439482139588,
+  "coarse": 16.60797551397705
+ },
+ "where": {
+  "top": 0.96,
+  "all": 0.62,
+  "near": 4.22,
+  "far": 25.48
+ },
+ "blocks": {
+  "wide": 640,
+  "off": 0.01740571197640517,
+  "lean": -0.004723645137387706,
+  "coarse": 0.015446795427103262,
+  "list": [
+   {
+    "name": "1,5",
+    "water": 55862,
+    "says": 53.79,
+    "more": 53.59,
+    "less": 54.62
+   },
+   {
+    "name": "0,5",
+    "water": 27172,
+    "says": 49.59,
+    "more": 49.05,
+    "less": 49.54
+   },
+   {
+    "name": "1,6",
+    "water": 54396,
+    "says": 49.07,
+    "more": 49.84,
+    "less": 48.7
+   },
+   {
+    "name": "0,6",
+    "water": 16866,
+    "says": 38.42,
+    "more": 39.33,
+    "less": 37.04
+   },
+   {
+    "name": "2,6",
+    "water": 57337,
+    "says": 37.34,
+    "more": 39.9,
+    "less": 33.95
+   },
+   {
+    "name": "2,5",
+    "water": 58494,
+    "says": 36.15,
+    "more": 40.14,
+    "less": 32.95
+   },
+   {
+    "name": "3,6",
+    "water": 50135,
+    "says": 28.36,
+    "more": 28.57,
+    "less": 27.78
+   },
+   {
+    "name": "1,4",
+    "water": 47407,
+    "says": 25.07,
+    "more": 24.82,
+    "less": 24.56
+   },
+   {
+    "name": "1,7",
+    "water": 53744,
+    "says": 21,
+    "more": 20.48,
+    "less": 21.15
+   },
+   {
+    "name": "3,5",
+    "water": 61920,
+    "says": 16.43,
+    "more": 16.29,
+    "less": 16.25
+   },
+   {
+    "name": "2,4",
+    "water": 56946,
+    "says": 16.2,
+    "more": 20.94,
+    "less": 14.31
+   },
+   {
+    "name": "1,3",
+    "water": 30457,
+    "says": 14.58,
+    "more": 14.6,
+    "less": 14.14
+   },
+   {
+    "name": "4,1",
+    "water": 48196,
+    "says": 14.07,
+    "more": 13.76,
+    "less": 14.36
+   },
+   {
+    "name": "4,6",
+    "water": 23260,
+    "says": 13.63,
+    "more": 13.45,
+    "less": 13.48
+   },
+   {
+    "name": "2,7",
+    "water": 22114,
+    "says": 12.36,
+    "more": 12.21,
+    "less": 12.27
+   },
+   {
+    "name": "5,1",
+    "water": 35195,
+    "says": 12.06,
+    "more": 11.91,
+    "less": 12.05
+   },
+   {
+    "name": "5,2",
+    "water": 38445,
+    "says": 11.79,
+    "more": 11.31,
+    "less": 11.84
+   },
+   {
+    "name": "4,2",
+    "water": 52901,
+    "says": 9.39,
+    "more": 9.88,
+    "less": 9.54
+   },
+   {
+    "name": "4,0",
+    "water": 17825,
+    "says": 9.3,
+    "more": 9.18,
+    "less": 9.05
+   },
+   {
+    "name": "1,8",
+    "water": 33986,
+    "says": 9.25,
+    "more": 9.4,
+    "less": 8.93
+   },
+   {
+    "name": "3,2",
+    "water": 47326,
+    "says": 9.19,
+    "more": 8.95,
+    "less": 9.24
+   },
+   {
+    "name": "2,3",
+    "water": 54183,
+    "says": 9.14,
+    "more": 11.14,
+    "less": 9.37
+   },
+   {
+    "name": "2,2",
+    "water": 27547,
+    "says": 8.83,
+    "more": 8.63,
+    "less": 9.24
+   },
+   {
+    "name": "3,4",
+    "water": 59320,
+    "says": 8.59,
+    "more": 8.51,
+    "less": 8.65
+   },
+   {
+    "name": "4,5",
+    "water": 58377,
+    "says": 8.26,
+    "more": 10.23,
+    "less": 8.31
+   },
+   {
+    "name": "3,1",
+    "water": 8565,
+    "says": 8.03,
+    "more": 7.44,
+    "less": 7.38
+   },
+   {
+    "name": "3,3",
+    "water": 57205,
+    "says": 7.91,
+    "more": 7.76,
+    "less": 7.66
+   },
+   {
+    "name": "4,3",
+    "water": 56427,
+    "says": 7.72,
+    "more": 7.57,
+    "less": 7.12
+   },
+   {
+    "name": "5,3",
+    "water": 22706,
+    "says": 6.45,
+    "more": 6.08,
+    "less": 6.65
+   },
+   {
+    "name": "4,4",
+    "water": 61336,
+    "says": 3.18,
+    "more": 3.19,
+    "less": 3.21
+   },
+   {
+    "name": "0,8",
+    "water": 13459,
+    "says": 2.71,
+    "more": 2.98,
+    "less": 2.48
+   }
+  ]
+ },
+ "verdict2018": "At the Hudson gauge the highest water comes at 5:51 pm in the model and at 5:53 pm in the record. But the model carries too little water on every branch: Hudson Branch 27% low, Tiber Branch 57% low, New Cut Branch 46% low.",
+ "verdictDepths": "On average the model is 0.5 m off at these doors, and 0.4 m too deep overall. On the lower street, where the water was deepest, it is about 0.7 m too deep. Nine of the ten records are measured from shop floors, the model from the street outside."
+}

@@ -1,0 +1,21 @@
+// Runs the GPU checks in headless Chromium: node tests/browser/run.mjs
+import { createServer } from 'vite';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
+const server = await createServer({ root: process.cwd(), server: { port: 0 }, logLevel: 'error' });
+await server.listen();
+const url = server.resolvedUrls.local[0] + 'tests/browser/gpu.html';
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage();
+page.on('console', (m) => console.log('[page]', m.text()));
+page.on('pageerror', (e) => console.log('[error]', e.message));
+await page.goto(url);
+await page.waitForFunction(() => window.ready, null, { timeout: 30000 });
+const c = await page.evaluate(() => window.bench.compare());
+console.log(JSON.stringify(c, null, 1));
+if (process.argv.includes('--speed')) for (const n of [256, 512, 1024]) console.log(await page.evaluate((n) => window.bench.speed(n, 2), n));
+await browser.close();
+await server.close();
+const ok = c.glError === 0 && c.peak.rel < 2e-3 && c.source.rel < 2e-2 && c.limited.rel < 2e-2;
+console.log(ok ? 'PASS' : 'FAIL');
+process.exit(ok ? 0 : 1);
