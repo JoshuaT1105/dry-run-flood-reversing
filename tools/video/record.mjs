@@ -16,7 +16,17 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--hide-scrollbars'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 654 }, deviceScaleFactor: Number(arg('sharp', '2')) });
 page.on('pageerror', (e) => console.log('error', e.message));
-if (!shot.live) await page.clock.install({ time: new Date('2026-12-24T12:00:00Z') });
+// The clock of the browser tool gives the page one turn to draw every 16 ms. A film frame lasts longer, so the page is
+// shown a clock that runs a little faster: then each frame of the film is exactly so many turns, with none left over.
+const TURN = 16, turns = Math.max(1, Math.round(60 / fps)), pace = 1000 / fps / (TURN * turns);
+if (!shot.live) {
+  await page.clock.install({ time: new Date('2026-12-24T12:00:00Z') });
+  await page.addInitScript((k) => {
+    const now = performance.now.bind(performance), turn = window.requestAnimationFrame.bind(window);
+    performance.now = () => now() * k;
+    window.requestAnimationFrame = (f) => turn((t) => f(t * k));
+  }, pace);
+}
 await page.goto(arg('url', 'http://127.0.0.1:5199/'));
 const step = async (ms) => (shot.live ? page.waitForTimeout(ms) : page.clock.runFor(ms));
 for (let i = 0; !(await page.evaluate(() => window.ready === true)); i++) { if (i > 900) throw new Error('the app did not start'); await step(100); await new Promise((r) => setTimeout(r, 100)); }
@@ -85,9 +95,9 @@ for (let i = 0; i < total; i++) {
   await show();
   await shot.each?.(tools, t);
   if (!shot.live) {
-    await page.clock.runFor(500 / fps);
+    for (let k = 1; k < turns; k++) await page.clock.runFor(TURN);
     await page.evaluate(() => { dryrun.stage.app.autoRender = false; dryrun.stage.app.renderNextFrame = true; });
-    await page.clock.runFor(500 / fps);
+    await page.clock.runFor(TURN);
   }
   if (t >= from) await page.screenshot({ path: `${out}/${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 });
   if (i % 60 === 0) console.log(`${name} ${t.toFixed(1)} s of ${to}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
