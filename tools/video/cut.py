@@ -43,6 +43,8 @@ for i, p in enumerate(J['parts']):
             at += d
     clock += secs
 
+# A caption never stays on screen into the next one: two at once would not fit in the bar.
+captions = [(a, min(b, captions[i + 1][0]) if i + 1 < len(captions) else b, q) for i, (a, b, q) in enumerate(captions)]
 ass = os.path.splitext(out)[0] + '.ass'
 with open(ass, 'w') as f:
     f.write(f"""[Script Info]
@@ -52,7 +54,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
-Style: c,Overpass,40,&H00FFFFFF,&H00000000,&H00000000,0,1,0,0,2,60,60,28
+Style: c,Overpass,60,&H00FFFFFF,&H00000000,&H00000000,0,1,0,0,2,40,40,20
 
 [Events]
 Format: Layer, Start, End, Style, Text

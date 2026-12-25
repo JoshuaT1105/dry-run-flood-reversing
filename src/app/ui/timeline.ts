@@ -86,7 +86,10 @@ export class Timeline {
     for (let m = Math.ceil(d.startMinute / 30) * 30; m <= d.startMinute + d.minutes; m += 30) {
       const u = x(m - d.startMinute);
       if (u > this.x1 - 24) break;
-      kids.push(s('line', { class: 'tick', x1: u, x2: u, y1: base, y2: base + 4 }), s('text', { class: 'axis', x: u + 4, y: H - 4 }, clock(m)));
+      kids.push(s('line', { class: 'tick', x1: u, x2: u, y1: base, y2: base + 4 }));
+      // The last label would run off the card, so it goes to the left of its line, if there is room.
+      const late = u + 52 > W;
+      if (!late || 30 * bw > 112) kids.push(s('text', { class: 'axis', x: late ? u - 4 : u + 4, y: H - 4, 'text-anchor': late ? 'end' : 'start' }, clock(m)));
     }
     const path = (l: [number, number][]) => l.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t / 60).toFixed(1)} ${y(v).toFixed(1)}`).join('');
     const own = d.other ?? d.level;
