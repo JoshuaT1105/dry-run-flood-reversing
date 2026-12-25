@@ -32,7 +32,7 @@
     ] },
     { "shot": "anywhere", "to": 19, "lines": [
       { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds a rough model from open maps and prices the rain there too.", "show": "It is not only for one town. Type a name,| and Dry Run builds a rough model from open maps and prices the rain there too." },
-      { "id": "any2", "at": 9.2, "say": "Town drainage studies we found cost seventy five thousand dollars or more. This is a free first look, not a replacement.", "show": "Town drainage studies we found cost $75,000 or more.| This is a free first look, not a replacement." }
+      { "id": "any2", "at": 9.2, "say": "Town drainage studies we found cost seventy five thousand dollars or more. This is a free first look, not a replacement.", "show": "Town drainage studies we found cost $75,000 or more.| This is a free first look, not a replacement. (This run is sped up.)" }
     ] },
     { "shot": "proof2", "to": 12, "lines": [
       { "id": "proof2", "at": 0.4, "say": "The flood itself is harder. The model was tuned on twenty sixteen and tested on May twenty eighteen. There it carries twenty seven to fifty seven percent too little water, and the app shows that too.", "show": "The flood itself is harder. The model was tuned on 2016 and tested on May 2018.| There it carries 27% to 57% too little water, and the app shows that too." }
