@@ -4,38 +4,39 @@
     { "shot": "open", "to": 7, "lines": [
       { "id": "open1", "at": 0.3, "say": "This is a flood, running backwards. It finds where one more bucket of rain does the most damage.", "show": "This is a flood, running backwards.| It finds where one more bucket of rain does the most damage." }
     ] },
-    { "shot": "flood", "to": 13, "lines": [
+    { "shot": "flood", "to": 16.3, "lines": [
       { "id": "flood1", "at": 0.5, "say": "On the thirtieth of July, twenty sixteen, six inches of rain fell on Ellicott City, Maryland, in two hours.", "show": "On 30 July 2016, six inches of rain fell on Ellicott City, Maryland, in two hours." },
-      { "id": "flood2", "at": 7.8, "say": "Three small streams burst onto Main Street. Two people died." }
+      { "id": "flood2", "at": 7.8, "say": "Three small streams burst onto Main Street. Two people died." },
+      { "id": "flood3", "at": 11.9, "say": "A flood map shows where the water ends up. It does not show where to catch it." }
     ] },
-    { "shot": "rewind", "to": 31, "lines": [
+    { "shot": "rewind", "to": 33, "lines": [
       { "id": "rewind1", "at": 0.4, "say": "Dry Run starts at the damaged buildings and works back up the streams.", "show": "Dry Run starts at the damaged buildings| and works back up the streams." },
       { "id": "rewind2", "at": 6.0, "say": "This is not an animation trick. The arithmetic of the flood is worked through in reverse, one step at a time, until it reaches the falling rain.", "show": "This is not an animation trick.| The arithmetic of the flood is worked through in reverse, one step at a time,| until it reaches the falling rain." },
       { "id": "rewind3", "at": 15.2, "say": "That one backward run gives all six hundred thousand squares of ground a price: the damage done by one more bucket of rain landing there.", "show": "That one backward run gives all 600,000 squares of ground a price:| the damage done by one more bucket (10 litres) of rain landing there." },
-      { "id": "rewind4", "at": 23.0, "say": "The costly rain does not fall on lower Main Street. Almost all of the worst ground is more than a mile away.", "show": "The costly rain does not fall on lower Main Street.| Almost all of the worst ground is more than a mile away." }
+      { "id": "rewind4", "at": 23.0, "say": "The costly rain does not fall on lower Main Street. One more bucket close to it does about four cents of damage. Two to three kilometers up the valley, about twenty five.", "show": "The costly rain does not fall on lower Main Street.| One more bucket close to it does about 4 cents of damage.| Two to three kilometres up the valley, about 25 cents." }
     ] },
     { "shot": "proof1", "to": 11, "lines": [
       { "id": "proof1", "at": 0.5, "say": "Does the price map match the flood model? We ran the storm sixty two more times, with more and with less rain on each part of the valley. On average the map was BLOCKS percent off.", "show": "Does the price map match the flood model?| We ran the storm 62 more times, with more and with less rain on each part of the valley.| On average the map was BLOCKS% off." }
     ] },
-    { "shot": "budget", "to": 24, "lines": [
+    { "shot": "budget", "to": 26.6, "lines": [
       { "id": "budget1", "at": 0.4, "say": "Those prices show where to look for dry dams: banks of earth that hold a storm back and let it out slowly.", "show": "Those prices show where to look for dry dams:| banks of earth that hold a storm back and let it out slowly." },
       { "id": "budget2", "at": 6.8, "say": "Dry Run builds each promising dam in the model and runs the whole storm again.", "show": "Dry Run builds each promising dam in the model| and runs the whole storm again." },
-      { "id": "budget3", "at": 11.8, "say": "For nineteen million dollars, nine small dams avoid eleven percent of the damage. The best simple rule avoids eight and a half.", "show": "For $19 million, nine small dams avoid 11% of the damage.| The best simple rule avoids 8.5%." },
-      { "id": "budget4", "at": 19.2, "say": "The tunnel the county is digging does far more, and costs far more." }
+      { "id": "budget3", "at": 11.8, "say": "For nineteen million dollars, nine small dams avoid eleven percent of the damage. Buying the cheapest storage avoids eight and a half. Dams placed where the flood map is deepest avoid two.", "show": "For $19 million, nine small dams avoid 11% of the damage.| Buying the cheapest storage avoids 8.5%.| Dams placed where the flood map is deepest avoid 2%." },
+      { "id": "budget4", "at": 22.5, "say": "The tunnel the county is digging does far more, and costs far more." }
     ] },
-    { "shot": "dam", "to": 6, "lines": [
-      { "id": "dam1", "at": 0.5, "say": "In the storm, the valley behind each dam fills up, and a pipe lets it out slowly.", "show": "In the storm, the valley behind each dam fills up,| and a pipe lets it out slowly." }
+    { "shot": "dam", "to": 7.7, "lines": [
+      { "id": "dam1", "at": 0.5, "say": "In this storm every dam fills and spills over the top. They slow the water down, but they do not keep Main Street dry.", "show": "In this storm every dam fills and spills over the top.| They slow the water down, but they do not keep Main Street dry." }
     ] },
     { "shot": "build", "to": 14, "lines": [
       { "id": "build1", "at": 0.4, "say": "You can try your own. Set a dam, press run, and the full flood model runs on your own graphics card.", "show": "You can try your own. Set a dam, press run,| and the full flood model runs on your own graphics card." },
-      { "id": "build2", "at": 8.0, "say": "There is no server and no account, so anyone can try it for free.", "show": "There is no server and no account, so anyone can try it for free.| (This run is sped up.)" }
+      { "id": "build2", "at": 8.0, "say": "There is no account and nothing to install, so anyone can try it for free.", "show": "There is no account and nothing to install, so anyone can try it for free.| (This run is sped up.)" }
     ] },
     { "shot": "anywhere", "to": 19, "lines": [
       { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds a rough model from open maps and prices the rain there too.", "show": "It is not only for one town. Type a name,| and Dry Run builds a rough model from open maps and prices the rain there too." },
       { "id": "any2", "at": 9.2, "say": "Town drainage studies we found cost seventy five thousand dollars or more. This is a free first look, not a replacement.", "show": "Town drainage studies we found cost $75,000 or more.| This is a free first look, not a replacement. (This run is sped up.)" }
     ] },
     { "shot": "proof2", "to": 12, "lines": [
-      { "id": "proof2", "at": 0.4, "say": "The flood itself is harder. The model was tuned on twenty sixteen and tested on May twenty eighteen. There it carries twenty seven to fifty seven percent too little water, and the app shows that too.", "show": "The flood itself is harder.| The model was tuned on 2016 and tested on May 2018.| There it carries 27% to 57% too little water, and the app shows that too." }
+      { "id": "proof2", "at": 0.4, "say": "The flood itself is harder. The model was tuned on twenty sixteen and tested on May twenty eighteen. There its peak flows are twenty seven to fifty seven percent too low, and the app shows that too.", "show": "The flood itself is harder.| The model was tuned on 2016 and tested on May 2018.| There its peak flows are 27% to 57% too low, and the app shows that too." }
     ] },
     { "shot": "end", "to": 7, "lines": [
       { "id": "end1", "at": 0.8, "say": "Dry Run. Rehearse the flood, before the rain does.", "show": "Dry Run. Rehearse the flood before the rain does." }

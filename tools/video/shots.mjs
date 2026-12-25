@@ -50,7 +50,7 @@ export const shots = {
   },
   /** Main Street, 30 July 2016. */
   flood: {
-    secs: 14,
+    secs: 17.5,
     setup: async (t) => {
       await go(t, 'flood');
       await loaded(t, 'flood-2016.film');
@@ -59,11 +59,11 @@ export const shots = {
       await fly({ x: 3130, y: 3300, dist: 1250, yaw: 262, pitch: 24 }, 0)(t);
       await t.settle(10);
     },
-    at: [[0, ({ run }) => run(() => dryrun.playing(2.4))], [0, fly({ x: 3110, y: 3300, dist: 690, yaw: 292, pitch: 26 }, 14)]],
+    at: [[0, ({ run }) => run(() => dryrun.playing(2.4))], [0, fly({ x: 3110, y: 3300, dist: 690, yaw: 292, pitch: 26 }, 17.5)]],
   },
   /** The dye climbs the streams, then the priced map. */
   rewind: {
-    secs: 32,
+    secs: 34,
     setup: async (t) => {
       await loaded(t, 'flood-2016.film', 'back-2016.film', 'wave-2016.film');
       await fly({ x: 3110, y: 3300, dist: 690, yaw: 292, pitch: 26 }, 0)(t);
@@ -77,12 +77,12 @@ export const shots = {
       [3.8, fly({ x: 2350, y: 3260, dist: 3600, yaw: 288, pitch: 34 }, 7)],
       [10.5, fly({ x: 1950, y: 3250, dist: 7000, yaw: 296, pitch: 42 }, 9)],
       [14.5, ({ run }) => run(() => { document.querySelector('#scale').style.opacity = 1; })],
-      [23.5, fly({ x: 1950, y: 3250, dist: 6700, yaw: 304, pitch: 40 }, 8)],
+      [23.5, fly({ x: 1950, y: 3250, dist: 6700, yaw: 304, pitch: 40 }, 10)],
     ],
   },
   /** Money in, dams up, damage down. Then what it is worth, against a simple rule and against the county's tunnel. */
   budget: {
-    secs: 26,
+    secs: 28,
     setup: async (t) => {
       await go(t, 'catch');
       for (let i = 0; i < 200 && !(await t.run(() => !!dryrun.bucket)); i++) await t.settle(2);
@@ -100,13 +100,13 @@ export const shots = {
         s.dispatchEvent(new Event('input'));
       }, (i + 1) / 135)]),
       [11.8, heading('Would a simpler rule', 1.6)],
-      [11.8, fly({ x: 1950, y: 3250, dist: 7400, yaw: 296, pitch: 42 }, 12)],
-      [18.6, heading('And the tunnel', 1.6)],
+      [11.8, fly({ x: 1950, y: 3250, dist: 7400, yaw: 296, pitch: 42 }, 15)],
+      [21.9, heading('And the tunnel', 1.6)],
     ],
   },
   /** A dam doing its work. */
   dam: {
-    secs: 7,
+    secs: 8.7,
     setup: async (t) => {
       await go(t, 'catch');
       await loaded(t, 'flood-plan.film');
@@ -122,7 +122,7 @@ export const shots = {
       await t.wide();
       await t.settle(8);
     },
-    at: [[0, ({ run }) => run(() => { dryrun.playing(4.6); void dryrun.stage.rig.fly({ x: window.__dam.x, y: window.__dam.y, dist: 520, yaw: 285, pitch: 27 }, 8); })]],
+    at: [[0, ({ run }) => run(() => { dryrun.playing(4.6); void dryrun.stage.rig.fly({ x: window.__dam.x, y: window.__dam.y, dist: 520, yaw: 285, pitch: 27 }, 9); })]],
   },
   /** A visitor sets one dam and runs the real model. One picture is kept for each picture the model sends. */
   build: {
