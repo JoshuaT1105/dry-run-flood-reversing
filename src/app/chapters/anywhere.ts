@@ -74,6 +74,7 @@ export function anywhereChapter(app: App): Chapter {
   app.player.onTime = null;
   app.bucket = null;
   app.timeline.root.hidden = true;
+  app.named(false); // the names on the model are those of another town
 
   const found = h('ul', { class: 'found', id: 'found', role: 'listbox', 'aria-label': 'Towns found', hidden: true });
   const field = h('input', { type: 'search', id: 'town', placeholder: 'Town, country or latitude, longitude', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'found' });
@@ -190,8 +191,8 @@ export function anywhereChapter(app: App): Chapter {
     body: [
       h('h2', {}, 'Now try your own town.'),
       h('p', {}, 'Dry Run can build a model of almost any town from open maps, in this browser. Run a storm over it, forwards and backwards. Then set dams there, or let it suggest some, and run the storm again.'),
-      h('div', { class: 'field' }, h('label', { for: 'town' }, 'Where'), h('div', { class: 'combo' }, field, found), hint),
-      h('p', { class: 'small' }, 'Or try ', ...TRY.flatMap((p, i) => [i ? (i === TRY.length - 1 ? ' or ' : ', ') : '', h('button', { type: 'button', class: 'link', onclick: () => void build(p) }, p.name)]), '.'),
+      h('div', { class: 'towns' }, ...TRY.map((p) => h('button', { type: 'button', onclick: () => void build(p) }, h('b', {}, p.name), h('span', {}, p.where.split(', ')[0])))),
+      h('div', { class: 'field' }, h('label', { for: 'town' }, 'Or type any other town'), h('div', { class: 'combo' }, field, found), hint),
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
         h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. There, dams chosen on 8 m cells did about half as much good on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
@@ -204,6 +205,7 @@ export function anywhereChapter(app: App): Chapter {
       B?.leave();
       app.guestLive = null;
       app.goHome();
+      app.named(true);
       app.timeline.root.hidden = false;
     },
   };

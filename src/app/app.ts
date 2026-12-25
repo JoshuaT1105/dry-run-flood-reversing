@@ -406,6 +406,11 @@ export class App {
     this.labels[0].parentElement!.append(...this.tags.map((t) => t.e));
   }
 
+  /** Shows or hides the names of places on the model. */
+  named(on: boolean): void {
+    this.box.classList.toggle('unnamed', !on);
+  }
+
   /** Crosshair pointer while dams can be placed. */
   placing(on: boolean): void {
     this.box.classList.toggle('placing', on);

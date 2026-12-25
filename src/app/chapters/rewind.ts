@@ -19,6 +19,7 @@ export function rewindChapter(app: App): Chapter {
   app.bucket = null;
   app.timeline.root.hidden = false;
   app.timeline.set(app.timelineOf(app.flood));
+  const intro = h('p', {}, 'The model starts from the damaged buildings and works backwards through every step of the storm: if there had been a little more water here, a minute earlier, how much more damage would it have done?');
   const status = h('div', {}), after = h('div', { hidden: true });
 
   const say = (text: string, cls = 'small') => { status.hidden = false; status.replaceChildren(h('p', { class: cls, role: 'status' }, text)); };
@@ -38,6 +39,7 @@ export function rewindChapter(app: App): Chapter {
     if (!alive) return false;
     if (done) return true;
     done = true;
+    intro.classList.add('read');
     skip.replaceWith(on);
     app.playing(0);
     player.stain = player.wave = null;
@@ -107,8 +109,7 @@ export function rewindChapter(app: App): Chapter {
   return {
     body: [
       h('h2', {}, 'Run the damage back uphill.'),
-      h('p', {}, 'The model starts from the damaged buildings and works backwards through every step of the storm: if there had been a little more water here, a minute earlier, how much more damage would it have done?'),
-      status, after,
+      intro, status, after,
       h('details', {}, h('summary', {}, 'How this works'),
         h('p', { class: 'small' }, `The flood model is a long chain of arithmetic. Dry Run differentiates that chain step by step, from the last to the first (the discrete adjoint method). One backward run gives the price of rain on every patch of ground at once. Testing patches one by one would need one full flood run for each of them.`),
         h('p', { class: 'small' }, 'On steep ground small ripples in fast water make the exact answer run away to absurd prices. So a limiter keeps the price in each cell close to the prices around it one step later. The Proof chapter shows how close the result comes to the truth.'),

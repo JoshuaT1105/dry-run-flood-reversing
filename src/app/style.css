@@ -82,6 +82,14 @@ input[type='range'] { width: 100%; accent-color: var(--ink); height: 24px; margi
 .run.back i { background: var(--dye); }
 .note { background: var(--paper-2); border-radius: 6px; padding: 12px 14px 10px; font-size: 15px; margin: 14px 0; }
 
+.towns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 18px; }
+.towns button { background: var(--paper-2); border: 1.5px solid var(--rule); border-radius: 6px; padding: 10px 12px 8px; text-align: left; line-height: 1.25; cursor: pointer; }
+.towns button:hover { border-color: var(--ink); }
+.towns b { display: block; font-size: 16px; }
+.towns span { font-size: 14px; color: var(--ink-2); }
+.unnamed .labels { visibility: hidden; }
+.slot:empty + .btn.plain { padding-left: 0; }
+
 /* charts */
 .chart { margin: 10px 0 18px; position: relative; }
 .chart svg { display: block; width: 100%; overflow: visible; }
@@ -213,3 +221,5 @@ input[type='search'] { width: 100%; border: 1.5px solid var(--ink); border-radiu
 .links:not(:has(:not([hidden]))) { display: none; }
 button.link { background: none; border: 0; padding: 0; color: var(--water); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .slot:empty { display: none; }
+/* On a small screen the map's own words matter more than how it was made. */
+@media (max-width: 860px) { .body .read { display: none; } }

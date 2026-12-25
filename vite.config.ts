@@ -24,7 +24,10 @@ const complete: Plugin = {
   buildStart() {
     const at = (f: string) => new URL(`./public/data/${f}`, import.meta.url);
     const need = (f: string) => { if (!existsSync(at(f))) this.error(`public/data/${f} is missing: see "Making the data again" in README.md`); };
-    for (const f of ['proof.json', 'plans.json', 'bucket-2016.json', 'bucket-2016.gzb', 'flood-2016.film', 'back-2016.film', 'wave-2016.film', 'places.gzb']) need(f);
+    for (const f of ['proof.json', 'plans.json', 'tunnel.json', 'stress.json', 'bucket-2016.json', 'bucket-2016.gzb', 'flood-2016.film', 'back-2016.film', 'wave-2016.film', 'places.gzb']) need(f);
+    // The test of the price map is the longest run of all, and the text of three chapters leans on it.
+    const proof = JSON.parse(readFileSync(at('proof.json'), 'utf8')) as { blocks?: unknown; where?: unknown };
+    if (!proof.blocks || !proof.where) this.error('public/data/proof.json has no test of the price map: run tools/blocks.ts, then tools/proof.ts');
     // The plan names its own pictures: one of the deepest water for every budget, and a film.
     const plan = JSON.parse(readFileSync(at('plans.json'), 'utf8')) as { film: string; steps: { peak: string }[] };
     for (const f of [plan.film, ...plan.steps.map((s) => s.peak)]) need(f);

@@ -45,6 +45,20 @@ const tools = {
   move: (x, y, secs = 0.8) => { glide = { x0: hand.x, y0: hand.y, x, y, t: 0, secs }; hand.on = true; },
   click: async () => { await page.mouse.click(hand.x, hand.y); },
   hide: () => { hand.on = false; },
+  /** the model over the whole picture, without the panel; `legend` keeps the colour scale in a corner */
+  wide: async (legend = false) => {
+    await page.evaluate((legend) => {
+      document.querySelector('#app').style.gridTemplateColumns = '0 1fr';
+      for (const q of ['.panel', '.views']) document.querySelector(q).style.visibility = 'hidden';
+      if (!legend) return;
+      const e = document.createElement('div');
+      e.id = 'scale';
+      e.innerHTML = '<div class="legend"><div class="bar"></div><div class="ends"><span>1 cent</span><span>damage per bucket of rain</span><span>$1 or more</span></div></div>';
+      Object.assign(e.style, { position: 'fixed', left: '24px', top: '20px', width: '380px', background: '#eef2f0', borderRadius: '8px', padding: '0 16px', zIndex: 5, opacity: 0, transition: 'opacity .6s' });
+      e.firstChild.style.margin = '14px 0 10px';
+      document.body.append(e);
+    }, legend);
+  },
 };
 await shot.setup?.(tools);
 const todo = [...(shot.at ?? [])].sort((a, b) => a[0] - b[0]);
