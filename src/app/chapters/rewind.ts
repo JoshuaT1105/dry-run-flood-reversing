@@ -11,7 +11,12 @@ export function dyeLegend(): HTMLElement {
     h('div', { class: 'ends' }, h('span', {}, '1 cent'), h('span', {}, 'damage per bucket of rain'), h('span', {}, '$1 or more')));
 }
 
+/** "Watch again" was pressed: a wish to see it move, whatever the system setting says. */
+let asked = false;
+
 export function rewindChapter(app: App): Chapter {
+  const still = app.slow && !asked;
+  asked = false;
   const { stage, player } = app;
   let alive = true, done = false;
   stage.setDams([]);
@@ -78,7 +83,7 @@ export function rewindChapter(app: App): Chapter {
     say('Fetching the backward run.');
     map = app.loadBucket();
     map.catch(() => {}); // said by finish()
-    if (app.slow) { if (await finish()) status.hidden = true; return; } // no moving pictures: straight to the result
+    if (still) { if (await finish()) status.hidden = true; return; } // no moving pictures: straight to the result
     let back: Film, wave: Film;
     try {
       [back, wave, app.flood] = await Promise.all([app.film('back-2016.film'), app.film('wave-2016.film'), app.film('flood-2016.film')]);
@@ -121,7 +126,7 @@ export function rewindChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'On steep ground small ripples in fast water make the exact answer run away to absurd prices. So a limiter keeps the price in each cell close to the prices around it one step later. The Proof chapter shows how close the result comes to running the model again.'),
         h('p', { class: 'small' }, `The price is for a small extra amount of rain. It says what the next bucket does, not what all the rain did. Ground where a bucket does less than about half a cent of damage is left unstained.`)),
     ],
-    foot: [skip, h('button', { type: 'button', class: 'btn plain', onclick: () => void app.go('rewind') }, 'Watch again')],
+    foot: [skip, h('button', { type: 'button', class: 'btn plain', onclick: () => { asked = true; void app.go('rewind'); } }, 'Watch again')],
     leave: () => {
       alive = false;
       app.playing(0);

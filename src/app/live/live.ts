@@ -47,15 +47,18 @@ export class Live {
   /** Starts the model thread the first time it is needed. */
   start(): Promise<void> {
     if (this.ready) return this.ready;
+    this.problem = undefined;
     this.ready = new Promise((ok) => {
       const fail = (why: string) => { this.problem = why; ok(); };
+      /** Its data did not arrive, or it broke while starting. The next visit tries again. */
+      const lost = (why: string) => { this.close(); this.ready = null; fail(`It could not start (${why.replace(/\.$/, '')}). Check the connection, then open this chapter again.`); };
       try {
         this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       } catch {
         fail('This browser cannot run the live model in the background.');
         return;
       }
-      this.worker.onerror = (e) => { if (this.problem === undefined) fail(e.message || 'The live model could not start.'); else this.watch.failed?.(e.message); };
+      this.worker.onerror = (e) => { if (this.problem === undefined) lost(e.message || 'no answer from the model'); else this.watch.failed?.(e.message); };
       this.worker.onmessage = (e: MessageEvent<FromWorker>) => {
         const m = e.data;
         if (m.kind === 'ready') {
@@ -71,7 +74,7 @@ export class Live {
         } else if (m.kind === 'sites') this.onSites?.(m.list);
         else if (m.kind === 'suggested') this.onSuggest?.(m.list);
         else if (m.kind === 'put') this.onPut?.(m.list);
-        else if (m.kind === 'failed') { if (this.problem === undefined) fail(m.why); else this.watch.failed?.(m.why); }
+        else if (m.kind === 'failed') { if (this.problem === undefined) lost(m.why); else this.watch.failed?.(m.why); }
         else if (m.run !== this.run) return;
         else if (m.kind === 'bed') this.watch.bed?.(m.bed);
         else if (m.kind === 'frame') this.latest = m;

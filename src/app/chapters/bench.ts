@@ -109,6 +109,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     halted = 'Stopped.';
     stage.forget();
     stage.showStain(0);
+    stage.showDamage(0); // the pink of the run before; showShares() brings it back at the end
     stage.showWater(1);
     app.bucket = null;
     mapUp = false;
@@ -130,7 +131,7 @@ export function bench(app: App, P: BenchPlace): Bench {
         stage.forget();
         stage.setWater(g, m.peak, m.peak, 5000, 5000, 0);
         app.showShares(m.share);
-        say(`The model took ${Math.max(1, m.seconds).toFixed(0)} seconds on this computer. Shown: the deepest water at each place.`);
+        say(`The model took ${count(Math.max(1, Math.round(m.seconds)), 'second')} on this computer. Shown: the deepest water at each place.`);
         done = true;
         when.hidden = true;
         halted = 'Stopped. Shown: the deepest water at each place.';
@@ -152,7 +153,7 @@ export function bench(app: App, P: BenchPlace): Bench {
         stage.showStain(1, DYE.lo, DYE.hi);
         stage.showWater(0);
         app.bucket = { grid: g, map: m.map };
-        say(`The backward run took ${Math.max(1, m.seconds).toFixed(0)} seconds. ${app.finger ? 'Tap' : 'Point at'} the ground to read what a bucket of rain does there.`);
+        say(`The backward run took ${count(Math.max(1, Math.round(m.seconds)), 'second')}. ${app.finger ? 'Tap' : 'Point at'} the ground to read what a bucket of rain does there.`);
         result.append(dyeLegend());
         if (!app.touched) void stage.rig.fly(P.view, 3);
         stop();
@@ -211,7 +212,7 @@ export function bench(app: App, P: BenchPlace): Bench {
     if (!alive) return;
     dams.push(...l);
     refresh();
-    answer(l.length ? `Added ${count(l.length, 'dam')} costing about ${usd(l.reduce((a, d) => a + d.cost, 0))}, picked by a quick estimate from the map. Run the storm to see what they really do.` : 'No other dam that would help much fits on these streams.');
+    answer(l.length ? `Added ${count(l.length, 'dam')} costing about ${usd(l.reduce((a, d) => a + d.cost, 0))}, picked by a quick estimate from the map. Run the storm to see what ${l.length === 1 ? 'it really does' : 'they really do'}.` : 'No other dam that would help much fits on these streams.');
   };
 
   const copy = h('button', { type: 'button', class: 'link', hidden: true, onclick: () => void share() }, 'Copy a link to these dams and this storm');

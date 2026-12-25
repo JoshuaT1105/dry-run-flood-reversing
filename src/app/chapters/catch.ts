@@ -123,6 +123,8 @@ export function catchChapter(app: App): Chapter {
   };
   const WATCH = 'Play the storm';
   const watch = h('button', { type: 'button', class: 'btn plain', onclick: () => void playFilm() }, WATCH), note = h('div', { role: 'status' });
+  /** An answer to the button at the foot, which may be far from the note. */
+  const tell = (e: HTMLElement) => { note.replaceChildren(e); note.scrollIntoView({ block: 'nearest' }); };
   const playFilm = async () => {
     if (player.flood) { stopFilm(); void show(); return; }
     const me = ++filming;
@@ -145,9 +147,9 @@ export function catchChapter(app: App): Chapter {
       player.onTime = (m) => { app.timeline.at(m); app.showHurt(film.head, m, priced && map ? 0 : 1); };
       player.seek(app.slow ? app.peakMinute() : 20);
       app.playing(app.slow ? 0 : PLAY_SPEED);
-      if (app.slow) note.replaceChildren(h('p', { class: 'small' }, 'This is the storm at its height. Press Play below the model to run it, or drag the time.'));
+      if (app.slow) tell(h('p', { class: 'small' }, 'This is the storm at its height. Press Play below the model to run it, or drag the time.'));
     } catch {
-      note.replaceChildren(h('p', { class: 'note' }, 'The recording did not download. Check the connection and press the button again.'));
+      if (alive && me === filming) tell(h('p', { class: 'note' }, 'The recording did not download. Check the connection and press the button again.'));
     } finally {
       if (me === filming) watch.disabled = false;
     }
@@ -169,6 +171,7 @@ export function catchChapter(app: App): Chapter {
 
   const change = Math.round(100 * (1 - T.after / T.before));
   const test = change >= 1 ? `cut the model's damage by ${change}%, from ${words(T.before)} to ${words(T.after)}` : change <= -1 ? `made the model's damage ${-change}% worse` : 'made almost no difference';
+  const topped = (year: 2016 | 2018) => (tops(year) === P.ponds.length ? `all ${count(P.ponds.length, 'dam')}` : `${tops(year)} of the ${count(P.ponds.length, 'dam')}`);
   const tops = (year: 2016 | 2018) => P.ponds.filter((p) => p.over[year] > 0.05).length, high = P.ponds.map((p) => p.height), size = Math.min(...high) === Math.max(...high) ? `${high[0]} m` : `${Math.min(...high)} to ${Math.max(...high)} m`;
   const moved = (w: number) => (w >= 500 ? usd(w) : 'nothing');
   const thin = app.proof?.flows.filter((f) => f.year === 2018 && f.model < 0.75 * f.seen).length;
@@ -220,7 +223,7 @@ export function catchChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'Our two inlets are plain pits in the stream bed. The county\'s real inlets are more complicated and may catch more or less.'),
       ] : []),
       h('h3', {}, 'What else should you know?'),
-      h('p', {}, `In the 2018 storm, which the search never saw, the same dams ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''} ${tops(2016) ? `In the 2016 storm water runs over the top of ${tops(2016)} of the ${count(P.ponds.length, 'dam')}.` : 'In the 2016 storm no dam is topped.'}`),
+      h('p', {}, `In the 2018 storm, which the search never saw, the same dams ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''} ${tops(2016) ? `In the 2016 storm water runs over the top of ${topped(2016)}.` : 'In the 2016 storm no dam is topped.'}`),
       fold('The dams, one by one',
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Dam'), ...['Height, m', 'Holds, million litres', 'Pipe, m', 'Water over the top, m', 'Cost'].map((v) => h('th', { class: 'n' }, v)))),
           h('tbody', {}, ...P.ponds.map((p, i) => h('tr', {}, h('td', {}, i + 1), ...[p.height, (p.volume / 1000).toFixed(1), pipe(p.cda).toFixed(1), p.over[2016] > 0.05 ? p.over[2016].toFixed(1) : 'none', million(p.cost)].map((v) => h('td', { class: 'n' }, v)))))),
@@ -232,7 +235,7 @@ export function catchChapter(app: App): Chapter {
         h('p', { class: 'small' }, `The dams were chosen on the 2016 storm only. In the storm of 27 May 2018 they ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''}`),
         h('p', { class: 'small' }, `Holding water back can make it deeper somewhere else. Counting every place that ends up more than 5 cm deeper, the new damage is ${moved(spent.worse)} in the 2016 storm and ${moved(T.worse)} in the 2018 storm. The totals already include it.`)),
       fold('What if a dam overflows, or its pipe is blocked?',
-        h('p', { class: 'small' }, `${tops(2016) || tops(2018) ? `In the model, water runs over the top of ${tops(2016)} of the ${count(P.ponds.length, 'dam')} in the 2016 storm and ${tops(2018)} in the 2018 storm.` : 'In the model, no dam is topped in either storm.'}${thin ? ' The real flows in 2018 were higher than the model\'s, so more dams could have been topped.' : ''} The model lets that water pass and the dam holds. A real bank of earth can wash out, and that could be worse than having no dam. A real design needs a safe way over or around each one, and our cost does not include it.`),
+        h('p', { class: 'small' }, `${tops(2016) === P.ponds.length && tops(2018) === P.ponds.length ? `In the model, water runs over the top of ${topped(2016)} in both storms.` : tops(2016) || tops(2018) ? `In the model, water runs over the top of ${topped(2016)} in the 2016 storm and ${tops(2018)} in the 2018 storm.` : 'In the model, no dam is topped in either storm.'}${thin ? ' The real flows in 2018 were higher than the model\'s, so ' + (tops(2018) === P.ponds.length ? 'the water over them could have been deeper.' : 'more dams could have been topped.') : ''} The model lets that water pass and the dam holds. A real bank of earth can wash out, and that could be worse than having no dam. A real design needs a safe way over or around each one, and our cost does not include it.`),
         !!Q && h('p', { class: 'small' }, `If every pipe were blocked, the dams would ${base.damage - Q.blocked > 0 ? `avoid ${usd(base.damage - Q.blocked)} instead of ${usd(saved)}` : `add ${usd(Q.blocked - base.damage)} of damage`} in the 2016 storm.`)),
       ...(P.soak ? [fold('Could car parks soak it up instead?',
         h('p', { class: 'small' }, `The same backward run also prices the ground itself. The best ${(P.soak.area / 1e4).toFixed(1)} hectares of car park, rebuilt with permeable paving for ${words(P.soak.cost)}, would avoid ${usd(Math.max(0, P.soak.saved))} to ${usd(Math.max(0, P.soak.most))} of damage in this storm. That is ${Math.max(0, Math.round((100 * P.soak.saved) / P.soak.cost))} to ${cents(P.soak.most / P.soak.cost)} for each dollar. The dams together avoid ${cents(saved / spent.cost)} for each dollar, and the first one ${cents((base.damage - P.steps[1].damage) / P.steps[1].cost)}.`),

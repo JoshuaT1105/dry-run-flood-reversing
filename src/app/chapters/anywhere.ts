@@ -93,10 +93,11 @@ export function anywhereChapter(app: App): Chapter {
   const showHits = () => {
     found.hidden = !hits.length;
     field.setAttribute('aria-expanded', String(!found.hidden));
-    found.replaceChildren(...hits.map((p, i) => h('li', { role: 'option', id: `hit-${i}`, 'aria-selected': i === on ? 'true' : 'false', onpointerdown: (e: Event) => { e.preventDefault(); void build(p); } }, h('b', {}, p.name), ` ${p.where}`)));
+    found.replaceChildren(...hits.map((p, i) => h('li', { role: 'option', id: `hit-${i}`, 'aria-selected': i === on ? 'true' : 'false', onmousedown: (e: Event) => e.preventDefault(), onclick: () => void build(p) }, h('b', {}, p.name), ` ${p.where}`)));
     if (hits.length) field.setAttribute('aria-activedescendant', `hit-${on}`); else field.removeAttribute('aria-activedescendant');
   };
-  field.addEventListener('focus', () => { loadPlaces().catch(() => {}); });
+  // Coming back to a name that was typed before brings its list back too.
+  field.addEventListener('focus', () => { if (field.value.trim()) field.dispatchEvent(new Event('input')); else loadPlaces().catch(() => {}); });
   const hint = h('p', { class: 'small', role: 'status', hidden: true });
   field.addEventListener('input', async () => {
     let all: Place[] = [], lost = false;
@@ -158,6 +159,7 @@ export function anywhereChapter(app: App): Chapter {
     showHits();
     field.value = p.name;
     worker?.terminate();
+    field.blur(); // puts a phone's keyboard away
     progress.hidden = false;
     bar.style.width = '0';
     status.replaceChildren(h('p', { class: 'small' }, `Fetching the ground, buildings and roads of ${p.name}.`));

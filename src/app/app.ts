@@ -404,7 +404,7 @@ export class App {
     this.body.scrollTop = 0;
     // The button that led here may be gone, so the reader's place moves to the new heading.
     const title = this.body.querySelector('h2');
-    if (focus && title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+    if (focus && title) { title.tabIndex = -1; title.focus({ preventScroll: true }); title.scrollIntoView({ block: 'nearest' }); }
   }
 
   /** Minute at which lower Main Street is deepest. */

@@ -22,7 +22,10 @@ length follows the fastest wave: 0.5 of the grid limit for the live model and ev
 the whole-valley checks on the 8 m grid.
 
 **Rain.** Weather radar gives where and when. The town's rain gauge gives how much. The storm is stored as two maps with
-one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step.
+one rate each, `a(t) A(x) + b(t) B(x)`, so it fits in two numbers per step. The runs for the dams and the price map stop
+after 145 minutes (2016) or 200 minutes (2018), when the deepest water has passed. In 2016 that leaves out the last 25
+minutes of rain, about 7% of the total. Run to the end without dams, the damage is the same to within $100 in both
+storms.
 
 **Ground.** USGS lidar at 1 m, flown in December 2018, averaged to 4 m and 8 m. Culverts and covered streams are cut
 open along their mapped lines. Where a stream or a hollow is blocked by a road or railway bank and no culvert is mapped,
@@ -86,9 +89,9 @@ failed on the whole of it: momentum prices kept growing in the big streams and p
 every cell had it. With the limiter the hillside above gives $0.20 per m³. All three versions of the solver have it, and
 the exact form is kept for the tests that need it. Section 5 shows what it does to the errors.
 
-**What the price means.** It is a marginal price: the cost of the *next* bucket. A dam holds back millions of buckets,
-and each one it stops makes the next one a little cheaper. So the price is used to decide where to look, and every plan
-is then checked by running the whole storm again.
+**What the price means.** It is a marginal price: the cost of the *next* bucket. A dam holds hundreds of thousands of
+buckets or more, and each one it stops makes the next one a little cheaper. So the price is used to decide where to
+look, and every plan is then checked by running the whole storm again.
 
 **What the map shows.** In the 2016 storm the costliest rain does not fall beside lower Main Street, where the shops
 flooded. Take the tenth of the land where one more bucket costs most: ⟨FAR⟩ of it is more than a mile from the middle of
@@ -124,9 +127,8 @@ apart: rain near the street has run off before the streams peak, and it passes f
 
 **Search on the grid you trust.** The first search ran on 8 m cells, because a flood there takes about an eighth of the
 time. Two searches from different starts met at nearly the same answer: 15 dams for $20 million, 12 of them the same,
-which took 20% off the damage on that grid. Built on 4 m cells, the same dams took 10.5% off, no better for the money
-than simply buying the cheapest storage. The two grids do not agree on which dams work. So the search now runs on 4 m
-cells from the start, on the dams that fit that ground.
+which took 20% off the damage on that grid. Built on 4 m cells, the same dams took only 10.5% off. The two grids do not
+agree on which dams work. So the search now runs on 4 m cells from the start, on the dams that fit that ground.
 
 **Where the plan came from.** One search on 4 m cells was not enough either. Runs from different starts ended at plans
 of nearly the same worth with quite different dams. So we put about 17 more starting plans together from dams that had
@@ -160,7 +162,8 @@ park cells where that is worth most, up to a million dollars at $202 per m², an
 would take the first 212 mm as fast as it came and then be full. The model has no such memory, so it is run twice: once
 with the bed filling at a steady 88 mm an hour, and once taking in up to 250 mm an hour for as long as water comes.
 
-**How good the estimate is.** In the last search 48 trials added one dam to a plan and ran the whole storm again. The
+**How good the estimate is.** In the searches on 4 m cells that led to this plan, 48 trials added one dam to a plan and
+ran the whole storm again. They are the `taught` list in `tools/ellicott-plan.json`: dam, estimate, saving found. The
 estimate from the backward run ranked them well (correlation 0.93), but in total it promised 2.0 times the saving that
 the floods showed. That is why the estimate only chooses what to test. Dams bought on the estimate alone avoid $1.7
 million with $19.2 million, less than the $2.1 million of the best simple rule.

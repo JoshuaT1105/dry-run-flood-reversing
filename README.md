@@ -29,12 +29,15 @@ chapter says why.
 
 **What $19.2 million would buy.** Nine small dry dams cut the model's damage in the 2016 storm from $25.2 million to
 $22.5 million, about 11%. The best simple rule we tried, cheapest storage first, avoids $2.1 million for $18.9 million.
-The first eight of our dams cost $18.3 million and avoid $2.6 million.
+For less money than that rule, $18.3 million, the first eight of our dams avoid $2.6 million. The dollar totals are
+rough: the same storm does $16.6 million of damage on 8 m cells and $25.2 million on the 4 m cells used here.
 
-**What they would not do.** They would not have kept Main Street dry. The deepest water there falls from 2.9 m to 2.5 m.
-All nine dams overflow in that storm, and it would take about 7 storms like it to avoid as much damage as the dams cost,
-before counting smaller storms. In the 2018 storm they avoid only 2% of the damage. The tunnel the county is digging
-does far more, and costs far more.
+**What they would not do.** They would not have kept Main Street dry. In the middle of lower Main Street the water still
+peaks at 2.5 m, instead of 2.9 m. All nine dams overflow in that storm. The model assumes they hold, but a real bank of
+earth can wash out, and that could be worse than having no dam. It would take about 7 storms like it to avoid as much
+damage as the dams cost, before counting smaller storms. The Weather Service puts the chance of rain like that at the
+town's gauge at 1 in 1,000 or less in any year, though a second such storm came 22 months later. In that 2018 storm the
+dams avoid only 2% of the damage. The tunnel the county is digging does far more, and costs far more.
 
 > **Please read this first.** Dry Run is a screening study made by a student. It is not an engineering design, not a
 > flood warning and not a flood map to rely on. Do not use it for safety decisions. What it gets wrong is listed in
@@ -112,11 +115,10 @@ node tools/proof.ts --v16 out/v16 --v18 out/v18 --gpu out/gpu.txt --blocks4 out/
 node tools/places.ts                                           # town names for the search box
 ```
 
-The technical report also quotes three checks that the app does not show:
+The technical report also uses two checks that the app does not show:
 
 ```
 node tools/windows.ts --out out/windows.json                   # the price map patch by patch, on small pieces of the valley
-node tools/sites.ts --storm 2016 --check 16 --res 4 --out out/check.json   # the quick estimate against full runs
 PLAYWRIGHT=/path/to/playwright node tests/browser/live.mjs 25 65 out/live.json
 node tools/livecheck.ts out/live.json 25 65                        # the live model against the C version
 ```

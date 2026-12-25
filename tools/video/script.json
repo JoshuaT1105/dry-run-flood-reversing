@@ -11,11 +11,11 @@
     { "shot": "rewind", "to": 31, "lines": [
       { "id": "rewind1", "at": 0.4, "say": "Dry Run starts at the damaged buildings and works back up the streams.", "show": "Dry Run starts at the damaged buildings| and works back up the streams." },
       { "id": "rewind2", "at": 6.0, "say": "This is not an animation trick. The arithmetic of the flood is worked through in reverse, one step at a time, until it reaches the falling rain.", "show": "This is not an animation trick. The arithmetic of the flood is worked through in reverse,| one step at a time, until it reaches the falling rain." },
-      { "id": "rewind3", "at": 15.2, "say": "What is left is a price for every patch of ground: the damage done by one more bucket of rain landing there.", "show": "What is left is a price for every patch of ground:| the damage done by one more bucket (10 litres) of rain landing there." },
+      { "id": "rewind3", "at": 15.2, "say": "That one backward run gives all six hundred thousand squares of ground a price: the damage done by one more bucket of rain landing there.", "show": "That one backward run gives all 600,000 squares of ground a price:| the damage done by one more bucket (10 litres) of rain landing there." },
       { "id": "rewind4", "at": 23.0, "say": "The costly rain does not fall on lower Main Street. Almost all of the worst ground is more than a mile away.", "show": "The costly rain does not fall on lower Main Street.| Almost all of the worst ground is more than a mile away." }
     ] },
     { "shot": "proof1", "to": 11, "lines": [
-      { "id": "proof1", "at": 0.5, "say": "Is the price map right? We ran the flood model sixty two more times, with more and with less rain on each part of the valley. The map was BLOCKS percent off.", "show": "Is the price map right? We ran the flood model 62 more times, with more and with less rain| on each part of the valley. The map was BLOCKS% off." }
+      { "id": "proof1", "at": 0.5, "say": "Does the price map match the flood model? We ran the storm sixty two more times, with more and with less rain on each part of the valley. On average the map was BLOCKS percent off.", "show": "Does the price map match the flood model? We ran the storm 62 more times, with more and with less rain| on each part of the valley. On average the map was BLOCKS% off." }
     ] },
     { "shot": "budget", "to": 24, "lines": [
       { "id": "budget1", "at": 0.4, "say": "Those prices show where to look for dry dams: banks of earth that hold a storm back and let it out slowly.", "show": "Those prices show where to look for dry dams:| banks of earth that hold a storm back and let it out slowly." },
@@ -31,11 +31,11 @@
       { "id": "build2", "at": 8.0, "say": "There is no server and no account, so anyone can try it for free.", "show": "There is no server and no account, so anyone can try it for free.| (This run is sped up.)" }
     ] },
     { "shot": "anywhere", "to": 19, "lines": [
-      { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds the place from open maps and prices the rain there too.", "show": "It is not only for one town. Type a name,| and Dry Run builds the place from open maps and prices the rain there too." },
+      { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds a rough model from open maps and prices the rain there too.", "show": "It is not only for one town. Type a name,| and Dry Run builds a rough model from open maps and prices the rain there too." },
       { "id": "any2", "at": 9.2, "say": "Town drainage studies we found cost seventy five thousand dollars or more. This is a free first look, not a replacement.", "show": "Town drainage studies we found cost $75,000 or more.| This is a free first look, not a replacement." }
     ] },
     { "shot": "proof2", "to": 12, "lines": [
-      { "id": "proof2", "at": 0.4, "say": "The flood itself is harder. The model was tuned on twenty sixteen and tested on May twenty eighteen. There it has too little water, and the app shows that too.", "show": "The flood itself is harder. The model was tuned on 2016 and tested on May 2018.| There it has too little water, and the app shows that too." }
+      { "id": "proof2", "at": 0.4, "say": "The flood itself is harder. The model was tuned on twenty sixteen and tested on May twenty eighteen. There it carries twenty seven to fifty seven percent too little water, and the app shows that too.", "show": "The flood itself is harder. The model was tuned on 2016 and tested on May 2018.| There it carries 27% to 57% too little water, and the app shows that too." }
     ] },
     { "shot": "end", "to": 7, "lines": [
       { "id": "end1", "at": 0.8, "say": "Dry Run. Rehearse the flood, before the rain does.", "show": "Dry Run. Rehearse the flood before the rain does." }

@@ -75,12 +75,14 @@ export function agree(dots: Dot[], label: string): HTMLElement {
   kids.push(s('text', { x: 0, y: 12 }, 'Map says, cents a bucket'), s('text', { x: x1, y: H - 6, 'text-anchor': 'end' }, 'Storm run again, cents a bucket'));
   for (const d of dots) kids.push(s('line', { x1: x(d.less), x2: x(d.more), y1: y(d.says), y2: y(d.says), stroke: '#c4146a', 'stroke-opacity': 0.45, 'stroke-width': 3, 'stroke-linecap': 'round' }));
   const hits = dots.map((d) => {
-    const at = { cx: x((d.more + d.less) / 2), cy: y(d.says) }, hit = s('circle', { class: 'hit', ...at, r: 11 });
+    const at = { cx: x((d.more + d.less) / 2), cy: y(d.says) }, text = `Map ${d.says.toFixed(1)}, storm run again ${((d.more + d.less) / 2).toFixed(1)} cents`;
+    // A tap opens it. From the keyboard the table under the chart is quicker than a stop at every block.
+    const hit = s('circle', { class: 'hit', ...at, r: 11, tabindex: -1, role: 'img', 'aria-label': `${text}. ${d.about}` });
     kids.push(s('circle', { ...at, r: 4.5, fill: '#c4146a', stroke: '#eef2f0', 'stroke-width': 1.5 }));
-    hint(hit, `Map ${d.says.toFixed(1)}, storm run again ${((d.more + d.less) / 2).toFixed(1)} cents`, d.about);
+    hint(hit, text, d.about);
     return hit;
   });
-  return h('div', { class: 'chart' }, s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label }, ...kids, ...hits));
+  return h('div', { class: 'chart' }, s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': label }, ...kids, ...hits));
 }
 
 /** Damage in storms of more and more rain, without the dams and with them. */
@@ -95,13 +97,14 @@ export function stormLines(l: { inches: number; before: number; after: number }[
   const money = (v: number) => `$${(v / 1e6).toFixed(1)} million`;
   const hits = l.map((q) => {
     kids.push(s('circle', { cx: x(q.inches), cy: y(q.before), r: 4, fill: '#5d6f74', stroke: '#eef2f0', 'stroke-width': 1.5 }), s('circle', { cx: x(q.inches), cy: y(q.after), r: 4, fill: '#00739e', stroke: '#eef2f0', 'stroke-width': 1.5 }));
-    const hit = s('rect', { class: 'hit', x: x(q.inches) - 22, y: 0, width: 44, height: y0 + 6 });
-    hint(hit, `${q.inches.toFixed(Number.isInteger(q.inches) ? 0 : 1)} inches of rain`, `${money(q.before)} of damage without dams, ${money(q.after)} with them.`);
+    const rain = `${q.inches.toFixed(Number.isInteger(q.inches) ? 0 : 1)} inches of rain`, does = `${money(q.before)} of damage without dams, ${money(q.after)} with them.`;
+    const hit = s('rect', { class: 'hit', x: x(q.inches) - 22, y: 0, width: 44, height: y0 + 6, tabindex: 0, role: 'img', 'aria-label': `${rain}: ${does}` });
+    hint(hit, rain, does);
     return hit;
   });
   const swatch = (c: string) => s('svg', { viewBox: '0 0 22 8', width: 22, height: 8, 'aria-hidden': 'true' }, s('line', { x1: 0, x2: 22, y1: 4, y2: 4, stroke: c, 'stroke-width': 2 }));
   const spoken = l.map((q) => `${q.inches} inches, ${money(q.before)} without dams, ${money(q.after)} with them`).join('; ');
   return h('div', { class: 'chart' },
     h('div', { class: 'keys' }, h('span', {}, swatch('#5d6f74'), 'Damage without dams'), h('span', {}, swatch('#00739e'), 'With the dams')),
-    s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Damage by size of storm: ${spoken}.` }, ...kids, ...hits));
+    s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': `Damage by size of storm: ${spoken}.` }, ...kids, ...hits));
 }

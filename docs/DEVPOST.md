@@ -13,9 +13,9 @@ running the flood backwards.
 
 We tried it on the flash flood that hit Ellicott City, Maryland, on 30 July 2016. In our model the costliest rain did
 not fall on lower Main Street, where the shops flooded. Of the tenth of the land where extra rain costs most, ⟨FAR⟩ is
-more than a mile (1.6 km) away, though only ⟨ALL⟩ of all the land is. One more 10-litre bucket of rain does about
-⟨NEARC⟩ cents of damage close to lower Main Street, and about ⟨FARC⟩ cents two to three kilometres up the valley. That
-is the price of the next bucket, not a share of the blame for the whole flood.
+more than a mile (1.6 km) away, though only ⟨ALL⟩ of all the land is. Most of it is near the US 29 highway. One more
+10-litre bucket of rain does about ⟨NEARC⟩ cents of damage close to lower Main Street, and about ⟨FARC⟩ cents two to
+three kilometres up the valley. That is the price of the next bucket, not a share of the blame for the whole flood.
 
 ![The valley above Ellicott City. The darker the ground, the more damage one more bucket of rain does there](⟨RAW⟩/docs/images/price-map.jpg)
 
@@ -23,12 +23,16 @@ is the price of the next bucket, not a share of the blame for the whole flood.
 
 **What $19.2 million would buy.** Nine small dry dams cut the model's damage in the 2016 storm from $25.2 million to
 $22.5 million, about 11%. The best simple rule we tried, cheapest storage first, avoids $2.1 million for $18.9 million.
-The first eight of our dams cost $18.3 million and avoid $2.6 million.
+For less money than that rule, $18.3 million, the first eight of our dams avoid $2.6 million. The dollar totals are
+rough: the same storm does $16.6 million of damage on 8 m cells and $25.2 million on the 4 m cells used here, and we
+have no finer run to show where it settles.
 
-**What they would not do.** They would not have kept Main Street dry. The deepest water there falls from 2.9 m to 2.5 m.
-All nine dams overflow in that storm, and it would take about 7 storms like it to avoid as much damage as the dams cost,
-before counting smaller storms. In the 2018 storm they avoid only 2% of the damage. The tunnel the county is digging
-does far more, and costs far more.
+**What they would not do.** They would not have kept Main Street dry. In the middle of lower Main Street the water still
+peaks at 2.5 m, instead of 2.9 m. All nine dams overflow in that storm. The model assumes they hold, but a real bank of
+earth can wash out, and that could be worse than having no dam. It would take about 7 storms like it to avoid as much
+damage as the dams cost, before counting smaller storms. The Weather Service puts the chance of rain like that at the
+town's gauge at 1 in 1,000 or less in any year, though a second such storm came 22 months later. In that 2018 storm the
+dams avoid only 2% of the damage. The tunnel the county is digging does far more, and costs far more.
 
 ## What is new
 
@@ -66,23 +70,26 @@ your dams to anyone you send it to, and a button saves them as a map file for QG
 ![A visitor's own dam, with the flood model running on their graphics card](⟨RAW⟩/docs/images/build.jpg)
 
 **Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for
-the same questions. Proof puts the model beside the records of both floods and shows where it is wrong: in the 2018 test
-it carries 27% to 57% too little water.
+the same questions. Proof puts the model beside the records of both floods and shows where it is wrong. It was tuned on
+2016. There two of its three peak flows are inside the 25% uncertainty of the records and the third is just outside, and
+the water at ten doors on Main Street is 0.5 m off on average. In 2018, the test, it carries 27% to 57% too little
+water. That test is not fully blind, and Proof says why.
 
 ## Innovation and creativity
 
 The idea is to ask the question from the other end. Most studies of where a flood comes from run the model again for
-each part of town. Dry Run starts from the damage and works back, so one answer covers the whole valley. And it shows
-that work: the backward run is the film you watch.
+each part of town: a study of Newcastle took 37 runs for 37 squares. Dry Run starts from the damage and works back, so
+one answer covers the whole valley. And it shows that work: the backward run is the film you watch.
 
 ## Technical implementation
 
 The full method is in [the technical report](⟨REPO⟩/blob/main/docs/METHODS.md). In short:
 
-- **The flood model** solves the full shallow-water equations on lidar ground, with 7,665 buildings as solid blocks.
-  Rain comes from weather radar, matched to the town's rain gauge.
+- **The flood model** solves the full shallow-water equations on lidar ground, with the valley's 2,900 or so buildings
+  as solid blocks. Rain comes from weather radar, matched to the town's rain gauge.
 - **It runs on the visitor's graphics card** in WebGL 2. There is no server of ours, no account and no tracking. Build
-  and Anywhere run it live. The other chapters play runs made beforehand with the C version on finer 4 m cells.
+  and Anywhere run it live, Build on 8 m cells, which are good for exploring but not for choosing dams. The other
+  chapters play runs made beforehand with the C version on finer 4 m cells.
 - **It is written three times**: in plain double precision to be read, in WebGL 2 for browsers and in C for long
   searches. Tests hold the three together.
 - **The dam search** starts from 572 dams that would fit. One backward run estimates how much damage each would avoid,
@@ -106,7 +113,7 @@ City, which cost about $290 and $340 for each m³. Reports on a third disagree, 
 tunnel. We put the tunnel in the model too. Taking its stated 98 m³ a second out of the stream, at the two places where
 the county says the water will go in, cuts the model's damage in the 2016 storm from $25.2 million to $15.3 million.
 That is far more than our small dams do. It also costs far more: over $250 million in the county's report of February
-2026. With both, the damage falls to ⟨BOTH⟩. Small dams are one part of an answer, and the app says so.
+2026. With both, the damage falls to $13.7 million. Small dams are one part of an answer, and the app says so.
 
 **What it leaves out:** storm drains, blocked culverts, moving soil, land ownership, dam safety rules and what
 neighbours want. The ground is as surveyed in December 2018, so the county's three new ponds are not in it and part of
@@ -119,7 +126,7 @@ do the rest. Nothing here says what the county should have done.
   channel.
 - **It is a free first look.** Town drainage studies we found cost from about $75,000 to $1 million. Dry Run does not
   replace one. It gives a town some places to ask an engineer about. Outside Ellicott City the cells are 10 m wide, so
-  the dams it suggests there are only a starting point.
+  the dams it suggests there are only a starting point, and nothing there has been checked against a real flood.
 - **It compares dams with green paving.** Rebuilding the best half hectare of car park with permeable paving avoids 4 to
   11 cents of damage for each dollar in the 2016 storm. The dams avoid 14, and the first one 28. Paving also cleans the
   water and works in every small shower, which this sum leaves out.
@@ -147,12 +154,13 @@ Nobody outside this project has used it yet. These are the uses we have in mind.
   changed. Small ripples in fast water grow and then stop, and a backward run only sees them grow. Now a price may not
   move far from the prices around it, and we checked the new map against full runs. ⟨BLOCKS⟩
 - **Search on the grid you trust.** Our first search ran on coarse 8 m cells, where its plan took 20% off the damage. On
-  the 4 m cells whose results we show, the same dams took off 10.5%, no better for the money than buying the cheapest
-  storage. We threw it away and searched again on 4 m cells, which took all night.
+  the 4 m cells whose results we show, the same dams took off only 10.5%, about half of what the coarse grid promised.
+  So we searched again on 4 m cells, which took about four hours.
 - **A price is not a plan.** Buying dams straight from the backward run avoided $1.7 million with $19.2 million. That is
-  less than the simplest rule. The price is right for the next bucket, but a dam holds back millions of them, and two
-  dams on one stream share the same water. The best plan came from using the prices to choose where to look and a full
-  flood to test each choice.
+  less than the $2.1 million from buying the cheapest storage, though more than the other simple rules we tried. The
+  price is right for the next bucket, but these dams hold more than five million buckets together, and two dams on one
+  stream share the same water. The best plan came from using the prices to choose where to look and a full flood to test
+  each choice.
 
 ## Built with
 
