@@ -223,9 +223,9 @@ Tiber is just outside.
 **In 2018 the model carries too little water on every branch:** 27% low on the Hudson, 57% on the Tiber and 46% on New
 Cut. One likely reason is the tuning itself. The ground was made to soak up three times the rate in the soil table to
 match a July storm, and the same setting was kept for the May storm. It is not the whole reason: with the soil table's
-own rate the peaks are still ⟨WET⟩ too low (8 m cells). We do not know the rest. The timing is better: the highest water
-at the Rogers Avenue gauge comes at 5:51 pm in the model and at 5:53 pm in the record, 261.2 ft against 261.1 ft. In
-2016 the model is a foot too high there: 262.0 ft against 261.0 ft.
+own rate the peaks are still 17% to 52% too low (8 m cells). We do not know the rest. The timing is better: the highest
+water at the Rogers Avenue gauge comes at 5:51 pm in the model and at 5:53 pm in the record, 261.2 ft against 261.1 ft.
+In 2016 the model is a foot too high there: 262.0 ft against 261.0 ft.
 
 **At the doors** of ten addresses on Main Street in 2016 the model is 0.5 m off on average, and 0.4 m too deep overall.
 On the lower street it is about 0.7 m too deep. Nine of the ten records are measured from shop floors, the model from

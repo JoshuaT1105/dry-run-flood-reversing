@@ -47,7 +47,7 @@ export function proofChapter(app: App): Chapter {
         h('p', { class: 'small' }, 'Three things were set by looking at 2016: how fast open ground soaks up rain (three times the rate in the soil table), the width of the lower stream, and which buildings count towards the damage. The width was set after one early 2018 run had been seen, so 2018 is not a fully blind test.'),
         pairs(flows(2018), 'm³/s', 'Peak flow in 2018, model and record', 200, [0, 50, 100, 150, 200]),
         h('p', {}, P.verdict2018),
-        h('p', { class: 'small' }, 'The soil setting explains only part of it. With the soil table\'s own rate the model is still ⟨WET⟩ too low. We do not know the rest.'),
+        h('p', { class: 'small' }, 'The soil setting explains only part of it. With the soil table\'s own rate the model is still 17% to 52% too low. We do not know the rest.'),
         h('h3', {}, 'Water at the door, July 2016'),
         pairs(P.depths.map((d) => ({ name: d.place, model: +d.model.toFixed(1), seen: +d.seen.toFixed(1), more: `County record: ${d.note}.` })), 'm', 'Water depth at ten addresses, model and record', 4, [0, 1, 2, 3, 4]),
         h('p', { class: 'small' }, P.verdictDepths),
