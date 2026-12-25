@@ -9,6 +9,9 @@
 A flood map shows where the water ends up. Dry Run asks where extra rain does the most damage. It replays a real flash
 flood on the real ground, then runs the flood model backwards, from the damaged buildings to the hilltops. When it gets back
 to the start of the storm, every patch of land has a price: the damage done by one more bucket of rain landing there.
+In our model of the 2016 storm the costliest rain did not fall on Main Street: almost all of the worst ground is more than a
+mile away, up the valley.
+
 It uses those prices to look for small dry dams that would help, and checks each choice by running the whole storm again.
 
 It is a web page. There is no server of ours, no account and no tracking. Only the Anywhere chapter contacts anyone else:
@@ -88,6 +91,7 @@ node tools/export.ts back 2016 --res 4                         # the backward ru
 node tools/search.ts --budget 20 --minutes 360 --out plan.json # the dam search
 node tools/present.ts --plan plan.json                         # every step of the plan, run again for the app
 node tools/tunnel.ts --plan plan.json                          # the tunnel the county is digging, alone and with the dams
+node tools/stress.ts --plan plan.json                          # smaller storms, a changed model, blocked pipes
 node tools/validate.ts --storm 2016 --res 4 --dump out/v16     # the model against the records
 node tools/validate.ts --storm 2018 --res 4 --dump out/v18
 PLAYWRIGHT=/path/to/playwright node tests/browser/run.mjs > out/gpu.txt

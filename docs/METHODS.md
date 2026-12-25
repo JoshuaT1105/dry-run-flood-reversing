@@ -90,6 +90,11 @@ kept for the tests that need it. Section 5 shows what it does to the errors.
 buckets, and each one it stops makes the next one a little cheaper. So the price is used to decide where to look,
 and every plan is then checked by running the whole storm again.
 
+**What the map shows.** In the 2016 storm the costly rain does not fall beside the damage. Take the tenth of the land where one more
+bucket costs most: ⟨FAR⟩ of it is more than a mile from lower Main Street, though only ⟨ALL⟩ of all the land is. Within 400 m of
+the street a bucket costs about ⟨NEARC⟩ cents on average. Two to three kilometres away it costs about ⟨FARC⟩ cents. Rain near the
+street runs off early, before the streams peak. Rain from the upper valley arrives with the peak.
+
 ## 4. Finding the dams
 
 1. **Where one fits.** At 40 m steps along every stream that drains 15 hectares or more, the program tries dams 3 to 7 m
@@ -132,6 +137,11 @@ are not in any open data we found, so each is a pit 20 m square and 4 m deep in 
 model. The two share the 98 m³ a second by the land that drains to each. The water is not added to the Patapsco River. In the
 2016 storm this cuts the damage from $25.2 million to $15.3 million. An earlier try that let each pit take 98 m³ a second gave
 $13.4 million, which was too kind to the tunnel.
+
+**Smaller storms and a changed model.** `tools/stress.ts` runs the finished plan on 2016 rain scaled down to 2, 3, 4 and 5 inches at the
+town's gauge. It also runs the plan and the best simple rule with 20% rougher ground, with ground that soaks up half as much, and
+with 20% more rain, to see whether the plan only wins under the exact settings it was found with. Last, it blocks every pipe.
+⟨STRESS⟩ The model was never checked on storms this small. It has no storm drains, so it may count too much damage in them.
 
 **Car parks.** The backward run also gives the price of letting the ground soak up more water. The app takes the car park
 cells where that is worth most, up to a million dollars at $202 per m², and runs the storm again. A real gravel bed would
@@ -191,11 +201,13 @@ is just outside.
 
 **In 2018 the model carries too little water on every branch:** 27% low on the Hudson, 57% on the Tiber and 46% on New Cut. One
 likely reason is the tuning itself. The ground was made to soak up three times the rate in the soil table to match a July
-storm, and the same setting was kept for the May storm. The timing is better: the highest water at the Rogers Avenue gauge
+storm, and the same setting was kept for the May storm. It is not the whole reason: with the soil table's own rate the peaks are still
+⟨WET⟩ too low (8 m cells). We do not know the rest. The timing is better: the highest water at the Rogers Avenue gauge
 comes at 5:51 pm in the model and at 5:53 pm in the record, 261.2 ft against 261.1 ft. In 2016 the model is a foot too high there: 262.0 ft
 against 261.0 ft.
 
-**At the doors** of ten addresses on Main Street in 2016 the model is 0.5 m off on average, and 0.4 m too deep overall. Nine of
+**At the doors** of ten addresses on Main Street in 2016 the model is 0.5 m off on average, and 0.4 m too deep overall. On the lower
+street it is about 0.7 m too deep. Nine of
 the ten records are measured from shop floors, the model from the street outside. The worst is 8095 Main Street: 2.7 m in the
 model, about 1.5 m in the record.
 

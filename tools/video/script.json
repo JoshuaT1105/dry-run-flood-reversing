@@ -17,11 +17,11 @@
     { "shot": "proof1", "to": 11, "lines": [
       { "id": "proof1", "at": 0.5, "say": "Is the price map right? We ran the whole storm sixty two more times, with more and with less rain on each part of the valley. The map was BLOCKS percent off.", "show": "Is the price map right? We ran the whole storm 62 more times, with more and with less rain| on each part of the valley. The map was BLOCKS% off." }
     ] },
-    { "shot": "budget", "to": 25, "lines": [
+    { "shot": "budget", "to": 24, "lines": [
       { "id": "budget1", "at": 0.4, "say": "Those prices show where to look for dry dams: banks of earth that hold a storm back and let it out slowly.", "show": "Those prices show where to look for dry dams:| banks of earth that hold a storm back and let it out slowly." },
-      { "id": "budget2", "at": 7.2, "say": "Dry Run builds each promising dam in the model and runs the whole storm again.", "show": "Dry Run builds each promising dam in the model| and runs the whole storm again." },
-      { "id": "budget3", "at": 12.4, "say": "RESULTLINE", "show": "RESULTLINE" },
-      { "id": "budget4", "at": 20.0, "say": "The tunnel the county is digging does far more, and costs far more." }
+      { "id": "budget2", "at": 6.8, "say": "Dry Run builds each promising dam in the model and runs the whole storm again.", "show": "Dry Run builds each promising dam in the model| and runs the whole storm again." },
+      { "id": "budget3", "at": 11.8, "say": "RESULTLINE", "show": "RESULTLINE" },
+      { "id": "budget4", "at": 19.2, "say": "The tunnel the county is digging does far more, and costs far more." }
     ] },
     { "shot": "dam", "to": 6, "lines": [
       { "id": "dam1", "at": 0.5, "say": "In the storm, the valley behind each dam fills up, and a pipe lets it out slowly.", "show": "In the storm, the valley behind each dam fills up,| and a pipe lets it out slowly." }

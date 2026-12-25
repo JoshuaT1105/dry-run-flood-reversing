@@ -83,6 +83,7 @@ export const shots = {
       for (let i = 0; i < 200 && !(await t.run(() => !!dryrun.bucket)); i++) await t.settle(2);
       await fly({ x: 1950, y: 3250, dist: 7600, yaw: 292, pitch: 41 }, 0)(t);
       await t.run(() => { const s = document.querySelector('#budget'); s.value = 0; s.dispatchEvent(new Event('input')); });
+      await scroll(118, 0.01)(t); // the damage has to be in the picture
       await t.settle(10);
     },
     at: [
@@ -93,9 +94,9 @@ export const shots = {
         s.value = +s.max * u * u * (3 - 2 * u);
         s.dispatchEvent(new Event('input'));
       }, (i + 1) / 135)]),
-      [12.2, heading('Would a simpler rule', 1.8)],
-      [12.2, fly({ x: 1950, y: 3250, dist: 7400, yaw: 296, pitch: 42 }, 12)],
-      [19.4, heading('And the tunnel', 1.6)],
+      [11.8, heading('Would a simpler rule', 1.6)],
+      [11.8, fly({ x: 1950, y: 3250, dist: 7400, yaw: 296, pitch: 42 }, 12)],
+      [18.6, heading('And the tunnel', 1.6)],
     ],
   },
   /** A dam doing its work. */
