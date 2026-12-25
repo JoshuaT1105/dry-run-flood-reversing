@@ -58,8 +58,10 @@ m of water at shops that recorded 0.15 to 0.6 m. Still, the 2018 test is not per
 
 **Other towns.** The Anywhere chapter builds the same model on a 5.12 km square of 10 m cells, from open terrain tiles
 and Overture Maps. Streams are cut through banks up to 9 m high that block them. The ground soaks up water at the soil
-table's own rate, not three times it as in Ellicott City, and the rain is the same everywhere. Nothing there has been
-checked against a real flood.
+table's own rate, not three times it as in Ellicott City, and the rain is the same everywhere. Where the map gives no height
+for a building it is taken as 3.2 m for each floor, or as 6 m (8 m above 900 m² of ground) if the floors are not known
+either. The height sets how many floors of a home are counted in the damage. Nothing there has been checked against a
+real flood.
 
 ## 3. The backward run
 
@@ -281,3 +283,28 @@ the street outside. The worst is 8095 Main Street: 2.7 m in the model, about 1.5
 
 The dollars come from building size and standard depth curves, not from claims. They are good for comparing plans, not
 for pricing one shop.
+
+## 8. What is measured in the 3D view, and what is only drawn
+
+The view is there to be looked at. No number in the app is read from it.
+
+**From data or from the model:** the shape of the ground, the outline of every building and, in Ellicott City, its
+height, where the streets run and their classes, the kind of land cover, where the lidar found tall plants, the depth
+and extent of the water, how much of its value each building loses, the price of each patch, and when it rains. In the
+price map the shade of pink is the price. Slopes shade it a little, so read the price itself by pointing at the ground.
+
+**Only drawn:**
+
+- Heights are stretched so that they can be seen: the ground 1.5 times, the buildings 1.35 times.
+- The outline does not say what a roof looks like. Its shape is a guess from the size and use of the building. So are the
+  windows, the chimneys and the colours.
+- The width of a street is assumed from its class. Kerbs and painted lines are decoration.
+- Buildings that would hang over the edge of the model are left out of the view. The flood model still has them.
+- The rain is the average over the valley at that minute, the same everywhere and no heavier above 100 mm an hour. The
+  timeline gives the true average. No rain is drawn over the price map or when the whole model is in view.
+- A tree stands where the canopy is highest, and smaller ones around it until the canopy is covered. Trees are drawn at
+  about half their height on the scale of the ground, and left out along the path of the 2016 flood, or they would hide
+  the water. The price map is shown without trees. In other towns there is no measured canopy, so trees are scattered over the woods on the map.
+- Ripples and foam show roughly how fast the water runs, from its depth and slope by Manning's rule. The model does not
+  use them.
+- The sun always stands in the same place, and clouds and their shadows are decoration.

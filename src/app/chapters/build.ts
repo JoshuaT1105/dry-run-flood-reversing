@@ -4,7 +4,7 @@ import { h } from '../ui/dom.ts';
 import { address, hashOf, type Plan, planIn } from '../link.ts';
 import { inEllicott } from '../mapfile.ts';
 import { bench, type BenchPlace } from './bench.ts';
-import { DYE } from './rewind.ts';
+import { DYE, dyeLegend } from './rewind.ts';
 
 /** Kept between visits to the chapter. */
 const kept: Pick<BenchPlace, 'dams' | 'bare'> = { dams: [], bare: new Map() };
@@ -47,7 +47,7 @@ export function buildChapter(app: App): Chapter {
     return h('label', {}, i, name);
   };
 
-  // Until the first run, the recorded price map of the 2016 storm shows where to look, faint enough to see the streams.
+  // Until the first run, the recorded price map of the 2016 storm shows where to look.
   let alive = true, fresh = true;
   const guide = () => {
     if (!fresh) return;
@@ -57,11 +57,11 @@ export function buildChapter(app: App): Chapter {
     void app.loadBucket().then((m) => {
       if (!alive || !fresh || hint.hidden) return;
       stage.setStain(m.grid, m.map, m.map, -10, -10, 0);
-      stage.showStain(0.6, DYE.lo, DYE.hi);
+      stage.showStain(1, DYE.lo, DYE.hi);
       app.bucket = m;
     }, () => { hint.hidden = true; });
   };
-  const hint = h('p', {}, 'Dark ground is where rain costs most. Try a dam on the stream below it.');
+  const hint = h('div', {}, h('p', {}, 'Dark ground is where rain costs most. Try a dam on the stream below it.'), dyeLegend());
 
   const b = bench(app, {
     dams1st: true, began: () => { fresh = false; hint.hidden = true; },
@@ -71,6 +71,7 @@ export function buildChapter(app: App): Chapter {
     street: { name: 'Lower Main Street', x: 3228, y: 3290 },
     storm: () => ({
       key: `${storm} ${scale.toFixed(2)}`, run: storm, scale, minutes: storm === '2016' ? 145 : 200, start: app.town.file.storms.storms[storm].start_minute,
+      rain: app.meanRain(storm).map((v) => v * scale),
     }),
     streams: () => {
       // Streams running but still in their beds.

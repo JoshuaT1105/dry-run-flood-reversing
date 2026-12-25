@@ -19,6 +19,7 @@ python 08_check.py           # checks; exits non-zero if one fails
 python 09_radar.py           # both storms from the Sterling weather radar
 python 10_storms.py          # radar pattern scaled to the rain gauge, for the model
 python 11_bake.py            # the ground picture and the shapes the app shows
+python 12_trees.py           # trees and streets for the 3D view (reads plans.json and peak-plan-0.gzb in public/data)
 python 90_anytown_probe.py   # decodes one tile of each any-town source
 ```
 

@@ -67,7 +67,7 @@ Firefox or Safari). `npm run build` writes a site of plain files to `dist/` that
 
 | Chapter | What happens |
 |---|---|
-| Flood | The 2016 storm, replayed in 3D, minute by minute |
+| Flood | The 2016 storm, replayed in 3D, minute by minute, with the rain that fell and the water it left |
 | Rewind | The backward run, and the map of what each bucket of rain costs |
 | Catch | Dams for a budget you set, against simpler ways of spending the same money, and against the 2018 storm |
 | Build | Place your own dams or start from Dry Run's plan, change the storm, run the model yourself, then send the result as a link or save the dams as a map file (GeoJSON) |
@@ -138,7 +138,7 @@ node tools/livecheck.ts out/live.json 25 65                    # the live model 
 ## Licence and credits
 
 The code is under the MIT licence. The map files made from OpenStreetMap and Overture Maps (`buildings.json`,
-`town.json` and `sim-*.gzb` in `public/data`) are under the [Open Database
+`roads.json`, `town.json` and `sim-*.gzb` in `public/data`) are under the [Open Database
 License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 © OpenStreetMap contributors, Overture Maps Foundation. Elevation and lidar courtesy of the U.S. Geological Survey. ©

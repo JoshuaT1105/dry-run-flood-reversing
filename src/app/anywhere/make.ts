@@ -7,7 +7,8 @@ import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 import { drainage } from '../../town/drainage.ts';
 import type { Building, Layers } from '../../town/scene.ts';
-import { paint } from './paint.ts';
+import type { Road } from '../view/roads.ts';
+import { paint, woods } from './paint.ts';
 import type { FromMaker, ToMaker } from './protocol.ts';
 
 /** Side of the square, cells and metres. */
@@ -197,17 +198,16 @@ async function make(m: ToMaker): Promise<void> {
 
   const surface = new Uint8Array(m2).fill(6);
   for (const s of L.land_cover) { const v = COVER[String(s.props.subtype ?? s.props.class)]; if (v && s.type === 3) cellsIn(s.rings, (k) => { surface[k] = v; }); }
-  const wood = new Uint8Array(m2);
   for (const s of L.land) if (s.type === 3 && ['wood', 'forest'].includes(String(s.props.class))) cellsIn(s.rings, (k) => { surface[k] = 8; });
-  surface.forEach((v, k) => { wood[k] = v === 8 ? 1 : 0; });
+  const cover = surface.slice(); // before streets, roofs and water are set into it
 
   // Roads stay open: at 10 m a lane between two rows of houses would otherwise close.
-  const road = new Uint8Array(m2), lines: { line: [number, number][]; wide: number }[] = [];
+  const road = new Uint8Array(m2), lines: Road[] = [];
   for (const s of T.segment) {
     const c = String(s.props.class);
     if (s.type !== 2 || !ROADS.has(c)) continue;
     const wide = c === 'motorway' || c === 'trunk' ? 14 : c === 'primary' || c === 'secondary' ? 10 : 6.5;
-    for (const l of s.rings) { lines.push({ line: l, wide }); cellsOn(l, (k) => { road[k] = 1; }); }
+    for (const l of s.rings) { lines.push({ line: l, wide, painted: wide > 9 || c === 'tertiary' }); cellsOn(l, (k) => { road[k] = 1; }); }
   }
 
   // Buildings: one entry each; those cut by a tile edge keep their larger piece.
@@ -262,10 +262,10 @@ async function make(m: ToMaker): Promise<void> {
 
   const last = step('Painting the model');
   last(0.06);
-  const picture = await paint(natural, buildings, lines, wood, lake, sea, water, (n) => last(n * 0.24));
+  const trees = woods(cover, road, building, water), picture = await paint(natural, buildings, cover, lake, sea, water, (n) => last(n * 0.24));
   const n = buildings.length;
   // Buffers are copied, not moved: the model thread needs them too.
-  post({ kind: 'made', layers, buildings, picture, places: n }, [picture]);
+  post({ kind: 'made', layers, buildings, picture, roads: lines, trees, places: n }, [picture]);
 }
 
 self.onmessage = (e: MessageEvent<ToMaker>) => {

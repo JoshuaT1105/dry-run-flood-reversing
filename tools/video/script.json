@@ -1,5 +1,5 @@
 {
-  "rate": 30,
+  "rate": 60,
   "parts": [
     { "shot": "open", "to": 7, "lines": [
       { "id": "open1", "at": 0.3, "say": "This is a flood, running backwards. It finds where one more bucket of rain does the most damage.", "show": "This is a flood, running backwards.| It finds where one more bucket of rain does the most damage." }

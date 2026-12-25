@@ -1,11 +1,11 @@
-"""Step 11. Paints and lights the town as a plaster model, once, so the app only has to show it.
+"""Step 11. Paints the ground of the town as a landscape model, once, so the app only has to light it.
 
 Writes to out/web/:
   base.webp    the whole watershed, 2 m per pixel
   detail.webp  Main Street, 0.5 m per pixel
   shape.json   the edge of the model (a smooth outline of the watershed) and both picture frames
-Light is worked out from the ground and the measured heights of buildings and trees: sky light from
-the open sky each point sees, sunlight with soft shadows."""
+The colours come from the measured land cover and tree canopy, darkened where little open sky is seen. Sun and shadows
+are worked out in the app, which also draws the streets, buildings and trees."""
 import gzip
 import json
 import math
@@ -19,8 +19,11 @@ from common import OUT
 
 W, H = 4096, 6144
 SUN_AZ, SUN_EL = math.radians(205), math.radians(42)
-PLASTER, WOODS = (0.840, 0.853, 0.840), (0.690, 0.742, 0.712)
-ROAD, PARKING, STREAM = (0.700, 0.725, 0.728), (0.775, 0.795, 0.793), (0.560, 0.640, 0.645)
+# land cover number: colour of the model ground
+PAINT = {1: (0.45, 0.53, 0.51), 4: (0.505, 0.515, 0.505), 5: (0.555, 0.580, 0.480), 6: (0.570, 0.640, 0.465), 7: (0.670, 0.690, 0.510),
+         8: (0.460, 0.510, 0.385), 9: (0.540, 0.600, 0.445), 10: (0.690, 0.665, 0.590), 11: (0.490, 0.565, 0.465),
+         12: (0.600, 0.590, 0.565), 13: (0.545, 0.555, 0.490)}
+LAWN, FLOOR = (0.590, 0.650, 0.490), (0.460, 0.500, 0.375)
 
 
 def layer(res, name, dtype, scale=1.0, offset=0.0):
@@ -30,10 +33,10 @@ def layer(res, name, dtype, scale=1.0, offset=0.0):
 
 
 @nb.njit(parallel=True, fastmath=True, cache=True)
-def light(z, px, saz, sel, ndir, reach):
-    """Share of the sky seen from each pixel, and share of a soft sun."""
+def sky_seen(z, px, ndir, reach):
+    """Share of the sky seen from each pixel."""
     h, w = z.shape
-    sky, sun = np.empty((h, w), np.float32), np.empty((h, w), np.float32)
+    sky = np.empty((h, w), np.float32)
     steps = [1.0]
     while steps[-1] * px < reach:
         steps.append(steps[-1] * 1.35 + 0.4)
@@ -54,23 +57,7 @@ def light(z, px, saz, sel, ndir, reach):
                         top = t
                 s += 1 - top / math.sqrt(1 + top * top)
             sky[r, c] = s / ndir
-            hit = 0.0
-            for j in range(9):
-                a = saz + (j % 3 - 1) * 0.045
-                te = math.tan(sel + (j // 3 - 1) * 0.045)
-                dx, dy, clear = math.sin(a), -math.cos(a), 1.0
-                k = 1.0
-                while k * px < 260:
-                    rr, cc = int(r + dy * k + 0.5), int(c + dx * k + 0.5)
-                    if rr < 0 or cc < 0 or rr >= h or cc >= w:
-                        break
-                    if z[rr, cc] - z0 > te * k * px:
-                        clear = 0.0
-                        break
-                    k += 1.0 if k * px < 40 else 2.0
-                hit += clear
-            sun[r, c] = hit / 9
-    return sky, sun
+    return sky
 
 
 def outline(mask, px):
@@ -113,48 +100,42 @@ def paint(name, x0, y0, x1, y1, px, quality):
         d.polygon([(x / ss, y / ss) for x, y in at(b["ring"])], fill=float(b["z"] + b["h"]))
     top = np.asarray(top)
     roof = mask(lambda d: [d.polygon(at(b["ring"]), fill=255) for b in standing])
-    width = json.loads((OUT / "manifest.json").read_text())["assumed_road_widths_m"]
-    wide = lambda r: (width.get(r["c"]) or width.get("residential") or 6) if isinstance(width.get(r["c"], 6), (int, float)) else 6
-    roads = json.loads((OUT / "roads.json").read_text())["roads"]
-    road = mask(lambda d: [d.line(at(r["p"]), fill=255, width=max(1, int(wide(r) / px * ss)), joint="curve")
-                           for r in roads if r["c"] not in ("rail", "footway", "path", "steps", "track", "cycleway", "bridleway")])
-    rail = mask(lambda d: [d.line(at(r["p"]), fill=255, width=max(1, int(3 / px * ss)), joint="curve") for r in roads if r["c"] == "rail"])
     surface = cut(layer(2, "surface", "u1"), 0)
-    lot = ndi.gaussian_filter((surface == 4).astype(np.float32), 0.6 * k)
-    creek = ndi.gaussian_filter(np.isin(surface, (12, 13)).astype(np.float32), 0.5 * k)
-
-    solid = np.where(top > 0, np.maximum(top, z), z)
-    felt = solid + np.where(top > 0, 0, 0.09 * trees)  # woods as low sponge, so the ground stays readable
-    sky, sun = light(felt.astype(np.float32), px, SUN_AZ, SUN_EL, 16, 160.0)
-    gy, gx = np.gradient(ndi.gaussian_filter(felt, 0.5 * k), px)
-    nx, ny, nz = -gx * 1.25, gy * 1.25, 1.0
-    ln = np.sqrt(nx ** 2 + ny ** 2 + nz ** 2)
-    lx, ly, lz = math.sin(SUN_AZ) * math.cos(SUN_EL), math.cos(SUN_AZ) * math.cos(SUN_EL), math.sin(SUN_EL)
-    lam = np.clip((nx * lx + ny * ly + nz * lz) / ln, 0, 1) / lz
-    lam = np.where(top > 0, 1.0, lam)
-
+    # Colour of the nearest land cover that is not a roof or a street; those are drawn by the app.
+    drawn = np.isin(surface, (0, 2, 3))
+    surface = surface[tuple(ndi.distance_transform_edt(drawn, return_distances=False, return_indices=True))]
     col = np.empty((rows, cols, 3), np.float32)
-    col[:] = PLASTER
+    col[:] = LAWN
+    weight = np.full((rows, cols), 1e-3, np.float32)
+    col *= weight[..., None]
+    for k_, c in PAINT.items():
+        m = ndi.gaussian_filter((surface == k_).astype(np.float32), (0.45 if k_ in (4, 12) else 1.1) * k)
+        col += m[..., None] * np.array(c, np.float32)
+        weight += m
+    col /= weight[..., None]
+    paved = ndi.gaussian_filter(np.isin(surface, (4, 12)).astype(np.float32), 0.5 * k)
 
     def over(m, c):
         col[:] = col * (1 - m[..., None]) + np.array(c, np.float32) * m[..., None]
 
-    over(np.clip(trees / 6, 0, 1) * (1 - np.clip(road, 0, 1)), WOODS)
-    # cut edges of the 2 m layers the model is built from; every fifth one is stronger
-    zs = ndi.gaussian_filter(z, 1.2 * k)
-    slope = np.maximum(np.hypot(*np.gradient(zs, px)), 1e-3)
-    for step, dark, w in ((2, 0.075, 0.55), (10, 0.13, 0.9)):
-        away = np.abs((zs / step + 0.5) % 1 - 0.5) * step / slope  # metres to the layer edge
-        fade = np.clip((step / slope - 5 * px) / (6 * px), 0, 1)
-        col *= (1 - dark * np.clip(1.4 - away / (w * max(px, 1.0)), 0, 1) * fade)[..., None]
-    over(np.clip(lot, 0, 1), PARKING)
-    over(rail * 0.7, ROAD)
-    over(road, ROAD)
-    over(np.clip(creek, 0, 1), STREAM)
+    over(np.clip(trees / 9, 0, 0.92) * (1 - np.clip(paved, 0, 1)), FLOOR)
+    # Patchy lawns and leaf litter: two sizes of soft noise, brighter and duller, warmer and cooler.
+    rng = np.random.default_rng(11)
+    for size, amount in ((9, 0.035), (2.2, 0.026), (0.8, 0.018)):
+        n = ndi.gaussian_filter(rng.standard_normal((rows, cols)).astype(np.float32), size / px)
+        n = np.clip(n / n.std(), -2.5, 2.5) * amount * (1 - 0.7 * paved)
+        col *= (1 + n)[..., None]
+        col[..., 0] *= 1 + 0.5 * n
+        col[..., 2] *= 1 - 0.7 * n
+    # Steep banks show bare earth.
+    zs = ndi.gaussian_filter(z, 1.0 * k)
+    slope = np.hypot(*np.gradient(zs, px))
+    over(np.clip((slope - 0.55) / 0.5, 0, 0.6) * (1 - np.clip(paved, 0, 1)), (0.510, 0.475, 0.395))
 
-    warm, cool = np.array([1.03, 1.0, 0.955]), np.array([0.93, 0.985, 1.045])
-    lit = (0.46 * lam * sun)[..., None] * warm + (0.55 * sky ** 1.15)[..., None] * cool
-    img = np.clip(col * lit, 0, 1.0)
+    solid = np.where(top > 0, np.maximum(top, z), z)
+    felt = solid + np.where(top > 0, 0, 0.12 * trees)  # trees stand about half as tall in the app
+    sky = sky_seen(felt.astype(np.float32), px, 16, 120.0)
+    img = np.clip(col * (0.44 + 0.60 * sky ** 1.1)[..., None], 0, 1)
     # Under a building the picture carries on with the ground beside it, so no light or dark rim shows along the walls.
     img = img[tuple(ndi.distance_transform_edt((roof > 0.01) | (top > 0), return_distances=False, return_indices=True))]
     img = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -174,7 +155,7 @@ def main():
     x0, x1 = math.floor(edge[:, 0].min() / 64) * 64, math.ceil(edge[:, 0].max() / 64) * 64
     y0, y1 = math.floor(edge[:, 1].min() / 64) * 64, math.ceil(edge[:, 1].max() / 64) * 64
     x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
-    frames = [paint("base", x0, y0, x1, y1, 2, 82), paint("detail", 2560, 2944, 3584, 3712, 0.5, 80)]
+    frames = [paint("base", x0, y0, x1, y1, 2, 84), paint("detail", 2560, 2944, 3584, 3712, 0.5, 82)]
     (OUT / "web" / "shape.json").write_text(json.dumps(
         {"edge": np.round(edge * 10).astype(int).ravel().tolist(), "base": frames[0], "detail": frames[1],
          "sun": [math.sin(SUN_AZ) * math.cos(SUN_EL), math.cos(SUN_AZ) * math.cos(SUN_EL), math.sin(SUN_EL)]}))

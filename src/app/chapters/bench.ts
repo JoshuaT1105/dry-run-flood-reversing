@@ -10,7 +10,7 @@ import type { Stage } from '../view/stage.ts';
 import type { View } from '../view/rig.ts';
 import { DYE, dyeLegend } from './rewind.ts';
 
-export interface BenchStorm { key: string; run: string | StormRecord; scale: number; minutes: number; start: number | null }
+export interface BenchStorm { key: string; run: string | StormRecord; scale: number; minutes: number; start: number | null; /** mm/h for each minute, for the drawing */ rain: number[] }
 
 export interface BenchPlace {
   stage: Stage;
@@ -106,7 +106,7 @@ export function bench(app: App, P: BenchPlace): Bench {
 
   /** The dams cannot change while a storm runs. */
   const fix = (on: boolean) => { suggest.disabled = plan.disabled = on; for (const b of list.querySelectorAll('button')) b.disabled = on; };
-  const stop = () => { live.stop(); cancel(); busy = false; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; fix(false); app.sharpen(); };
+  const stop = () => { live.stop(); cancel(); busy = false; app.liveRain = 0; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; fix(false); app.sharpen(); };
   /** The visitor pressed Stop. */
   const halt = () => {
     stop();
@@ -135,12 +135,14 @@ export function bench(app: App, P: BenchPlace): Bench {
         last = f.depth;
         n++;
         bar.style.width = `${100 * f.share}%`;
+        app.liveRain = S.rain[Math.floor(f.minute)] ?? 0;
         // Outside the status line, so that screen readers are not told ten times a second.
         when.hidden = false;
         halted = `Stopped at ${S.start === null ? `minute ${Math.round(f.minute)}` : clock(S.start + f.minute)}.`;
         when.textContent = S.start === null ? `Minute ${Math.round(f.minute)} of ${S.minutes}` : `${clock(S.start + f.minute)} in the storm`;
       },
       done: (m) => {
+        app.liveRain = 0;
         stage.forget();
         stage.setWater(g, m.peak, m.peak, 5000, 5000, 0);
         app.showShares(m.share);
@@ -314,6 +316,8 @@ export function bench(app: App, P: BenchPlace): Bench {
       alive = false;
       cancel();
       live.stop();
+      app.liveRain = 0;
+      app.onPick = app.onPoint = null;
       app.placing(false);
       stage.setDams([]);
       ghost(null);

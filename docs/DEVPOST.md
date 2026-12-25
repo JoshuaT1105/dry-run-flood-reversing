@@ -111,6 +111,9 @@ report](https://github.com/JoshuaT1105/hackathon-project-completion/blob/main/do
   and Anywhere run it live, Build on 8 m cells, which are good for exploring but not for choosing dams. The other
   chapters play runs made beforehand with the C version on finer 4 m cells. We had no graphics card to test with: the
   browser drew in software on our computer, so a run in Build took about five minutes. A real card should be faster.
+- **The 3D view** is drawn from the same data: lidar ground, measured building heights, trees where the lidar found them
+  and the rain of each minute. Roof shapes and windows are guesses, and some trees are left out so that the water can be
+  seen.
 - **It is written three times**: in plain double precision to be read, in WebGL 2 for browsers and in C for long
   searches. Tests hold the three together.
 - **The dam search** starts from 572 dams that would fit. One backward run estimates how much damage each would avoid,

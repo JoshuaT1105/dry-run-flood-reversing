@@ -38,9 +38,9 @@ machine the project was built on. Extracts were cross-checked against a second s
 
 | Data | Used for | Source and licence |
 |---|---|---|
-| 1 m bare-earth elevation and lidar points, surveyed December 2018 | ground, roof heights, stream bed | U.S. Geological Survey 3D Elevation Program, public domain. "Elevation and lidar courtesy of the U.S. Geological Survey" |
-| Buildings, roads, streams, addresses, release 2026-12-16 | walls, roads, culverts | [Overture Maps Foundation](https://overturemaps.org) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Some footprints in it come from Microsoft ML Buildings (ODbL) and Esri Community Maps (CC BY 4.0). Files made from them (`buildings.json`, `sim-*.gzb`, `town.json`) are shared under the ODbL too |
-| Land cover, 10 m | how fast rain soaks in, roughness | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0 |
+| 1 m bare-earth elevation and lidar points, surveyed December 2018 | ground, roof heights, stream bed, trees in the 3D view | U.S. Geological Survey 3D Elevation Program, public domain. "Elevation and lidar courtesy of the U.S. Geological Survey" |
+| Buildings, roads, streams, addresses, release 2026-12-16 | walls, roads, culverts, streets in the 3D view | [Overture Maps Foundation](https://overturemaps.org) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Some footprints in it come from Microsoft ML Buildings (ODbL) and Esri Community Maps (CC BY 4.0). Files made from them (`buildings.json`, `roads.json`, `sim-*.gzb`, `town.json`) are shared under the ODbL too |
+| Land cover, 10 m | how fast rain soaks in, roughness, colours of the ground in the 3D view | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0 |
 | Weather radar KLWX, Level II | where and when the rain fell | NOAA NEXRAD on AWS, public domain |
 | Town names for the search box | any-town mode | [GeoNames](https://www.geonames.org), CC BY 4.0, by way of the `all-the-cities` package |
 | Terrain tiles, worldwide | any-town mode | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/): Mapzen, with 3DEP, SRTM, GMTED2010, ETOPO1 and national sources. [Full list of credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |

@@ -27,6 +27,11 @@ const until = async (t, f, a) => {
   for (let i = 0; i < 20000 && !(await t.run(f, a)); i++) { if (i % 20 === 19) await t.tick(); await new Promise((r) => setTimeout(r, 120)); }
 };
 
+/** Keeps the landscape in storm light for the first seconds, although the price map is on. Then it turns to paper. */
+const storm = (secs, turn = 1.3) => async (t, s) => {
+  if (s < secs + turn) await t.run((u) => { const g = dryrun.stage, e = u * u * (3 - 2 * u); g.stainMix[1] = 0.5 * e; g.tall = 1 - e; if (!u) { g.cloud = 0.7; g.shower = 0.3; } }, Math.max(0, (s - secs) / turn));
+};
+
 /** Opens Rewind and holds it at the start of the backward film. */
 const backwards = async (t) => {
   await t.run(async () => { dryrun.touched = true; await dryrun.go('rewind'); dryrun.touched = true; });
@@ -43,9 +48,11 @@ export const shots = {
       await backwards(t);
       await t.wide();
       await t.run(() => { dryrun.timeline.root.style.visibility = 'hidden'; dryrun.player.seek(114); });
-      await fly({ x: 2900, y: 3280, dist: 1700, yaw: 290, pitch: 30 }, 0)(t);
+      await fly({ x: 3060, y: 3300, dist: 1050, yaw: 276, pitch: 25 }, 0)(t);
       await t.settle(6);
+      await storm(1.7)(t, 0);
     },
+    each: storm(1.7),
     at: [[0, ({ run }) => run(() => dryrun.playing(-13))], [0.2, fly({ x: 2000, y: 3300, dist: 6600, yaw: 298, pitch: 40 }, 7.7)]],
   },
   /** Main Street, 30 July 2016. */
@@ -56,27 +63,37 @@ export const shots = {
       await loaded(t, 'flood-2016.film');
       await t.wide();
       await t.run(() => dryrun.player.seek(69));
-      await fly({ x: 3130, y: 3300, dist: 1250, yaw: 262, pitch: 24 }, 0)(t);
+      await fly({ x: 3090, y: 3310, dist: 1200, yaw: 256, pitch: 23 }, 0)(t);
+      await t.run(() => {
+        const key = document.createElement('div'), box = document.createElement('span');
+        key.id = 'key';
+        Object.assign(key.style, { position: 'fixed', left: '24px', top: '20px', zIndex: 60, display: 'flex', gap: '10px', alignItems: 'center', padding: '10px 16px', background: '#eef2f0', color: '#14252b', borderRadius: '8px', fontSize: '15px', fontWeight: 500, opacity: 0, transition: 'opacity .6s' });
+        Object.assign(box.style, { width: '16px', height: '16px', borderRadius: '3px', background: '#c2185b' });
+        key.append(box, 'Damaged buildings. The darker, the more of their value is lost');
+        document.body.append(key);
+      });
       await t.settle(10);
     },
-    at: [[0, ({ run }) => run(() => dryrun.playing(2.4))], [0, fly({ x: 3110, y: 3300, dist: 690, yaw: 292, pitch: 26 }, 17.5)]],
+    at: [[0, ({ run }) => run(() => dryrun.playing(2.4))], [2.5, ({ run }) => run(() => { document.querySelector('#key').style.opacity = 1; })], [0, fly({ x: 3190, y: 3300, dist: 430, yaw: 294, pitch: 21 }, 17.5)]],
   },
   /** The dye climbs the streams, then the priced map. */
   rewind: {
     secs: 34,
     setup: async (t) => {
       await loaded(t, 'flood-2016.film', 'back-2016.film', 'wave-2016.film');
-      await fly({ x: 3110, y: 3300, dist: 690, yaw: 292, pitch: 26 }, 0)(t);
       await backwards(t);
+      await fly({ x: 3190, y: 3300, dist: 430, yaw: 294, pitch: 21 }, 0)(t); // after the chapter's own flight
       await t.wide(true);
       await t.run(() => dryrun.player.seek(118));
       // The voice gives averages over larger areas than the two labels do.
-      await t.run(() => { const s = document.createElement('style'); s.textContent = '.labels .tag { visibility: hidden; }'; document.head.append(s); });
+      await t.run(() => { document.styleSheets[0].insertRule('.labels .tag { visibility: hidden; }'); });
       await t.settle(6);
+      await storm(0.5)(t, 0);
     },
+    each: storm(0.5),
     at: [
       [0.4, ({ run }) => run(() => dryrun.playing(-6.4))],
-      [3.8, fly({ x: 2350, y: 3260, dist: 3600, yaw: 288, pitch: 34 }, 7)],
+      [2.6, fly({ x: 2350, y: 3260, dist: 3600, yaw: 288, pitch: 34 }, 8.2)],
       [10.5, fly({ x: 1950, y: 3250, dist: 7000, yaw: 296, pitch: 42 }, 9)],
       [14.5, ({ run }) => run(() => { document.querySelector('#scale').style.opacity = 1; })],
       [23.5, fly({ x: 1950, y: 3250, dist: 6700, yaw: 304, pitch: 40 }, 10)],
@@ -118,13 +135,13 @@ export const shots = {
       await t.run(() => {
         // Look upstream at the biggest dam of the plan.
         const p = dryrun.plans.ponds.slice(0, dryrun.plans.best).reduce((a, b) => (b.volume > a.volume ? b : a));
-        void dryrun.stage.rig.fly({ x: p.x, y: p.y, dist: 620, yaw: 250, pitch: 24 }, 0);
+        void dryrun.stage.rig.fly({ x: p.x, y: p.y, dist: 430, yaw: 236, pitch: 20 }, 0);
         window.__dam = p;
       });
       await t.wide();
       await t.settle(8);
     },
-    at: [[0, ({ run }) => run(() => { dryrun.playing(4.6); void dryrun.stage.rig.fly({ x: window.__dam.x, y: window.__dam.y, dist: 520, yaw: 285, pitch: 27 }, 9); })]],
+    at: [[0, ({ run }) => run(() => { dryrun.playing(4.6); void dryrun.stage.rig.fly({ x: window.__dam.x, y: window.__dam.y, dist: 330, yaw: 282, pitch: 23 }, 9); })]],
   },
   /** A visitor sets one dam and runs the real model. One picture is kept for each picture the model sends. */
   build: {

@@ -128,7 +128,7 @@ const LABELS: { text: string; x: number; y: number; lift: number; water?: boolea
   { text: 'Hudson Branch', x: 1500, y: 3560, lift: 20, water: true },
   { text: 'Tiber Branch', x: 2100, y: 3085, lift: 20, water: true },
   { text: 'New Cut Branch', x: 2960, y: 2300, lift: 20, water: true },
-  { text: 'US 29', x: 1010, y: 3300, lift: 20 },
+  { text: 'US 29', x: 1222, y: 3000, lift: 12 },
 ];
 
 export class App {
@@ -280,7 +280,7 @@ export class App {
   /** Canvas pixels for each pixel of the page. A slow computer gets fewer, so that the films stay films. */
   private sharp = Infinity;
   /** what it was before the live model, which shares the graphics card, slowed the picture down */
-  private sharpBefore: number | null = null;
+  private sharpBefore: { sharp: number; fine: number; stage: Stage } | null = null;
   /** Keeps every pixel however slow it gets, for taking pictures. */
   steady = false;
   /** how often the full picture has been tried again */
@@ -294,15 +294,17 @@ export class App {
   /** The live model has stopped: back to the picture as it was before. */
   sharpen(): void {
     if (this.sharpBefore === null) return;
-    this.sharp = this.sharpBefore;
+    this.sharp = this.sharpBefore.sharp;
+    this.sharpBefore.stage.fine = this.sharpBefore.fine;
     this.sharpBefore = null;
     this.fit();
   }
   private coarser(): void {
     if (this.steady) return;
-    const now = Math.min(devicePixelRatio || 1, 2, this.sharp);
-    if (now <= 0.5) return;
-    if (this.step === 'build' || this.step === 'anywhere') this.sharpBefore ??= this.sharp;
+    const now = Math.min(devicePixelRatio || 1, 2, this.sharp), stage = this.stage;
+    if (now <= 0.5 && stage.fine <= 0.2) return;
+    if (this.step === 'build' || this.step === 'anywhere') this.sharpBefore ??= { sharp: this.sharp, fine: stage.fine, stage };
+    stage.fine = Math.max(0.2, stage.fine * 0.6); // fewer corners as well as fewer pixels
     this.sharp = Math.max(0.5, now * 0.62);
     this.fit();
   }
@@ -326,10 +328,13 @@ export class App {
       this.player.tick(dt);
       this.live.tick();
       this.guestLive?.();
+      stage.setRain(bar.hidden ? this.liveRain : this.timeline.rain);
       this.place();
     };
     this.listen(t.canvas);
   }
+  /** rain of the live model, mm/h */
+  liveRain = 0;
   /** called every frame while another town is shown */
   guestLive: (() => void) | null = null;
 
@@ -404,11 +409,15 @@ export class App {
     this.timeline.setPlaying(speed !== 0);
   }
 
-  /** Rain averaged over the map, mm/h for each minute, and the timeline of a film. */
+  /** Rain averaged over the map, mm/h for each minute. */
+  meanRain(storm: string): number[] {
+    const s = this.town.file.storms.storms[storm], mean = (a: number[]) => a.reduce((p, q) => p + q, 0) / a.length, A = mean(s.A), B = mean(s.B);
+    return s.a.map((v: number, i: number) => v * A + s.b[i] * B);
+  }
+
   timelineOf(f: Film, other?: Film): TimelineData {
-    const s = this.town.file.storms.storms[f.head.storm], mean = (a: number[]) => a.reduce((p, q) => p + q, 0) / a.length, A = mean(s.A), B = mean(s.B);
     return {
-      startMinute: f.head.startMinute, minutes: f.head.first + f.head.every * (f.length - 1), rain: s.a.map((v: number, i: number) => v * A + s.b[i] * B),
+      startMinute: f.head.startMinute, minutes: f.head.first + f.head.every * (f.length - 1), rain: this.meanRain(f.head.storm),
       level: f.head.levels.map(([t, d]) => [t, d]), other: other?.head.levels.map(([t, d]) => [t, d]),
     };
   }
@@ -420,7 +429,7 @@ export class App {
     this.step = id;
     this.sharpen();
     this.stage.late = 0;
-    if (this.sharp < Infinity && this.stage.quick > 5 && this.tries++ < 2) { this.sharp = Infinity; this.fit(); }
+    if (this.sharp < Infinity && this.stage.quick > 5 && this.tries++ < 2) { this.sharp = Infinity; this.stage.fine = this.stage.finest; this.fit(); }
     if (push && chapterIn(location.hash) !== id) address(`#${id}`, true); // so that Back returns to the last chapter
     this.touched = false;
     this.onPick = this.onPoint = null;
@@ -568,7 +577,7 @@ export class App {
     }
     LABELS.forEach((l, i) => {
       const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], w = (this.widths[i] ||= e.offsetWidth) / 2 + 3, spot: [number, number, number, number] = [p.x - w, p.y - 18, p.x + w, p.y];
-      const show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > 0 && p.x < this.box.clientWidth - 40 && !taken.some((q) => q[0] < spot[2] && q[2] > spot[0] && q[1] < spot[3] && q[3] > spot[1]);
+      const show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > w && p.x < this.box.clientWidth - w && p.y > 20 && p.y < this.box.clientHeight * (1 - this.stage.rig.cover) && !taken.some((q) => q[0] < spot[2] && q[2] > spot[0] && q[1] < spot[3] && q[3] > spot[1]);
       if (show) taken.push(spot);
       e.style.opacity = show ? '1' : '0';
       if (show) e.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;

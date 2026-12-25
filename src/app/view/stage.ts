@@ -1,18 +1,23 @@
 /**
- * The plaster model on its table: terrain cut along the watershed, buildings, water, dams.
+ * The landscape model on its table: terrain cut along the watershed, streets, buildings, trees, water, dams, rain.
  * Everything here is drawing. It knows nothing about storms or plans.
  */
 import {
-  ADDRESS_CLAMP_TO_EDGE, AppBase, AppOptions, BLEND_NORMAL, BoundingBox, CameraComponentSystem, Color, createGraphicsDevice,
+  ADDRESS_CLAMP_TO_EDGE, ADDRESS_REPEAT, AppBase, AppOptions, BLEND_NORMAL, BoundingBox, CameraComponentSystem, Color, createGraphicsDevice,
   CULLFACE_NONE, Entity, FILTER_LINEAR, FILTER_LINEAR_MIPMAP_LINEAR, FILTER_NEAREST, FILLMODE_NONE, GraphicsDevice, Mesh,
-  MeshInstance, PIXELFORMAT_R32F, PIXELFORMAT_R8, PIXELFORMAT_RGBA8, PRIMITIVE_TRIANGLES, RenderComponentSystem, RESOLUTION_FIXED,
-  SEMANTIC_NORMAL, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, SEMANTIC_TEXCOORD1, ShaderMaterial, Texture, Vec3,
+  MeshInstance, PIXELFORMAT_R32F, PIXELFORMAT_R8, PIXELFORMAT_RG8, PIXELFORMAT_RGBA8, PRIMITIVE_TRIANGLES, RenderComponentSystem, RESOLUTION_FIXED,
+  SEMANTIC_ATTR11, SEMANTIC_ATTR12, SEMANTIC_NORMAL, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, SEMANTIC_TEXCOORD1, ShaderMaterial, Texture,
+  TYPE_FLOAT32, Vec3, VertexBuffer, VertexFormat,
 } from 'playcanvas';
-import earcut from 'earcut';
 import type { Building } from '../../town/scene.ts';
 import type { PictureFrame } from '../data.ts';
+import { houseMesh } from './houses.ts';
+import { lightMap } from './light.ts';
+import { noisePicture } from './noise.ts';
 import { Rig } from './rig.ts';
+import { type Road, roadField } from './roads.ts';
 import * as S from './shaders.ts';
+import { crown, PER_TREE, readTrees } from './trees.ts';
 
 export interface StageData {
   terrain: { cols: number; rows: number; res: number; x0: number; y1: number; z: Float32Array };
@@ -21,7 +26,9 @@ export interface StageData {
   base: { frame: PictureFrame; image: ImageBitmap };
   detail: { frame: PictureFrame; image: ImageBitmap } | null;
   buildings: Building[];
-  sun: [number, number, number];
+  roads: Road[];
+  /** packed like trees.gzb, see trees.ts */
+  trees: Uint8Array;
 }
 
 export interface GridFrame { cols: number; rows: number; res: number; x0: number; y1: number }
@@ -29,6 +36,11 @@ export interface GridFrame { cols: number; rows: number; res: number; x0: number
 const PATCH = 64, STRIDES = [1, 2, 4, 8];
 export const STRETCH = 1.5, TALL = 1.35;
 const TABLE = [0.560, 0.632, 0.628] as const;
+/** Direction to the sun on the stretched model: east, north, up. Low in the south-west, so that slopes and roofs show their shape. */
+const [AZ, EL] = [(234 * Math.PI) / 180, (37 * Math.PI) / 180];
+const SUN: [number, number, number] = [Math.sin(AZ) * Math.cos(EL), Math.cos(AZ) * Math.cos(EL), Math.sin(EL)];
+/** Side of the squares in which trees are drawn together, m. Rain drops around the camera at most. */
+const GROVE = 256, DROPS = 5200;
 
 export class Stage {
   readonly app: AppBase;
@@ -37,9 +49,22 @@ export class Stage {
   private device: GraphicsDevice;
   private canvas: HTMLCanvasElement;
   private data: StageData;
-  private mats: Record<'terrain' | 'side' | 'house' | 'water' | 'floor' | 'dam' | 'ghost', ShaderMaterial>;
+  private mats: Record<'terrain' | 'side' | 'house' | 'tree' | 'water' | 'floor' | 'dam' | 'ghost' | 'rain', ShaderMaterial>;
   private patches: Mesh[] = [];
-  private tiles: { ground: MeshInstance; water: MeshInstance; x: number; y: number }[] = [];
+  private tiles: { ground: MeshInstance; water: MeshInstance; x: number; y: number; wet: boolean }[] = [];
+  private crowns: Mesh[] = [];
+  /** `data` holds the trees as planted, `cut` whether some of them are gone for a dam */
+  private groves: { m: MeshInstance; x: number; z: number; n: number; data: Float32Array; trees: VertexBuffer; cut: boolean }[] = [];
+  private rain!: MeshInstance;
+  /** rain falling now and rain clouds, both 0 to 1, and where they are heading */
+  private shower = 0;
+  private cloud = 0;
+  private wantRain = 0;
+  /** height of the trees, 0 to 1: they make room for the price map */
+  private tall = 1;
+  /** strength of the price map now; stainMix holds it for the shaders, `priced` is where it is heading */
+  private priced = 0;
+  private watery = true;
   private house: Texture;
   private blank: Texture;
   private films = new Map<string, { tex: Texture; frame: number }>();
@@ -56,10 +81,18 @@ export class Stage {
   onFrame: ((dt: number) => void) | null = null;
   /** this computer has drawn fewer than 20 pictures a second for a while */
   onSlow: (() => void) | null = null;
+  /** how far away trees are still drawn finely, 1 for as designed; less on phones and slow computers */
+  readonly finest = matchMedia('(pointer: coarse)').matches ? 0.5 : 1;
+  fine = this.finest;
   /** seconds of slow pictures in a row */
   late = 0;
   /** seconds without a slow picture */
   quick = 0;
+
+  private treeMix = [1, 1, 0, 1];
+  private mood = [0, 0, 0, 0];
+  private box = [0, 0, 0, 1];
+  private fall = [0, 0, 0.0011, 9];
 
   static async create(canvas: HTMLCanvasElement, data: StageData): Promise<Stage> {
     const device = await createGraphicsDevice(canvas, { deviceTypes: ['webgl2'], antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -104,6 +137,13 @@ export class Stage {
       t.setSource(image as never);
       return t;
     };
+    const trees = readTrees(data.trees, (x, y) => this.heightAt(x, y));
+    const sky = lightMap(T, data.buildings.filter((b) => this.stands(b)), trees, SUN, STRETCH, TALL / STRETCH);
+    const mips = { mipmaps: true, minFilter: FILTER_LINEAR_MIPMAP_LINEAR, magFilter: FILTER_LINEAR };
+    const tLight = new Texture(device, { name: 'light', width: sky.cols, height: sky.rows, format: PIXELFORMAT_RGBA8, ...R8, ...mips, levels: [sky.data] });
+    const tRoads = new Texture(device, { name: 'roads', width: sky.cols, height: sky.rows, format: PIXELFORMAT_RG8, ...R8, ...mips, levels: [roadField(data.roads, sky.cols, sky.rows, sky.res, T.x0, T.y1)] });
+    const tNoise = new Texture(device, { name: 'noise', width: 256, height: 256, format: PIXELFORMAT_RGBA8, ...mips, addressU: ADDRESS_REPEAT, addressV: ADDRESS_REPEAT, levels: [noisePicture()] });
+    const whole = [T.x0, T.y1, 1 / (T.cols * T.res), 1 / (T.rows * T.res)];
     const rect = (f: PictureFrame) => [f.x0, f.y1, 1 / (f.x1 - f.x0), 1 / (f.y1 - f.y0)];
     const tBase = picture('base', data.base.image), tDetail = data.detail ? picture('detail', data.detail.image) : tBase;
 
@@ -117,31 +157,45 @@ export class Stage {
       m.setParameter('tDetail', tDetail);
       m.setParameter('uBaseRect', rect(data.base.frame));
       m.setParameter('uDetailRect', data.detail ? rect(data.detail.frame) : [-1e6, -1e6, 1, 1]);
-      m.setParameter('uSun', [data.sun[0], data.sun[2], -data.sun[1]]);
+      m.setParameter('uSun', [SUN[0], SUN[2], -SUN[1]]);
+      m.setParameter('tLight', tLight);
+      m.setParameter('uLightRect', whole);
+      m.setParameter('tNoise', tNoise);
+      m.setParameter('uTable', [...TABLE]);
+      m.setParameter('uMood', this.mood);
+      m.setParameter('uEye', [0, 0, 0]);
       this.all.push(m);
       return m;
     };
-    const P = { aPosition: SEMANTIC_POSITION }, PUV = { ...P, aUv0: SEMANTIC_TEXCOORD0 };
+    const P = { aPosition: SEMANTIC_POSITION }, PUV = { ...P, aUv0: SEMANTIC_TEXCOORD0 }, PN = { ...P, aNormal: SEMANTIC_NORMAL };
     this.mats = {
       terrain: make('terrain', S.TERRAIN_VS, S.TERRAIN_FS, P),
       side: make('side', S.SIDE_VS, S.SIDE_FS, PUV),
-      house: make('house', S.HOUSE_VS, S.HOUSE_FS, { ...PUV, aUv1: SEMANTIC_TEXCOORD1 }),
+      house: make('house', S.HOUSE_VS, S.HOUSE_FS, { ...PN, ...PUV, aUv1: SEMANTIC_TEXCOORD1 }),
+      tree: make('tree', S.TREE_VS, S.TREE_FS, { ...PN, aTree: SEMANTIC_ATTR11, aMore: SEMANTIC_ATTR12 }),
       water: make('water', S.WATER_VS, S.WATER_FS, P),
       floor: make('floor', S.FLOOR_VS, S.FLOOR_FS, P),
-      dam: make('dam', S.SOLID_VS, S.SOLID_FS, { ...P, aNormal: SEMANTIC_NORMAL }),
-      ghost: make('ghost', S.SOLID_VS, S.SOLID_FS, { ...P, aNormal: SEMANTIC_NORMAL }),
+      dam: make('dam', S.SOLID_VS, S.SOLID_FS, { ...PN, ...PUV }),
+      ghost: make('ghost', S.SOLID_VS, S.SOLID_FS, { ...PN, ...PUV }),
+      rain: make('rain', S.RAIN_VS, S.RAIN_FS, { ...P, aDrop: SEMANTIC_ATTR11 }),
     };
     const M = this.mats;
+    M.terrain.setParameter('tRoads', tRoads);
+    M.terrain.setParameter('uRoadRect', whole);
     M.terrain.setParameter('tMask', tMask);
-    M.terrain.setParameter('uMaskRect', [T.x0, T.y1, 1 / (T.cols * T.res), 1 / (T.rows * T.res)]);
+    M.terrain.setParameter('uMaskRect', whole);
     M.terrain.setParameter('uCursor', [0, 0, 0, 0]);
-    for (const k of ['tStainA', 'tStainB']) M.terrain.setParameter(k, this.blank);
-    M.terrain.setParameter('uStainRect', [0, 0, 1, 1]);
-    M.terrain.setParameter('uStain', this.stainMix);
+    for (const m of [M.terrain, M.tree]) {
+      for (const k of ['tStainA', 'tStainB']) m.setParameter(k, this.blank);
+      m.setParameter('uStainRect', [0, 0, 1, 1]);
+      m.setParameter('uStain', this.stainMix);
+    }
+    M.tree.setParameter('uTrees', this.treeMix);
+    M.tree.setParameter('uWide', 1);
     M.terrain.cull = CULLFACE_NONE;
     M.side.cull = CULLFACE_NONE;
-    M.house.setParameter('uTall', TALL);
     M.house.setParameter('uHurt', 0);
+    M.house.setParameter('uStain', this.stainMix);
     M.house.setParameter('tHouse', this.house);
     M.house.cull = CULLFACE_NONE;
     M.dam.setParameter('uColor', [0.965, 0.715, 0.030]);
@@ -165,17 +219,24 @@ export class Stage {
     const reach = Math.max(e - w, n - s) * 2.6;
     M.floor.setParameter('tShadow', tShadow);
     M.floor.setParameter('uShadowRect', shadow.rect);
-    M.floor.setParameter('uTable', [...TABLE]);
     M.floor.setParameter('uReach', reach);
     M.floor.cull = CULLFACE_NONE;
     M.floor.blendType = BLEND_NORMAL;
     M.floor.depthWrite = false;
+    M.water.setParameter('uRain', 0);
+    M.rain.blendType = BLEND_NORMAL;
+    M.rain.depthWrite = false;
+    M.rain.cull = CULLFACE_NONE;
+    M.rain.setParameter('uBox', this.box);
+    M.rain.setParameter('uFall', this.fall);
 
     this.buildPatches();
     this.buildTiles(mask);
     this.add('sides', this.sides(), M.side);
     this.add('houses', this.houses(), M.house);
+    this.plant(trees);
     this.add('floor', this.floor(reach), M.floor);
+    this.buildRain();
 
     const camera = new Entity('camera');
     camera.addComponent('camera', { clearColor: new Color(TABLE[0], TABLE[1], TABLE[2]), fov: 26, nearClip: 4, farClip: 40000 });
@@ -197,10 +258,47 @@ export class Stage {
     if (this.flowing) this.clock += dt;
     this.onFrame?.(dt);
     this.rig.update(dt);
-    const e = this.rig.eye;
-    this.mats.water.setParameter('uEye', [e.x, e.y, e.z]);
-    this.mats.water.setParameter('uTime', this.clock);
+    this.weather(dt);
+    const e = this.rig.eye, eye = [e.x, e.y, e.z];
+    for (const m of this.all) { m.setParameter('uEye', eye); m.setParameter('uMood', this.mood); }
     this.detail(e);
+  }
+
+  /** Rain and clouds come and go softly. So do the trees when the price map needs their room. */
+  private weather(dt: number): void {
+    const ease = (from: number, to: number, secs: number) => from + (to - from) * (1 - Math.exp(-dt / secs));
+    this.stainMix[1] = Math.abs(this.priced - this.stainMix[1]) < 0.004 ? this.priced : ease(this.stainMix[1], this.priced, 0.32);
+    for (const m of [this.mats.terrain, this.mats.tree, this.mats.house]) m.setParameter('uStain', this.stainMix);
+    const wet = this.priced > 0 ? 0 : this.wantRain; // the price map is read in plain light
+    this.shower = ease(this.shower, wet, 0.5);
+    this.cloud = ease(this.cloud, wet > 0.02 ? 0.35 + 0.65 * wet : 0, 0.9);
+    this.tall = ease(this.tall, 1 - Math.min(1, 2 * this.priced), 0.35);
+    const v = this.rig.view, far = v.dist;
+    this.mood[0] = this.cloud;
+    this.mood[1] = far * 1.15;
+    this.mood[2] = 0.62;
+    this.mood[3] = this.clock;
+    this.treeMix[0] = this.tall;
+    this.treeMix[1] = this.flowing ? 0.5 + 1.3 * this.cloud : 0;
+    this.treeMix[2] = this.clock;
+    this.mats.tree.setParameter('uTrees', this.treeMix);
+    this.mats.water.setParameter('uRain', this.flowing ? this.shower : 0);
+    // Rain falls in a box around the point looked at, larger when the camera is further away.
+    this.rain.visible = this.flowing && this.shower > 0.01;
+    const side = Math.max(260, far * 0.95);
+    this.box = [v.x - this.origin.x, (this.heightAt(v.x, v.y) - this.origin.low) * STRETCH, this.origin.y - v.y, side];
+    this.fall = [this.clock * 1.5, this.shower, 0.0011, side * 0.034];
+    this.mats.rain.setParameter('uBox', this.box);
+    this.mats.rain.setParameter('uFall', this.fall);
+  }
+
+  /** Rain over the model, mm an hour. Everything above 100 looks alike. */
+  setRain(rate: number): void {
+    this.wantRain = rate < 0.5 ? 0 : Math.min(1, 0.18 + 0.82 * Math.sqrt(Math.min(rate, 100) / 100));
+  }
+  /** Weather and trees jump to where they were heading, for taking pictures. */
+  settle(): void {
+    this.weather(60);
   }
 
   /** Coarser patches further away. */
@@ -213,6 +311,14 @@ export class Stage {
       const mesh = this.patches[lod];
       if (t.ground.mesh !== mesh) { t.ground.mesh = mesh; t.water.mesh = this.patches[Math.min(lod, 1)]; }
     }
+    for (const g of this.groves) {
+      g.m.visible = this.tall > 0.02;
+      // Far away half of the trees do, a little larger. On a slow computer everything counts as further away.
+      const d = (Math.hypot(eye.x - g.x, eye.y - 60, eye.z - g.z) - GROVE * 0.6) / this.fine, lod = d < 460 ? 2 : d < 1700 ? 1 : 0, some = d < 5200 ? 1 : 0.55;
+      if (g.m.mesh !== this.crowns[lod]) g.m.mesh = this.crowns[lod];
+      const n = Math.ceil(g.n * some);
+      if (g.m.instancingCount !== n) { g.m.instancingCount = n; g.m.setParameter('uWide', some < 1 ? 1.28 : 1); }
+    }
   }
 
   /** Stops or restarts drawing, for when another model is on the table. */
@@ -221,7 +327,9 @@ export class Stage {
     this.app.timeScale = on ? 1 : 0;
   }
   destroy(): void {
+    const gl = (this.device as unknown as { gl: WebGL2RenderingContext }).gl;
     this.app.destroy();
+    gl.getExtension('WEBGL_lose_context')?.loseContext(); // frees the graphics memory now, not when the browser tidies up
   }
 
   resize(cssW: number, cssH: number, ratio: number): void {
@@ -278,6 +386,21 @@ export class Stage {
     m.setParameter('tDepthB', B);
     m.setParameter('uFlow', [g.x0, g.y1, g.res, mix]);
     m.setParameter('uFlowSize', new Int32Array([g.cols, g.rows]));
+    this.findWet(g, a, b);
+  }
+
+  /** Squares without a drop are not drawn. */
+  private findWet(g: GridFrame, a: Uint8Array, b: Uint8Array): void {
+    const T = this.data.terrain, span = PATCH * T.res;
+    for (const t of this.tiles) {
+      const x = T.x0 + t.x * T.res, y = T.y1 - t.y * T.res;
+      const c0 = Math.max(0, Math.floor((x - g.x0) / g.res) - 1), c1 = Math.min(g.cols - 1, Math.ceil((x + span - g.x0) / g.res) + 1);
+      const r0 = Math.max(0, Math.floor((g.y1 - y) / g.res) - 1), r1 = Math.min(g.rows - 1, Math.ceil((g.y1 - y + span) / g.res) + 1);
+      let wet = false;
+      for (let r = r0; r <= r1 && !wet; r++) for (let k = r * g.cols + c0, end = r * g.cols + c1; k <= end; k++) if (a[k] > 19 || b[k] > 19) { wet = true; break; }
+      t.wet = wet;
+      t.water.visible = wet && this.watery;
+    }
   }
 
   /** Ground of the water model. Must be set before water on a new grid is shown. */
@@ -315,24 +438,27 @@ export class Stage {
 
   showWater(opacity: number): void {
     this.mats.water.setParameter('uWater', opacity);
-    for (const t of this.tiles) t.water.visible = opacity > 0;
+    this.watery = opacity > 0;
+    for (const t of this.tiles) t.water.visible = t.wet && this.watery;
   }
 
   setStain(g: GridFrame, a: Uint8Array, b: Uint8Array, ia: number, ib: number, mix: number): void {
-    const [A, B] = this.pair('stain', g, a, b, ia, ib, true), m = this.mats.terrain;
-    m.setParameter('tStainA', A);
-    m.setParameter('tStainB', B);
-    m.setParameter('uStainRect', [g.x0, g.y1, 1 / (g.cols * g.res), 1 / (g.rows * g.res)]);
+    const [A, B] = this.pair('stain', g, a, b, ia, ib, true);
     this.stainMix[0] = mix;
-    m.setParameter('uStain', this.stainMix);
+    for (const m of [this.mats.terrain, this.mats.tree]) {
+      m.setParameter('tStainA', A);
+      m.setParameter('tStainB', B);
+      m.setParameter('uStainRect', [g.x0, g.y1, 1 / (g.cols * g.res), 1 / (g.rows * g.res)]);
+      m.setParameter('uStain', this.stainMix);
+    }
   }
 
-  /** Strength of the harm map on the ground; bytes lo..hi run from palest to darkest dye. */
+  /** Strength of the harm map on the ground, which fades in and out; bytes lo..hi run from palest to darkest dye. */
   showStain(strength: number, lo = this.stainMix[2] * 255, hi = this.stainMix[3] * 255): void {
-    this.stainMix[1] = strength;
+    this.priced = strength;
     this.stainMix[2] = lo / 255;
     this.stainMix[3] = hi / 255;
-    this.mats.terrain.setParameter('uStain', this.stainMix);
+    for (const m of [this.mats.terrain, this.mats.tree]) m.setParameter('uStain', this.stainMix);
   }
 
   setWave(g: GridFrame, a: Uint8Array, b: Uint8Array, ia: number, ib: number, mix: number): void {
@@ -371,39 +497,68 @@ export class Stage {
   /** Dams: each is a line of map points with a crest height. */
   setDams(dams: { line: [number, number][]; crest: number; width?: number }[], ghost = false): void {
     const key = ghost ? 'ghost' : 'dams';
+    if (!ghost) this.clear(dams);
     if (!ghost) this.pins = dams.map(({ line: l }) => [(l[0][0] + l[l.length - 1][0]) / 2, (l[0][1] + l[l.length - 1][1]) / 2]);
     this[key]?.destroy();
     this[key] = null;
     if (!dams.length) return;
-    const pos: number[] = [], nor: number[] = [], idx: number[] = [];
-    const quad = (a: number[], b: number[], c: number[], d: number[]) => {
-      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      const l = Math.hypot(...n) || 1, f = n[2] < 0 ? -1 : 1;
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+    const quad = (p: number[][], U: [number, number][], out?: number[]) => {
+      // From the diagonals, which have a length even where two corners of the piece meet.
+      const [a, b, c, d] = p, u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
+      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], (u[0] * v[1] - u[1] * v[0]) / STRETCH];
+      const l = Math.hypot(...n) || 1, f = n[2] < -1e-6 || (Math.abs(n[2]) <= 1e-6 && out && n[0] * out[0] + n[1] * out[1] < 0) ? -1 : 1;
       n = n.map((q) => (q / l) * f);
       const o = pos.length / 3;
-      for (const p of [a, b, c, d]) { pos.push(...p); nor.push(n[0], n[2], -n[1]); }
+      p.forEach((q, i) => { pos.push(...q); nor.push(n[0], n[2], -n[1]); uv.push(...U[i]); });
       idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
     };
     for (const d of dams) {
       const [p, q] = [d.line[0], d.line[d.line.length - 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, half = (d.width ?? 5) / 2, n = Math.max(2, Math.ceil(l / 6));
-      const top = d.crest + 0.6, side = (i: number, s: number, up: boolean): number[] => {
-        const t = -4 + ((l + 8) * i) / n, x = p[0] + ux * t, y = p[1] + uy * t;
-        if (up) return [x - uy * half * s, y + ux * half * s, top];
-        const g = this.heightAt(x, y), out = half + Math.max(0, top - g) * 1.4;
-        return [x - uy * out * s, y + ux * out * s, Math.min(this.heightAt(x - uy * out * s, y + ux * out * s), top) - 1];
+      const ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, half = (d.width ?? 5) / 2, ROWS = 5;
+      const crest = d.crest + 0.6;
+      // Each end runs on into the bank until the ground is as high as the crest. Where it never is, the end slopes down to it.
+      const reach = (from: number, s: number): [number, boolean] => {
+        for (let k = 0; k <= 26; k += 2) if (this.heightAt(p[0] + ux * (from + s * k), p[1] + uy * (from + s * k)) > crest - 0.2) return [from + s * (k + 1.5), true];
+        return [from + s * 12, false];
+      };
+      const [t0, met0] = reach(0, -1), [t1, met1] = reach(l, 1), n = Math.max(4, Math.ceil((t1 - t0) / 3)), along = (i: number) => t0 + ((t1 - t0) * i) / n;
+      const topAt = (i: number) => {
+        const t = along(i), g = this.heightAt(p[0] + ux * t, p[1] + uy * t) + 0.15, k = Math.min(met0 ? 1 : (t - t0) / 8, met1 ? 1 : (t1 - t) / 8);
+        return k >= 1 ? crest : Math.min(crest, g + (crest - g) * Math.max(0, k));
+      };
+      // The slopes run down to the ground and a little into it, bending out towards the foot like a heap of earth.
+      const side = (i: number, s: number, k: number): number[] => {
+        const t = along(i), x = p[0] + ux * t, y = p[1] + uy * t, top = topAt(i), deep = Math.max(0, top - this.heightAt(x, y)), f = k / ROWS;
+        const out = half + deep * (1.25 * f + 0.55 * f * f), X = x - uy * out * s, Y = y + ux * out * s;
+        return k ? [X, Y, k < ROWS ? Math.max(top - deep * f, Math.min(this.heightAt(X, Y), top) - 1.2) : Math.min(this.heightAt(X, Y), top) - 1.2] : [X, Y, top];
       };
       for (let i = 0; i < n; i++) {
-        quad(side(i, -1, true), side(i + 1, -1, true), side(i + 1, 1, true), side(i, 1, true));
-        for (const s of [-1, 1]) quad(side(i, s, true), side(i + 1, s, true), side(i + 1, s, false), side(i, s, false));
+        const [a, b] = [along(i), along(i + 1)];
+        quad([side(i, -1, 0), side(i + 1, -1, 0), side(i + 1, 1, 0), side(i, 1, 0)], [[a, 0], [b, 0], [b, 0], [a, 0]]);
+        for (const s of [-1, 1])
+          for (let k = 0; k < ROWS; k++) quad([side(i, s, k), side(i + 1, s, k), side(i + 1, s, k + 1), side(i, s, k + 1)], [[a, k / ROWS + 0.03], [b, k / ROWS + 0.03], [b, (k + 1) / ROWS], [a, (k + 1) / ROWS]]);
       }
-      for (const i of [0, n]) quad(side(i, -1, true), side(i, 1, true), side(i, 1, false), side(i, -1, false));
+      // The pipe comes out on the low side, where the valley floor is deepest.
+      let at = 0, floor = Infinity;
+      for (let i = 1; i < n; i++) { const t = along(i), z = this.heightAt(p[0] + ux * t, p[1] + uy * t); if (z < floor) { floor = z; at = t; } }
+      const mx = p[0] + ux * at, my = p[1] + uy * at, deep = Math.max(0, crest - floor), out = half + deep * 1.25 + 1;
+      if (deep > 1.5) {
+        const s = this.heightAt(mx - uy * (out + 9), my + ux * (out + 9)) < this.heightAt(mx + uy * (out + 9), my - ux * (out + 9)) ? 1 : -1;
+        const X = mx - uy * out * s, Y = my + ux * out * s, z = this.heightAt(X, Y), w = 2.6, up = Math.min(2.9, deep * 0.8), nx = -uy * s, ny = ux * s;
+        const c = (a: number, b: number, h: number) => [X + ux * a + nx * b, Y + uy * a + ny * b, z + h], f = 2.5;
+        const face: [number, number][] = [[-1.7, f - 0.42], [1.7, f - 0.42], [1.7, f + 0.40], [-1.7, f + 0.40]], plain: [number, number][] = [[9, 2], [9, 2], [9, 2], [9, 2]];
+        quad([c(-w, 0, -0.8), c(w, 0, -0.8), c(w, 0, up), c(-w, 0, up)], face, [nx, ny]);
+        quad([c(-w, 0, up), c(w, 0, up), c(w, -4, up), c(-w, -4, up)], plain);
+        for (const e of [-w, w]) quad([c(e, 0, -0.8), c(e, 0, up), c(e, -4, up), c(e, -4, -0.8)], plain, [ux * e, uy * e]);
+      }
+      for (const i of [0, n]) quad([side(i, -1, 0), side(i, 1, 0), side(i, 1, ROWS), side(i, -1, ROWS)], [[0, 0.03], [0, 0.03], [0, 1], [0, 1]]);
     }
     const mesh = new Mesh(this.device);
     mesh.setPositions(pos);
     mesh.setNormals(nor);
-    mesh.setIndices(idx);
+    mesh.setUvs(0, uv);
+    mesh.setIndices(new Uint32Array(idx));
     mesh.update(PRIMITIVE_TRIANGLES);
     this[key] = this.add(key, mesh, ghost ? this.mats.ghost : this.mats.dam);
   }
@@ -443,6 +598,12 @@ export class Stage {
   }
 
   private maskA!: { w: number; h: number; a: Uint8Array };
+  /** Buildings that would hang over the edge of the model are left out. */
+  private stands(b: { ring: ArrayLike<number> }): boolean {
+    let out = 0;
+    for (let i = 0; i < b.ring.length; i += 2) if (!this.inside(b.ring[i] / 10, b.ring[i + 1] / 10)) out++;
+    return out <= b.ring.length / 8;
+  }
   inside(x: number, y: number): boolean {
     const T = this.data.terrain, c = Math.floor((x - T.x0) / T.res), r = Math.floor((T.y1 - y) / T.res);
     return c >= 0 && r >= 0 && c < T.cols && r < T.rows && this.maskA.a[r * T.cols + c] > 127;
@@ -510,7 +671,7 @@ export class Stage {
         boxes.push(box);
         ground.push(g);
         water.push(w);
-        this.tiles.push({ ground: g, water: w, x, y });
+        this.tiles.push({ ground: g, water: w, x, y, wet: false });
       }
     for (const [name, list] of [['terrain', ground], ['water', water]] as const) {
       const e = new Entity(name);
@@ -540,7 +701,7 @@ export class Stage {
     this.maskA = mask;
     // The shadow falls away from the sun and is blurred three times with a box, which is nearly a Gaussian.
     const cell = 40, pad = 26, w = Math.ceil((T.cols * T.res) / cell) + 2 * pad, h = Math.ceil((T.rows * T.res) / cell) + 2 * pad;
-    const s = this.data.sun, len = 70;
+    const s = SUN, len = 90;
     const sh = fill(w, h, (x) => (x - T.x0 - s[0] * len) / cell + pad, (y) => (T.y1 - y + s[1] * len) / cell + pad);
     let a = Float32Array.from(sh.a);
     for (const R of [2, 4, 7]) {
@@ -565,14 +726,14 @@ export class Stage {
   }
 
   private sides(): Mesh {
-    const E = this.data.edge, n = E.length / 2, pos: number[] = [], uv: number[] = [], idx: number[] = [], s = this.data.sun;
+    const E = this.data.edge, n = E.length / 2, pos: number[] = [], uv: number[] = [], idx: number[] = [], s = SUN;
     let area = 0;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += E[2 * i] * E[2 * j + 1] - E[2 * j] * E[2 * i + 1]; }
     const turn = area > 0 ? 1 : -1;
     for (let i = 0; i <= n; i++) {
       const a = (i + n - 2) % n, b = (i + 2) % n, k = i % n;
       const tx = E[2 * b] - E[2 * a], ty = E[2 * b + 1] - E[2 * a + 1], l = Math.hypot(tx, ty) || 1;
-      const nx = (ty / l) * turn, ny = (-tx / l) * turn, light = 0.66 + 0.40 * Math.max(0, nx * s[0] + ny * s[1]) + 0.06 * nx;
+      const nx = (ty / l) * turn, ny = (-tx / l) * turn, light = 0.70 + 0.42 * Math.max(0, nx * s[0] + ny * s[1]) + 0.06 * nx;
       const x = E[2 * k], y = E[2 * k + 1], z = this.heightAt(x, y);
       pos.push(x + nx * 0.6, y + ny * 0.6, z + 0.4, x + nx * 0.6, y + ny * 0.6, this.origin.low);
       uv.push(light, 1, light * 0.86, 0);
@@ -587,37 +748,91 @@ export class Stage {
   }
 
   private houses(): Mesh {
-    const pos: number[] = [], uv: number[] = [], id: number[] = [], idx: number[] = [], s = this.data.sun;
-    this.data.buildings.forEach((b, i) => {
-      const r = b.ring, n = r.length / 2;
-      let cx = 0, cy = 0, area = 0;
-      for (let q = 0; q < n; q++) {
-        const j = (q + 1) % n;
-        cx += r[2 * q]; cy += r[2 * q + 1];
-        area += r[2 * q] * r[2 * j + 1] - r[2 * j] * r[2 * q + 1];
-      }
-      if (!this.inside(cx / n / 10, cy / n / 10)) return;
-      const turn = area > 0 ? 1 : -1, foot = b.z - 0.5;
-      const top = pos.length / 3;
-      for (let q = 0; q < n; q++) { pos.push(r[2 * q] / 10, r[2 * q + 1] / 10, foot); uv.push(b.h, 2); id.push(i, 0); }
-      for (const t of earcut(r)) idx.push(top + t);
-      for (let q = 0; q < n; q++) {
-        const j = (q + 1) % n, ax = r[2 * q] / 10, ay = r[2 * q + 1] / 10, bx = r[2 * j] / 10, by = r[2 * j + 1] / 10;
-        const l = Math.hypot(bx - ax, by - ay) || 1, nx = ((by - ay) / l) * turn, ny = (-(bx - ax) / l) * turn;
-        const light = 0.60 + 0.42 * Math.max(0, nx * s[0] + ny * s[1]) + 0.05 * nx, o = pos.length / 3;
-        pos.push(ax, ay, foot, bx, by, foot, bx, by, foot, ax, ay, foot);
-        uv.push(0, light, 0, light, b.h, light, b.h, light);
-        id.push(i, 0, i, 0, i, 0, i, 0);
-        idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-      }
-    });
-    const m = new Mesh(this.device);
-    m.setPositions(pos);
-    m.setUvs(0, uv);
-    m.setUvs(1, id);
-    m.setIndices(new Uint32Array(idx));
+    const h = houseMesh(this.data.buildings, (b) => this.stands(b), TALL / STRETCH, STRETCH), m = new Mesh(this.device);
+    m.setPositions(h.pos);
+    m.setNormals(h.nor);
+    m.setUvs(0, h.uv);
+    m.setUvs(1, h.id);
+    m.setIndices(new Uint32Array(h.idx));
     m.update(PRIMITIVE_TRIANGLES);
     return m;
+  }
+
+  /** One mesh for each level of detail and one list of places for each square of ground. */
+  private plant(trees: Float32Array): void {
+    for (const splits of [0, 1, 2]) {
+      const c = crown(splits), m = new Mesh(this.device);
+      m.setPositions(c.pos);
+      m.setNormals(c.nor);
+      m.setIndices(c.idx);
+      m.update(PRIMITIVE_TRIANGLES);
+      this.crowns.push(m);
+    }
+    const squares = new Map<number, number[]>();
+    for (let i = 0; i < trees.length; i += PER_TREE) {
+      if (!this.inside(trees[i], trees[i + 1])) continue;
+      const k = Math.floor(trees[i + 1] / GROVE) * 1000 + Math.floor(trees[i] / GROVE), l = squares.get(k);
+      if (l) l.push(i); else squares.set(k, [i]);
+    }
+    const format = new VertexFormat(this.device, [
+      { semantic: SEMANTIC_ATTR11, components: 4, type: TYPE_FLOAT32 }, { semantic: SEMANTIC_ATTR12, components: 2, type: TYPE_FLOAT32 },
+    ]), list: MeshInstance[] = [], boxes: BoundingBox[] = [];
+    let s = 5;
+    for (const [k, of] of squares) {
+      // In no order, because far away only the first of them are drawn.
+      for (let i = of.length - 1; i > 0; i--) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; const j = Math.floor((s / 2 ** 32) * (i + 1)); [of[i], of[j]] = [of[j], of[i]]; }
+      const data = new Float32Array(of.length * PER_TREE);
+      let lo = Infinity, hi = -Infinity;
+      of.forEach((i, n) => { data.set(trees.subarray(i, i + PER_TREE), n * PER_TREE); lo = Math.min(lo, trees[i + 2]); hi = Math.max(hi, trees[i + 2] + trees[i + 4]); });
+      const m = new MeshInstance(this.crowns[0], this.mats.tree), x = (k % 1000 + 0.5) * GROVE - this.origin.x, z = this.origin.y - (Math.floor(k / 1000) + 0.5) * GROVE;
+      const own = new VertexBuffer(this.device, format, of.length, { data: data.slice().buffer });
+      m.setInstancing(own, true);
+      list.push(m);
+      boxes.push(new BoundingBox(new Vec3(x, ((lo + hi) / 2 - this.origin.low) * STRETCH, z), new Vec3(GROVE / 2 + 8, ((hi - lo) / 2 + 6) * STRETCH, GROVE / 2 + 8)));
+      this.groves.push({ m, x, z, n: of.length, data, trees: own, cut: false });
+    }
+    const e = new Entity('trees');
+    e.addComponent('render', { meshInstances: list, castShadows: false, receiveShadows: false });
+    this.app.root.addChild(e);
+    list.forEach((m, i) => m.setCustomAabb(boxes[i]));
+  }
+
+  /** Fells the trees where a dam stands, and plants the ones of the dams before again. */
+  private clear(dams: { line: [number, number][]; crest: number; width?: number }[]): void {
+    const sites = dams.map((d) => {
+      const [p, q] = [d.line[0], d.line[d.line.length - 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      let floor = Infinity;
+      for (let i = 0; i <= 8; i++) floor = Math.min(floor, this.heightAt(p[0] + ((q[0] - p[0]) * i) / 8, p[1] + ((q[1] - p[1]) * i) / 8));
+      return { p, ux: (q[0] - p[0]) / l, uy: (q[1] - p[1]) / l, l, far: (d.width ?? 5) / 2 + Math.max(0, d.crest + 0.6 - floor) * 1.8 + 3 };
+    });
+    for (const g of this.groves) {
+      const mx = g.x + this.origin.x, my = this.origin.y - g.z;
+      const near = sites.filter((s) => Math.hypot(mx - s.p[0] - (s.ux * s.l) / 2, my - s.p[1] - (s.uy * s.l) / 2) < s.l / 2 + s.far + GROVE);
+      if (!near.length && !g.cut) continue;
+      const data = g.data.slice();
+      for (let i = 0; i < data.length; i += PER_TREE)
+        for (const s of near) {
+          const x = data[i] - s.p[0], y = data[i + 1] - s.p[1], along = x * s.ux + y * s.uy, off = Math.abs(y * s.ux - x * s.uy);
+          if (off < s.far + data[i + 3] && along > -14 - data[i + 3] && along < s.l + 14 + data[i + 3]) { data[i + 3] = 0; data[i + 4] = 0; }
+        }
+      g.trees.setData(data.buffer);
+      g.cut = near.length > 0;
+    }
+  }
+
+  private buildRain(): void {
+    const m = new Mesh(this.device), data = new Float32Array(DROPS * 4);
+    m.setPositions([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    m.setIndices([0, 1, 2, 0, 2, 3]);
+    m.update(PRIMITIVE_TRIANGLES);
+    // Drops spread evenly by adding fixed steps, one for each number.
+    const steps = [0.8566748838545029, 0.733891856627126, 0.6287067210378087, 0.5385972572236101];
+    for (let i = 0; i < data.length; i++) data[i] = (0.5 + steps[i % 4] * Math.floor(i / 4)) % 1;
+    const format = new VertexFormat(this.device, [{ semantic: SEMANTIC_ATTR11, components: 4, type: TYPE_FLOAT32 }]);
+    this.rain = this.add('rain', m, this.mats.rain).render!.meshInstances[0];
+    this.rain.setInstancing(new VertexBuffer(this.device, format, DROPS, { data: data.buffer }));
+    this.rain.cull = false;
+    this.rain.drawBucket = 0; // the lowest is drawn last, over the water
   }
 
   private floor(reach: number): Mesh {

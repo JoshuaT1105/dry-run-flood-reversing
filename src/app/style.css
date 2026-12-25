@@ -123,7 +123,7 @@ summary { cursor: pointer; font-weight: 650; font-size: 15px; }
 .stage canvas:active { cursor: grabbing; }
 .stage.placing canvas { cursor: crosshair; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.labels span { position: absolute; left: 0; top: 0; font-size: 14px; font-weight: 650; white-space: nowrap; color: var(--ink); text-shadow: 0 0 4px #fff, 0 0 10px #fff, 0 0 2px #fff; will-change: transform; }
+.labels span { position: absolute; left: 0; top: 0; font-size: 14px; font-weight: 650; white-space: nowrap; color: var(--ink); text-shadow: 0 0 1px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 8px rgba(255, 255, 255, 0.9), 0 0 14px rgba(255, 255, 255, 0.7); will-change: transform; }
 .labels span.pin { min-width: 21px; height: 21px; margin-top: -9px; padding: 3px 5px 0; border-radius: 11px; background: #f6b708; color: var(--ink); font-size: 13px; line-height: 17px; text-align: center; text-shadow: none; box-shadow: 0 0 0 1.5px var(--ink); }
 .labels span.pin::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }
 .labels span.tag { margin-top: -10px; padding: 7px 11px 5px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 15px; text-shadow: none; }

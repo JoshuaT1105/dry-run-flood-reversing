@@ -43,7 +43,7 @@ const pictures = {
   '2-flood': async (p) => {
     await p.waitForFunction(() => dryrun.player.flood && dryrun.player.flood.loaded >= dryrun.player.flood.length, null, { timeout: 120000 });
     await p.evaluate(() => { dryrun.playing(0); dryrun.player.seek(88); });
-    await fly(p, { x: 3105, y: 3300, dist: 640, yaw: 292, pitch: 27 });
+    await fly(p, { x: 3170, y: 3300, dist: 470, yaw: 294, pitch: 23 });
   },
   '3-rewind': async (p) => {
     await go(p, 'rewind');
@@ -63,7 +63,9 @@ for (const [name, set] of Object.entries(pictures)) {
   await p.waitForFunction(() => window.ready === true, null, { timeout: 90000 });
   await p.evaluate(() => { dryrun.touched = true; dryrun.steady = true; dryrun.sharp = Infinity; dryrun.fit(); });
   await set(p);
-  await p.waitForTimeout(5000);
+  await p.waitForTimeout(3000);
+  await p.evaluate(() => dryrun.stage.settle());
+  await p.waitForTimeout(2000);
   await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 90 });
   await p.close();
   console.log(name);

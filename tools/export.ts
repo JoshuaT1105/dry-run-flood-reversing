@@ -56,7 +56,7 @@ function delta(a: Uint16Array, cols: number): Uint8Array {
 function exportTown(): void {
   const shape = json('web/shape.json'), storm = readStorms(json('storms.json'))['2016'];
   mkdirSync(DATA, { recursive: true });
-  for (const f of ['base.webp', 'detail.webp']) copyFileSync(ROOT + 'data-pipeline/out/web/' + f, DATA + f);
+  for (const f of ['base.webp', 'detail.webp', 'trees.gzb', 'roads.json']) copyFileSync(ROOT + 'data-pipeline/out/web/' + f, DATA + f);
   // Terrain at 4 m over the frame of the base picture. Ground only: buildings are drawn as solids.
   const { x0, y0, x1, y1 } = shape.base, { s, t } = town(4, storm), L = t.layers;
   const cols = (x1 - x0) / 4, rows = (y1 - y0) / 4, z = new Uint16Array(cols * rows);

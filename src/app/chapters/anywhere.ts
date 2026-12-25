@@ -1,7 +1,6 @@
 /** Chapter 5: the same model on any town. The ground, buildings and roads are fetched when asked for. */
 import { evenStorm } from '../../town/storms.ts';
 import type { FromMaker, ToMaker } from '../anywhere/protocol.ts';
-import { SUN } from '../anywhere/paint.ts';
 import { type App, type Chapter, VIEWS } from '../app.ts';
 import { getBytes } from '../data.ts';
 import { Live } from '../live/live.ts';
@@ -153,7 +152,7 @@ export function anywhereChapter(app: App): Chapter {
     app.guestLive = () => g.tick();
     B = bench(app, {
       stage, live: g, ...G.kept, tallest: 5, view: G.view, close: G.close,
-      storm: () => ({ key: `${mm} ${hours}`, run: evenStorm(mm, hours * 60), scale: 1, minutes: hours * 60 + 60, start: null }),
+      storm: () => { const s = evenStorm(mm, hours * 60); return { key: `${mm} ${hours}`, run: s, scale: 1, minutes: hours * 60 + 60, start: null, rain: s.a }; },
       at: around(G.place.lat, G.place.lon, SIDE), town: `${G.place.name}, ${G.place.where}`,
       streams: () => {
         const bytes = Uint8Array.from(g.streams!, (v) => (v ? 64 : 0));
@@ -193,7 +192,7 @@ export function anywhereChapter(app: App): Chapter {
       if (m.kind === 'failed') { fail(m.why); return; }
       const L = m.layers, data: StageData = {
         terrain: { cols: L.cols, rows: L.rows, res: L.res, x0: 0, y1: SIDE, z: L.z }, edge: outline(),
-        base: { frame: { file: '', x0: 0, y0: 0, x1: SIDE, y1: SIDE, px: 4 }, image: m.picture }, detail: null, buildings: m.buildings, sun: SUN,
+        base: { frame: { file: '', x0: 0, y0: 0, x1: SIDE, y1: SIDE, px: 4 }, image: m.picture }, detail: null, buildings: m.buildings, roads: m.roads, trees: m.trees,
       };
       // The town before it stays usable until here. Its model goes first, so that both never need the graphics card at once.
       B?.leave();
@@ -228,7 +227,7 @@ export function anywhereChapter(app: App): Chapter {
       h('div', { class: 'field' }, h('label', { for: 'town' }, 'Or type any other town'), h('div', { class: 'combo' }, field, found), hint),
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
-        h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. Even in Ellicott City, dams chosen on 8 m cells avoided $3.3 million of damage there, but only $2.6 million on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
+        h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. Even in Ellicott City, dams chosen on 8 m cells avoided $3.3 million of damage there, but only $2.6 million on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs. Where the map gives no height for a building we guess one, and the trees are scattered over the woods on the map.'),
         h('p', { class: 'small' }, 'The name you type is looked up on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Buildings and roads © OpenStreetMap contributors and Overture Maps Foundation. Town names come from GeoNames.')),
     ],
     foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],

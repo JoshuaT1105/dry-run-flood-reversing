@@ -1,7 +1,7 @@
 """
 Puts the demo video together: recorded frames, spoken lines and captions.
   python cut.py script.json frames_folder voice_folder out.mp4 [--draft]
-script.json: {"rate": 30, "parts": [{"shot": "flood", "from": 0, "to": 16, "lines": [{"at": 0.8, "say": "...", "show": "..."}]}]}
+script.json: {"rate": 60, "parts": [{"shot": "flood", "from": 0, "to": 16, "lines": [{"at": 0.8, "say": "...", "show": "..."}]}]}
 "say" is what the voice reads, "show" the caption if it should be spelled differently.
 Captions sit in the bar under the picture, so they never cover the app.
 """
@@ -10,19 +10,20 @@ import json, os, subprocess, sys, wave
 script, frames, voice, out = sys.argv[1:5]
 draft = '--draft' in sys.argv
 J = json.load(open(script))
-rate, W, H = J['rate'], 1920, 1080
+rate, W, H = J['rate'], 2560, 1440
 stamp = lambda t: f'{int(t // 3600)}:{int(t // 60) % 60:02d}:{t % 60:05.2f}'
 
 clock, inputs, sounds, captions, chain = 0.0, [], [], [], []
 for i, p in enumerate(J['parts']):
     folder = os.path.join(frames, p['shot'])
     have = len([f for f in os.listdir(folder) if f.endswith('.jpg')])
-    a, b = int(p.get('from', 0) * rate), min(int(p['to'] * rate), have)
-    if b < int(p['to'] * rate):
-        print(f"{p['shot']}: {have} frames recorded, {int(p['to'] * rate)} wanted; the last one is held")
+    own = p.get('rate', rate)  # frames recorded for each second
+    a, b = round(p.get('from', 0) * own), min(round(p['to'] * own), have)
+    if b < round(p['to'] * own):
+        print(f"{p['shot']}: {have} frames recorded, {round(p['to'] * own)} wanted; the last one is held")
     secs = p['to'] - p.get('from', 0)
-    inputs += ['-framerate', str(rate), '-start_number', str(a), '-t', f'{(b - a) / rate:.3f}', '-i', os.path.join(folder, '%05d.jpg')]
-    chain.append(f'[{i}:v]scale={W}:-2,pad={W}:{H}:0:0:0x13252A,setsar=1,tpad=stop_mode=clone:stop_duration={max(0, secs - (b - a) / rate):.3f},trim=duration={secs:.3f},setpts=PTS-STARTPTS[v{i}]')
+    inputs += ['-framerate', str(own), '-start_number', str(a), '-t', f'{(b - a) / own:.3f}', '-i', os.path.join(folder, '%05d.jpg')]
+    chain.append(f'[{i}:v]fps={rate},scale={W}:-2,pad={W}:{H}:0:0:0x13252A,setsar=1,tpad=stop_mode=clone:stop_duration={max(0, secs - (b - a) / own):.3f},trim=duration={secs:.3f},setpts=PTS-STARTPTS[v{i}]')
     last = 0.0
     for l in p.get('lines', []):
         wav = os.path.join(voice, l['id'] + '.wav')
@@ -54,7 +55,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
-Style: c,Overpass,60,&H00FFFFFF,&H00000000,&H00000000,0,1,0,0,2,40,40,20
+Style: c,Overpass,80,&H00FFFFFF,&H00000000,&H00000000,0,1,0,0,2,54,54,27
 
 [Events]
 Format: Layer, Start, End, Style, Text

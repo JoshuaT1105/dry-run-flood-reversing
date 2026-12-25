@@ -104,12 +104,15 @@ export class Timeline {
     this.at(this.minute);
   }
   private y: (v: number) => number = () => 0;
+  /** rain at the playhead, mm/h */
+  rain = 0;
 
   at(minute: number): void {
     this.minute = minute;
     const d = this.data;
     if (!d || !this.head) return;
     const v = this.levelAt(d.other ?? d.level, minute), r = d.rain[Math.min(Math.floor(minute), d.rain.length - 1)] ?? 0;
+    this.rain = r;
     this.head.setAttribute('transform', `translate(${this.x0 + (minute / d.minutes) * (this.x1 - this.x0)} 0)`);
     this.head.lastElementChild!.setAttribute('cy', String(this.y(v)));
     this.svg.setAttribute('aria-valuenow', String(Math.round(minute)));
