@@ -20,7 +20,7 @@
     { "shot": "budget", "to": 24, "lines": [
       { "id": "budget1", "at": 0.4, "say": "Those prices show where to look for dry dams: banks of earth that hold a storm back and let it out slowly.", "show": "Those prices show where to look for dry dams:| banks of earth that hold a storm back and let it out slowly." },
       { "id": "budget2", "at": 6.8, "say": "Dry Run builds each promising dam in the model and runs the whole storm again.", "show": "Dry Run builds each promising dam in the model| and runs the whole storm again." },
-      { "id": "budget3", "at": 11.8, "say": "RESULTLINE", "show": "RESULTLINE" },
+      { "id": "budget3", "at": 11.8, "say": "For nineteen million dollars, nine small dams avoid eleven percent of the damage. The best simple rule avoids eight and a half.", "show": "For $19 million, nine small dams avoid 11% of the damage.| The best simple rule avoids 8.5%." },
       { "id": "budget4", "at": 19.2, "say": "The tunnel the county is digging does far more, and costs far more." }
     ] },
     { "shot": "dam", "to": 6, "lines": [

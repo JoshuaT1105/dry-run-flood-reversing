@@ -63,7 +63,7 @@ const map = gunzipSync(readFileSync(new URL('bucket-2016.gzb', DATA))), F = JSON
 const land = Array.from(map, (b, k) => ({ b, far: Math.hypot(F.x0 + ((k % F.cols) + 0.5) * F.res - 3228, F.y1 - (Math.floor(k / F.cols) + 0.5) * F.res - 3290) })).filter((_, k) => inside[k]);
 const top = [...land].sort((p, q) => q.b - p.b).slice(0, Math.round(land.length / 10)), beyond = (l: typeof land) => l.filter((q) => q.far > MILE).length / l.length;
 const mean = (from: number, to: number) => { const l = land.filter((q) => q.far >= from && q.far < to); return l.reduce((a, q) => a + harmOfByte(q.b), 0) / l.length; };
-const where = { top: +beyond(top).toFixed(3), all: +beyond(land).toFixed(3), near: +mean(0, 400).toFixed(1), far: +mean(2000, 3000).toFixed(1) };
+const where = { top: +beyond(top).toFixed(3), all: +beyond(land).toFixed(3), near: +mean(0, 400).toFixed(2), far: +mean(2000, 3000).toFixed(2) };
 console.log('where the costly rain falls', where);
 
 const gpu = JSON.parse(readFileSync(arg('gpu', ''), 'utf8').replace(/^[^{]*/, '').replace(/}[^}]*$/, '}')) as { peak: { rel: number }; source: { rel: number } };
