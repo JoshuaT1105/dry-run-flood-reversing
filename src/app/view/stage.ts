@@ -70,6 +70,7 @@ export class Stage {
   private films = new Map<string, { tex: Texture; frame: number }>();
   /** Middle of each dam shown, map metres, in building order. */
   pins: [number, number][] = [];
+  private spill = new Float32Array(16);
   private dams: Entity | null = null;
   private ghost: Entity | null = null;
   private all: ShaderMaterial[] = [];
@@ -202,6 +203,7 @@ export class Stage {
     M.dam.setParameter('uAlpha', 1);
     M.ghost.setParameter('uColor', [0.985, 0.780, 0.200]);
     M.ghost.setParameter('uAlpha', 0.55);
+    for (const m of [M.dam, M.ghost]) m.setParameter('uSpill[0]', new Float32Array(16));
     M.dam.cull = M.ghost.cull = CULLFACE_NONE;
     M.ghost.blendType = BLEND_NORMAL;
     M.ghost.depthWrite = false;
@@ -387,6 +389,14 @@ export class Stage {
     m.setParameter('uFlow', [g.x0, g.y1, g.res, mix]);
     m.setParameter('uFlowSize', new Int32Array([g.cols, g.rows]));
     this.findWet(g, a, b);
+    // How deep the water stands on the top of each dam: there it runs over and down the other side.
+    const deep = (q: Uint8Array, k: number) => (q[k] / 255) ** 2 * 8;
+    this.spill.fill(0);
+    this.pins.slice(0, 16).forEach(([x, y], i) => {
+      const k = Math.floor((g.y1 - y) / g.res) * g.cols + Math.floor((x - g.x0) / g.res);
+      this.spill[i] = deep(a, k) * (1 - mix) + deep(b, k) * mix;
+    });
+    this.mats.dam.setParameter('uSpill[0]', this.spill);
   }
 
   /** Squares without a drop are not drawn. */
@@ -513,16 +523,18 @@ export class Stage {
       p.forEach((q, i) => { pos.push(...q); nor.push(n[0], n[2], -n[1]); uv.push(...U[i]); });
       idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
     };
-    for (const d of dams) {
+    for (const [j, d] of dams.entries()) {
       const [p, q] = [d.line[0], d.line[d.line.length - 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
       const ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, half = (d.width ?? 5) / 2, ROWS = 5;
-      const crest = d.crest + 0.6;
+      const crest = d.crest + 0.1;
       // Each end runs on into the bank until the ground is as high as the crest. Where it never is, the end slopes down to it.
       const reach = (from: number, s: number): [number, boolean] => {
         for (let k = 0; k <= 26; k += 2) if (this.heightAt(p[0] + ux * (from + s * k), p[1] + uy * (from + s * k)) > crest - 0.2) return [from + s * (k + 1.5), true];
         return [from + s * 12, false];
       };
       const [t0, met0] = reach(0, -1), [t1, met1] = reach(l, 1), n = Math.max(4, Math.ceil((t1 - t0) / 3)), along = (i: number) => t0 + ((t1 - t0) * i) / n;
+      // The shader has to know which dam this is, and where along it water can run over: not on the ends in the banks.
+      const on = (t: number) => 1000 * j + (t > -4 && t < l + 4 ? t + 40 : 0);
       const topAt = (i: number) => {
         const t = along(i), g = this.heightAt(p[0] + ux * t, p[1] + uy * t) + 0.15, k = Math.min(met0 ? 1 : (t - t0) / 8, met1 ? 1 : (t1 - t) / 8);
         return k >= 1 ? crest : Math.min(crest, g + (crest - g) * Math.max(0, k));
@@ -535,9 +547,9 @@ export class Stage {
       };
       for (let i = 0; i < n; i++) {
         const [a, b] = [along(i), along(i + 1)];
-        quad([side(i, -1, 0), side(i + 1, -1, 0), side(i + 1, 1, 0), side(i, 1, 0)], [[a, 0], [b, 0], [b, 0], [a, 0]]);
+        quad([side(i, -1, 0), side(i + 1, -1, 0), side(i + 1, 1, 0), side(i, 1, 0)], [[on(a), 0], [on(b), 0], [on(b), 0], [on(a), 0]]);
         for (const s of [-1, 1])
-          for (let k = 0; k < ROWS; k++) quad([side(i, s, k), side(i + 1, s, k), side(i + 1, s, k + 1), side(i, s, k + 1)], [[a, k / ROWS + 0.03], [b, k / ROWS + 0.03], [b, (k + 1) / ROWS], [a, (k + 1) / ROWS]]);
+          for (let k = 0; k < ROWS; k++) quad([side(i, s, k), side(i + 1, s, k), side(i + 1, s, k + 1), side(i, s, k + 1)], [[on(a), k / ROWS + 0.03], [on(b), k / ROWS + 0.03], [on(b), (k + 1) / ROWS], [on(a), (k + 1) / ROWS]]);
       }
       // The pipe comes out on the low side, where the valley floor is deepest.
       let at = 0, floor = Infinity;
@@ -552,7 +564,7 @@ export class Stage {
         quad([c(-w, 0, up), c(w, 0, up), c(w, -4, up), c(-w, -4, up)], plain);
         for (const e of [-w, w]) quad([c(e, 0, -0.8), c(e, 0, up), c(e, -4, up), c(e, -4, -0.8)], plain, [ux * e, uy * e]);
       }
-      for (const i of [0, n]) quad([side(i, -1, 0), side(i, 1, 0), side(i, 1, ROWS), side(i, -1, ROWS)], [[0, 0.03], [0, 0.03], [0, 1], [0, 1]]);
+      for (const i of [0, n]) quad([side(i, -1, 0), side(i, 1, 0), side(i, 1, ROWS), side(i, -1, ROWS)], [[1000 * j, 0.03], [1000 * j, 0.03], [1000 * j, 1], [1000 * j, 1]]);
     }
     const mesh = new Mesh(this.device);
     mesh.setPositions(pos);

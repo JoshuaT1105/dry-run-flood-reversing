@@ -21,7 +21,7 @@
     { "shot": "budget", "to": 26.6, "lines": [
       { "id": "budget1", "at": 0.4, "say": "Those prices show where to look for dry dams: banks of earth that hold a storm back and let it out slowly.", "show": "Those prices show where to look for dry dams:| banks of earth that hold a storm back and let it out slowly." },
       { "id": "budget2", "at": 6.8, "say": "Dry Run builds each promising dam in the model and runs the whole storm again.", "show": "Dry Run builds each promising dam in the model| and runs the whole storm again." },
-      { "id": "budget3", "at": 11.8, "say": "For nineteen million dollars, nine small dams avoid eleven percent of the damage. Buying the cheapest storage avoids eight and a half. Dams placed where the flood map is deepest avoid two.", "show": "For $19 million, nine small dams avoid 11% of the damage.| Buying the cheapest storage avoids 8.5%.| Dams placed where the flood map is deepest avoid 2%." },
+      { "id": "budget3", "at": 11.8, "say": "For nineteen million dollars, nine small dams avoid eleven percent of the damage. Buying the cheapest storage avoids eight and a half. Dams placed where the flood map is deepest avoid two.", "show": "For $19 million, nine small dams avoid 11% of the damage ($2.7 million).| Buying the cheapest storage avoids 8.5% ($2.1 million).| Dams placed where the flood map is deepest avoid 2% ($0.5 million)." },
       { "id": "budget4", "at": 22.5, "say": "The tunnel the county is digging does far more, and costs far more." }
     ] },
     { "shot": "dam", "to": 7.7, "lines": [
@@ -29,7 +29,7 @@
     ] },
     { "shot": "build", "to": 14, "lines": [
       { "id": "build1", "at": 0.4, "say": "You can try your own. Set a dam, press run, and the full flood model runs on your own graphics card.", "show": "You can try your own. Set a dam, press run,| and the full flood model runs on your own graphics card." },
-      { "id": "build2", "at": 8.0, "say": "There is no account and nothing to install, so anyone can try it for free.", "show": "There is no account and nothing to install, so anyone can try it for free.| (This run is sped up: the computer that recorded it has no graphics card.)" }
+      { "id": "build2", "at": 8.0, "say": "There is no account and nothing to install, so anyone can try it for free.", "show": "There is no account and nothing to install, so anyone can try it for free.| (Sped up: no graphics card here. The live model is coarser, so its totals are lower.)" }
     ] },
     { "shot": "anywhere", "to": 19, "lines": [
       { "id": "any1", "at": 0.5, "say": "It is not only for one town. Type a name, and Dry Run builds a rough model from open maps and prices the rain there too.", "show": "It is not only for one town. Type a name,| and Dry Run builds a rough model from open maps and prices the rain there too." },

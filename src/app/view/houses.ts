@@ -81,6 +81,7 @@ export function houseMesh(all: Building[], shown: (b: Building) => boolean, tall
     }
     poly = poly.map((p): P2 => [p[0] - cx, p[1] - cy]);
     if (area < 0) { poly.reverse(); area = -area; } // counter-clockwise seen from above, so outside is on the right of each wall
+    poly = grow(poly, -0.04); // shared walls stand 8 cm apart, or the two would flicker
     const n = poly.length, foot = b.z, cls = b.cls ?? '';
     const push = (x: number, y: number, h: number, N: number[], u: number, v: number, kind: number) => {
       pos.push(x + cx, y + cy, foot + h * tall); nor.push(N[0], N[1], N[2]); uv.push(u, v); id.push(number, kind);
@@ -120,7 +121,7 @@ export function houseMesh(all: Building[], shown: (b: Building) => boolean, tall
     } else planes.push([0, 0, b.h - 0.1]);
     const roof = (x: number, y: number) => Math.min(...planes.map((p) => at(p, x, y)));
 
-    const lid = pitched ? grow(poly, 0.45) : poly;
+    const lid = pitched ? grow(poly, shared ? 0.03 : 0.49) : poly; // in a row the eaves would run into the next house
     planes.forEach((p, i) => {
       let part = lid;
       planes.forEach((o, j) => { if (j !== i && part.length > 2) part = below(part, p, o); });

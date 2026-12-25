@@ -130,7 +130,9 @@ void main(void) {
   vec3 p = picture(vMap);
   vec4 g = texture2D(tNoise, vMap / 61.0), h = texture2D(tNoise, vMap / 17.0 + 0.37);
   float close = clamp(0.42 / px - 0.5, 0.0, 1.0);
-  p *= 0.90 + 0.20 * g.r + near * 0.22 * (h.g - 0.5);
+  // From far away the noise would repeat in rows, so a wider, turned copy takes over.
+  float far = texture2D(tNoise, mat2(0.80, 0.60, -0.60, 0.80) * vMap / 1130.0).r, small = clamp(1.0 / px - 0.35, 0.0, 1.0);
+  p *= 0.90 + 0.20 * mix(far, g.r, small) + near * 0.22 * (h.g - 0.5);
   if (close > 0.0) p *= 1.0 + close * 0.34 * (texture2D(tNoise, vMap / 4.3).g - 0.5);
   n = normalize(n + vec3(h.b - 0.5, 0.0, h.a - 0.5) * 0.22 * near);
 
@@ -574,6 +576,7 @@ varying vec3 vW;
 varying vec2 vUv;
 uniform vec3 uColor;
 uniform float uAlpha;
+uniform float uSpill[16];     // depth of the water on top of each dam, m
 ${LIGHT}
 void main(void) {
   vec3 n = dot(vN, vN) > 1e-6 ? normalize(vN) : vec3(0.0, 1.0, 0.0);
@@ -598,6 +601,17 @@ void main(void) {
     p = mix(p, vec3(0.560, 0.600, 0.400) * (0.85 + 0.3 * g.g), smoothstep(0.62, 1.0, vUv.y + 0.40 * (h.g - 0.5)) * 0.85);
     open = 1.0 - 0.45 * smoothstep(0.55, 1.0, vUv.y);
     n = normalize(n + vec3(g.b - 0.5, 0.0, g.a - 0.5) * 0.45 * near);
+  }
+  if (!concrete) {
+    // Water runs over the top and down the far side when the pond is full.
+    float dam = floor(vUv.x / 1000.0 + 0.0005), along = vUv.x - 1000.0 * dam;
+    float over = smoothstep(0.01, 0.07, uSpill[int(min(dam, 15.0))]) * smoothstep(5.0, 38.0, along);
+    // White water over the wet bank: long soft streaks that slide down and break up towards the foot.
+    float down = vP.z * 0.021 + uMood.w * 0.050, foot = smoothstep(0.35, 1.0, vUv.y);
+    float wide = texture2D(tNoise, vec2(along / 41.0, down * 0.7)).r, fine = texture2D(tNoise, vec2(along / 13.0 + 0.3, down * 1.9)).g;
+    float torn = texture2D(tNoise, vec2(along / 9.0, vP.z / 7.0 + uMood.w * 0.35)).b;
+    float veil = clamp(0.62 + 1.1 * (wide - 0.5) + 0.7 * (fine - 0.5) + (0.25 + 0.55 * foot) * (torn - 0.5) + 0.22 * foot, 0.12, 0.96);
+    p = mix(p, crest ? mix(p, mix(vec3(0.22, 0.36, 0.41), vec3(0.72, 0.80, 0.82), smoothstep(0.42, 0.72, texture2D(tNoise, vP.xy / 14.0 + uMood.w * 0.03).g)), 0.84) : mix(p * 0.96, vec3(0.90, 0.95, 0.96), veil), over);
   }
   vec3 c = lit(p, n, 1.0, open);
   if (!concrete) c = max(c, p * p * 0.50 * open);

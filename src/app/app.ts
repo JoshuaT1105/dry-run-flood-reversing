@@ -576,7 +576,8 @@ export class App {
       taken.push([x - w, p.y - 44, x + w, p.y + 12]);
     }
     LABELS.forEach((l, i) => {
-      const p = this.stage.project(l.x, l.y, l.lift), e = this.labels[i], w = (this.widths[i] ||= e.offsetWidth) / 2 + 3, spot: [number, number, number, number] = [p.x - w, p.y - 18, p.x + w, p.y];
+      // Close by, a name hangs lower, or it would stand on the houses behind its place.
+      const p = this.stage.project(l.x, l.y, Math.min(l.lift, 6 + near * 0.014)), e = this.labels[i], w = (this.widths[i] ||= e.offsetWidth) / 2 + 3, spot: [number, number, number, number] = [p.x - w, p.y - 18, p.x + w, p.y];
       const show = this.stage === this.home.stage && p.ok && near < 11000 && near > 380 && p.x > w && p.x < this.box.clientWidth - w && p.y > 20 && p.y < this.box.clientHeight * (1 - this.stage.rig.cover) && !taken.some((q) => q[0] < spot[2] && q[2] > spot[0] && q[1] < spot[3] && q[3] > spot[1]);
       if (show) taken.push(spot);
       e.style.opacity = show ? '1' : '0';
