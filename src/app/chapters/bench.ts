@@ -106,7 +106,7 @@ export function bench(app: App, P: BenchPlace): Bench {
 
   /** The dams cannot change while a storm runs. */
   const fix = (on: boolean) => { suggest.disabled = plan.disabled = on; for (const b of list.querySelectorAll('button')) b.disabled = on; };
-  const stop = () => { live.stop(); cancel(); busy = false; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; fix(false); };
+  const stop = () => { live.stop(); cancel(); busy = false; go.textContent = 'Run the storm'; progress.hidden = when.hidden = true; fix(false); app.sharpen(); };
   /** The visitor pressed Stop. */
   const halt = () => {
     stop();

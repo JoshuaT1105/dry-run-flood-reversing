@@ -25,6 +25,7 @@ if (!shot.live) await page.clock.pauseAt(await page.evaluate(() => Date.now() + 
 // Draw only the frames that are kept.
 const drawing = (on) => page.evaluate((v) => { dryrun.stage.app.autoRender = v; }, on);
 if (!shot.live) await drawing(false);
+await page.evaluate(() => { dryrun.steady = true; dryrun.sharp = Infinity; dryrun.fit(); }); // full size, however slow this computer is
 for (let i = 0; i < 12; i++) await step(100); // past the loading screen
 
 // A pointer that can be seen, for shots with clicks.

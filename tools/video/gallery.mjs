@@ -27,7 +27,7 @@ const pictures = {
   /** The name beside the priced valley. */
   '0-cover': async (p) => {
     await priced(p);
-    await fly(p, { x: 1950, y: 3000, dist: 7500, yaw: 294, pitch: 45 });
+    await fly(p, { x: 1850, y: 2950, dist: 8300, yaw: 294, pitch: 45 });
     await p.evaluate(() => {
       const body = document.querySelector('.body'), name = document.createElement('h2'), line = document.createElement('p');
       for (const e of document.querySelectorAll('.top, .steps, .foot, .views, .timeline, .labels')) e.style.visibility = 'hidden';
@@ -61,7 +61,7 @@ for (const [name, set] of Object.entries(pictures)) {
   p.on('pageerror', (e) => console.log(name, 'error', e.message));
   await p.goto(url);
   await p.waitForFunction(() => window.ready === true, null, { timeout: 90000 });
-  await p.evaluate(() => { dryrun.touched = true; });
+  await p.evaluate(() => { dryrun.touched = true; dryrun.steady = true; dryrun.sharp = Infinity; dryrun.fit(); });
   await set(p);
   await p.waitForTimeout(5000);
   await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 90 });

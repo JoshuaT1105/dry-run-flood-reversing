@@ -56,7 +56,8 @@ export class Player {
   }
 
   private has(minute: number): boolean {
-    return [this.flood, this.stain, this.wave].every((f) => {
+    // Every film is asked, even if the first is not ready: then they unpack side by side.
+    return [this.flood, this.stain, this.wave].map((f) => {
       if (!f) return true;
       const p = this.place(f, minute);
       const a = p.i < 0 || f.peek(p.i) !== null, b = f.peek(p.j) !== null;
@@ -64,7 +65,7 @@ export class Player {
       const next = this.speed < 0 ? p.i - 1 : p.j + 1;
       if (next >= 0 && next < f.length) f.peek(next);
       return a && b;
-    });
+    }).every(Boolean);
   }
 
   /** True if a frame needed now will never arrive, because its download was given up. */

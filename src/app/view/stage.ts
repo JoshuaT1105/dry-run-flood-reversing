@@ -54,6 +54,9 @@ export class Stage {
   flowing = true;
   private clock = 0;
   onFrame: ((dt: number) => void) | null = null;
+  /** this computer has drawn fewer than 20 pictures a second for a while */
+  onSlow: (() => void) | null = null;
+  private late = 0;
 
   static async create(canvas: HTMLCanvasElement, data: StageData): Promise<Stage> {
     const device = await createGraphicsDevice(canvas, { deviceTypes: ['webgl2'], antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -182,7 +185,10 @@ export class Stage {
   // ---------------------------------------------------------------- frame
 
   private tick(dt: number): void {
-    dt = Math.min(dt, 0.1);
+    // One quick picture starts the count again. A pause of seconds is a hidden tab, not a slow computer.
+    this.late = dt > 0.05 && dt < 3 ? this.late + dt : 0;
+    if (this.late > 1.5) { this.late = 0; this.onSlow?.(); }
+    dt = Math.min(dt, 0.25);
     if (this.flowing) this.clock += dt;
     this.onFrame?.(dt);
     this.rig.update(dt);

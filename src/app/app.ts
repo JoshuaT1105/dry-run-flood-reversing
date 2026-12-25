@@ -276,8 +276,30 @@ export class App {
     this.stage.setDamage(share, strength);
   }
 
+  /** Canvas pixels for each pixel of the page. A slow computer gets fewer, so that the films stay films. */
+  private sharp = Infinity;
+  /** what it was before the live model, which shares the graphics card, slowed the picture down */
+  private sharpBefore: number | null = null;
+  /** Keeps every pixel however slow it gets, for taking pictures. */
+  steady = false;
+
   private fit(): void {
-    this.stage.resize(this.box.clientWidth, this.box.clientHeight, Math.min(devicePixelRatio || 1, 2));
+    this.stage.resize(this.box.clientWidth, this.box.clientHeight, Math.min(devicePixelRatio || 1, 2, this.sharp));
+  }
+  /** The live model has stopped: back to the picture as it was before. */
+  sharpen(): void {
+    if (this.sharpBefore === null) return;
+    this.sharp = this.sharpBefore;
+    this.sharpBefore = null;
+    this.fit();
+  }
+  private coarser(): void {
+    if (this.steady) return;
+    const now = Math.min(devicePixelRatio || 1, 2, this.sharp);
+    if (now <= 0.5) return;
+    if (this.step === 'build' || this.step === 'anywhere') this.sharpBefore ??= this.sharp;
+    this.sharp = Math.max(0.5, now * 0.62);
+    this.fit();
   }
 
   // ---------------------------------------------------------------- a second town on the table
@@ -290,6 +312,7 @@ export class App {
     stage.rig.slow = this.slow;
     stage.flowing = !this.slow;
     stage.rig.onGrab = () => { this.touched = true; };
+    stage.onSlow = () => { if (this.stage === stage) this.coarser(); };
     stage.onFrame = (dt) => {
       if (this.stage !== stage) return;
       const bar = this.timeline.root;
@@ -389,6 +412,7 @@ export class App {
     this.chapter?.leave?.();
     this.chapter = null;
     this.step = id;
+    this.sharpen();
     if (push && chapterIn(location.hash) !== id) address(`#${id}`, true); // so that Back returns to the last chapter
     this.touched = false;
     this.onPick = this.onPoint = null;
