@@ -116,8 +116,8 @@ City, which cost about $290 and $340 for each m³. Reports on a third disagree, 
 **What the county is doing.** Howard County has built three storage ponds above the town since 2022 and is digging a
 tunnel. We put the tunnel in the model too. Taking its stated 98 m³ a second out of the stream, at the two places where
 the county says the water will go in, cuts the model's damage in the 2016 storm from $25.2 million to $15.3 million.
-That is far more than our small dams do. It also costs far more: over $250 million in the county's report of February
-2026. With both, the damage falls to $13.7 million. Small dams are one part of an answer, and the app says so.
+That is far more than our small dams do. It also costs far more: over $250 million, by the county's February 2026
+report. With both, the damage falls to $13.7 million. Small dams are one part of an answer, and the app says so.
 
 **What it leaves out:** storm drains, blocked culverts, moving soil, land ownership, dam safety rules and what
 neighbours want. The ground is as surveyed in December 2018, so the county's three new ponds are not in it and part of
