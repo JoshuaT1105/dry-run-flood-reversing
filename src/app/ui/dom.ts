@@ -29,7 +29,7 @@ export function s(tag: string, props: Props = {}, ...kids: Child[]): SVGElement 
 
 export const usd = (v: number): string => {
   const a = Math.abs(v), sign = v < 0 ? '-' : '';
-  if (a >= 9.95e6) return `${sign}$${Math.round(a / 1e6)} million`;
+  if (a >= 99.5e6) return `${sign}$${Math.round(a / 1e6)} million`;
   if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(1)} million`;
   if (a >= 1e3) return `${sign}$${Math.round(a / 1e3).toLocaleString('en-US')},000`;
   return `${sign}$${Math.round(a)}`;

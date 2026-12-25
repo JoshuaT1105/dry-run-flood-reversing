@@ -111,10 +111,11 @@ export interface Chapter {
 const STEPS = [['flood', 'Flood'], ['rewind', 'Rewind'], ['catch', 'Catch'], ['build', 'Build'], ['anywhere', 'Anywhere'], ['proof', 'Proof']] as const;
 export type StepId = (typeof STEPS)[number][0];
 
-export const VIEWS: Record<'all' | 'street' | 'valley' | 'above', Partial<View>> = {
+export const VIEWS: Record<'all' | 'street' | 'valley' | 'above' | 'pools', Partial<View>> = {
   all: { x: 1950, y: 2850, dist: 10500, yaw: 292, pitch: 40 },
   valley: { x: 2350, y: 3260, dist: 3700, yaw: 288, pitch: 34 },
   street: { x: 3130, y: 3300, dist: 820, yaw: 286, pitch: 27 },
+  pools: { x: 1650, y: 2970, dist: 1500, yaw: 290, pitch: 35 },
   above: { x: 1950, y: 3150, dist: 9800, yaw: 300, pitch: 58 },
 };
 
@@ -241,7 +242,7 @@ export class App {
     this.player.onStall = () => { this.timeline.setPlaying(false); this.broke(); };
     this.wire(this.home);
     this.fit();
-    new ResizeObserver(() => this.fit()).observe(this.box);
+    new ResizeObserver(() => { this.resized = true; }).observe(this.box);
     for (const b of this.nav.values()) b.disabled = false;
     await stage.rig.fly(VIEWS.all, 0);
     addEventListener('popstate', () => void this.go(chapterIn(location.hash) ?? 'flood', false));
@@ -282,6 +283,10 @@ export class App {
   private sharpBefore: number | null = null;
   /** Keeps every pixel however slow it gets, for taking pictures. */
   steady = false;
+  /** how often the full picture has been tried again */
+  private tries = 0;
+  /** The box has a new size. The canvas follows with the next picture, because a new size wipes it. */
+  private resized = false;
 
   private fit(): void {
     this.stage.resize(this.box.clientWidth, this.box.clientHeight, Math.min(devicePixelRatio || 1, 2, this.sharp));
@@ -315,6 +320,7 @@ export class App {
     stage.onSlow = () => { if (this.stage === stage) this.coarser(); };
     stage.onFrame = (dt) => {
       if (this.stage !== stage) return;
+      if (this.resized) { this.resized = false; this.fit(); }
       const bar = this.timeline.root;
       stage.rig.cover = bar.hidden ? 0 : (bar.offsetHeight + 24) / Math.max(1, this.box.clientHeight);
       this.player.tick(dt);
@@ -413,6 +419,8 @@ export class App {
     this.chapter = null;
     this.step = id;
     this.sharpen();
+    this.stage.late = 0;
+    if (this.sharp < Infinity && this.stage.quick > 5 && this.tries++ < 2) { this.sharp = Infinity; this.fit(); }
     if (push && chapterIn(location.hash) !== id) address(`#${id}`, true); // so that Back returns to the last chapter
     this.touched = false;
     this.onPick = this.onPoint = null;

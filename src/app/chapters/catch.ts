@@ -115,8 +115,12 @@ export function catchChapter(app: App): Chapter {
     void show();
   });
 
+  /** The film goes to two dams on the Tiber Branch, where the pools can be seen filling. */
+  let near = false;
   const stopFilm = () => {
     filming++;
+    if (near && !app.touched) void stage.rig.fly(VIEWS.all, 2.5);
+    near = false;
     app.playing(0);
     player.flood = null;
     player.reset();
@@ -149,6 +153,7 @@ export function catchChapter(app: App): Chapter {
       app.timeline.set(app.timelineOf(app.flood, film));
       player.onTime = (m) => { app.timeline.at(m); app.showHurt(film.head, m, priced && map ? 0 : 1); };
       player.seek(app.slow ? app.peakMinute() : 20);
+      if (!app.touched) { near = true; void stage.rig.fly({ ...VIEWS.pools, dist: matchMedia('(max-width: 860px)').matches ? 2100 : 1500 }, 3); }
       app.playing(app.slow ? 0 : PLAY_SPEED);
       const all = other ? `The recording is of all ${count(P.steps[P.best].count, 'dam')}, so the budget is back at ${words(most)}. ` : '';
       if (app.slow) tell(h('p', { class: 'small' }, `${all}This is the storm at its height. Press Play below the model to run it, or drag the time.`));
@@ -255,7 +260,7 @@ export function catchChapter(app: App): Chapter {
       fold('What this leaves out',
         h('p', { class: 'small' }, 'This is a screening study by a student, not an engineering design. Land ownership, soils, dam safety and what the town wants are not in it. The Weather Service puts the chance of rain like that of July 2016 at this gauge at 1 in 1,000 or less in any year, though a second such storm came 22 months later.'),
         h('p', { class: 'small' }, `The ground is as surveyed in December 2018. Since then the county has finished three storm ponds in this valley, and they are not in the model.${Q?.near.count ? ` ${Q.near.count === 1 ? 'One of these dams stands' : `${Q.near.count} of these dams stand`} close to those ponds, within about ${Q.near.within} m. Without ${Q.near.count === 1 ? 'it' : 'them'} the plan avoids ${words(base.damage - Q.near.damage)} instead of ${words(saved)}.` : ''}`)),
-      ...(P.live?.length ? [h('p', {}, h('button', { type: 'button', class: 'link', onclick: () => { app.ask = { storm: '2018', scale: 1, dams: P.live! }; void app.go('build'); } }, 'Set these dams in Build'), ' and try them yourself in either storm, with more rain or less.', P.live.length < P.ponds.length ? ` ${shorter(P.live.length, P.ponds.length)}` : '')] : []),
+      ...(P.live?.length ? [h('p', {}, h('button', { type: 'button', class: 'link', onclick: () => { app.ask = { storm: '2016', scale: 1, dams: P.live! }; void app.go('build'); } }, 'Set these dams in Build'), ' and try them yourself in either storm, with more rain or less.', P.live.length < P.ponds.length ? ` ${shorter(P.live.length, P.ponds.length)}` : '')] : []),
     ],
     foot: [app.next('build', 'Build your own'), watch],
     leave: () => {

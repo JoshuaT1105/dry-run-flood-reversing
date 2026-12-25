@@ -56,7 +56,10 @@ export class Stage {
   onFrame: ((dt: number) => void) | null = null;
   /** this computer has drawn fewer than 20 pictures a second for a while */
   onSlow: (() => void) | null = null;
-  private late = 0;
+  /** seconds of slow pictures in a row */
+  late = 0;
+  /** seconds without a slow picture */
+  quick = 0;
 
   static async create(canvas: HTMLCanvasElement, data: StageData): Promise<Stage> {
     const device = await createGraphicsDevice(canvas, { deviceTypes: ['webgl2'], antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -72,6 +75,7 @@ export class Stage {
     opt.graphicsDevice = device;
     opt.componentSystems = [CameraComponentSystem, RenderComponentSystem] as never;
     this.app.init(opt);
+    this.app.maxDeltaTime = 0.25; // the engine's own limit of 0.1 s would slow the films below 10 pictures a second
     this.app.setCanvasFillMode(FILLMODE_NONE);
     this.app.setCanvasResolution(RESOLUTION_FIXED, canvas.width, canvas.height);
 
@@ -186,6 +190,7 @@ export class Stage {
 
   private tick(dt: number): void {
     // One quick picture starts the count again. A pause of seconds is a hidden tab, not a slow computer.
+    this.quick = dt > 0.05 ? 0 : this.quick + dt;
     this.late = dt > 0.05 && dt < 3 ? this.late + dt : 0;
     if (this.late > 1.5) { this.late = 0; this.onSlow?.(); }
     dt = Math.min(dt, 0.25);
@@ -223,7 +228,9 @@ export class Stage {
     const w = Math.max(1, Math.round(cssW * ratio)), h = Math.max(1, Math.round(cssH * ratio));
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
-    this.app.setCanvasResolution(RESOLUTION_FIXED, w, h);
+    // The engine multiplies by the pixel ratio once more when that is below 1, as in a browser that is zoomed out.
+    const k = Math.min(this.device.maxPixelRatio, devicePixelRatio || 1);
+    this.app.setCanvasResolution(RESOLUTION_FIXED, w / k, h / k);
   }
 
   // ---------------------------------------------------------------- what is shown

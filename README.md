@@ -147,3 +147,6 @@ Weather radar from NOAA. Town names from GeoNames (CC BY 4.0). World terrain fro
 view is drawn with the [PlayCanvas](https://playcanvas.com) engine. The typeface is Overpass (SIL Open Font License
 1.1). The licence texts of the engine, the libraries and the typeface are in [public/licences.txt](public/licences.txt).
 Everything else is listed in [docs/SOURCES.md](docs/SOURCES.md).
+
+This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions. It wrote most
+of the code and the text. The voice in the video is Kokoro, an open voice model.

@@ -229,7 +229,7 @@ export function anywhereChapter(app: App): Chapter {
       status, progress, below,
       h('details', {}, h('summary', {}, 'How far to trust it'),
         h('p', { class: 'small' }, 'Outside Ellicott City nothing has been checked against a real flood. Even in Ellicott City, dams chosen on 8 m cells avoided $3.3 million of damage there, but only $2.6 million on 4 m cells. The cells here are 10 m, so treat suggested dams as places to look, not as answers. Where there is no detailed survey the ground can be several metres off, and small streams are guessed from its shape. Rivers that begin outside the square carry less water than they should. Dollar values use United States building costs.'),
-        h('p', { class: 'small' }, 'The name you type is looked up on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Town names come from GeoNames.')),
+        h('p', { class: 'small' }, 'The name you type is looked up on this computer. Only the map tiles for the square you choose are requested, from two public archives: Overture Maps, and the Mapzen Terrain Tiles on AWS. Buildings and roads © OpenStreetMap contributors and Overture Maps Foundation. Town names come from GeoNames.')),
     ],
     foot: [foot, app.next('proof', 'Can you trust it?', 'btn plain')],
     leave: () => {

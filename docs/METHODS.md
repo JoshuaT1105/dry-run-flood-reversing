@@ -210,8 +210,8 @@ the estimate alone avoid $1.7 million with $19.2 million, less than the $2.1 mil
 | Backward run against re-running, 12 single cells of the same made-up town, without the limiter | within 0.2% | `tests/adjoint.test.ts` |
 | Taylor test on that town, without the limiter: halve the change, the leftover falls 4 times | order above 1.8 | same |
 | The price map of the real valley against more and less rain on parts of it | see below | `tools/blocks.ts`, `tools/windows.ts` |
-| C code against plain double precision, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
-| Browser version (WebGL 2) against plain double precision | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
+| C code against plain double precision on a made-up town of that kind, forward and backward | 1 part in 1000 | `tests/native.test.ts` |
+| Browser version (WebGL 2) against plain double precision on a made-up town of that kind | depths 0.2%, prices 2% | `tests/browser/run.mjs` |
 | The live model in a browser against the C code, 25 minutes of the real storm on the whole town | depth within one step of the display scale, price within about 12% | `tools/livecheck.ts` |
 
 **The price map of the real valley.** The valley was cut into 31 blocks, 640 m wide. Each block got 10% more rain in one
@@ -219,11 +219,20 @@ run of the whole storm and 10% less in another, and the change in damage was com
 the map is 1.7% off on 4 m cells, and 1.5% off on 8 m cells. Without the limiter the 8 m map is 5.9% off and 5.2% too
 low.
 
+**Smaller patches.** `tools/windows.ts` cuts eight pieces, 364 m wide, out of the valley on 4 m cells and makes a
+backward run for each. Four are places where the backward run without the limiter had failed or looked doubtful. Four
+were chosen for the building value in them, and one of those had no damage. Rain was raised and lowered by 10% on 343
+patches about 52 m wide. Weighted by rain, the prices are 7% off over all of them, 1% off or less in the pieces chosen
+by value, and 20% off on the slope behind lower Main Street, where the worst patch is wrong by 22 cents a bucket. No
+stream water enters a piece from outside, so this tests the method and not the finished map. Trust the map for a block
+of land more than for a single cell.
+
 **The live model.** Every browser check ran in Chromium with the graphics drawn in software, on a computer without a
-graphics card. We have not measured it on a real card, in Safari or in Firefox. Over those 25 minutes the browser gives $1,902,841 of damage and the C code $1,902,844. The two are
-compared in the steps in which the app stores them. The deepest water agrees within one step at all 27,483 wet cells
-(about 3 cm where the water is 2 m deep). The prices agree within three steps (about 12%) at all but 29 of the 83,323
-cells where a bucket costs more than 0.2 cents. Those 29 hold 0.06% of the total price.
+graphics card. We have not measured it on a real card, in Safari or in Firefox. Over those 25 minutes the browser gives
+$1,902,841 of damage and the C code $1,902,844. The two are compared in the steps in which the app stores them. The
+deepest water agrees within one step at all 27,483 wet cells (about 3 cm where the water is 2 m deep). The prices agree
+within three steps (about 12%) at all but 29 of the 83,323 cells where a bucket costs more than 0.2 cents. Those 29 hold
+0.06% of the total price.
 
 **Step length.** On the 8 m grid the storm was run with steps of 0.7, 0.5, 0.35 and 0.2 of the limit. Damage was $16.6
 million every time. Against the shortest step, peak depths differ by 1.3 cm (root mean square over wet cells) at 0.7 and

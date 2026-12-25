@@ -1,5 +1,5 @@
 # Checks the model, builds the site and puts it on GitHub Pages at every push to main.
-# Turn it on once in the repository's settings: Pages, Source, "GitHub Actions".
+# Turn it on once in the repository's settings: Pages, Source, "GitHub Actions". Then start this workflow by hand, or push again.
 name: Site
 on:
   push:

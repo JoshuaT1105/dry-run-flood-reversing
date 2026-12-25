@@ -60,8 +60,10 @@ comes from do run the model again for each part of town: a study of Newcastle to
 shows its work, because the backward run is the film you watch.
 
 We searched for earlier work on 24 December 2026. We found flood models that run in a browser, and backward flood models
-that do not. We found none that does both and puts a dollar price on the rain for every cell of a real town. To our
-knowledge Dry Run is the first. [The sources](⟨REPO⟩/blob/main/docs/SOURCES.md) list the work it builds on.
+that do not. The closest is Deluge, another student project: it runs a flood in the browser, puts a dollar figure on
+damaged buildings and has an Ellicott City scene, but we found no backward run in it. We found none that does both and
+puts a dollar price on the rain for every cell of a real town. To our knowledge Dry Run is the first. [The
+sources](⟨REPO⟩/blob/main/docs/SOURCES.md) list the work it builds on.
 
 ## The problem
 
@@ -113,11 +115,13 @@ The full method is in [the technical report](⟨REPO⟩/blob/main/docs/METHODS.m
   all at once. The promising ones are then tested with full floods: at least 109 in all, including putting the dams in
   order and testing simpler rules.
 
-**The checks.** In single cells of a small test town the backward run matches running the flood again to under 0.01%. On
-the real valley we ran the storm 62 more times, with more and with less rain on each of 31 blocks, and the price map was
-1.7% off on average. The browser version matches the slow double-precision code to under 0.01%. Against the USGS
-estimates of the peak flows in 2016, the model is 6% high on Hudson Branch, 26% low on Tiber Branch and 23% high on New
-Cut Branch.
+**The checks.** On a small made-up town, the backward run without its limiter matches running the flood again in single
+cells to under 0.01%, and the browser version matches the slow double-precision code to under 0.01%. On the real valley
+we ran the storm 62 more times, with more and with less rain on each of 31 blocks, and the price map was 1.7% off on
+average. On patches only about 50 m wide, in eight test pieces cut out of the valley, the same method was 7% off, and
+20% off on the slope behind lower Main Street. We picked half of those pieces because the backward run had trouble
+there. So trust the map for a block of land more than for a single cell. Against the USGS estimates of the peak flows in
+2016, the model is 6% high on Hudson Branch, 26% low on Tiber Branch and 23% high on New Cut Branch.
 
 ## Engineering feasibility
 
@@ -200,7 +204,10 @@ Tiles.
 
 The flood solver, its backward run, the dam finder, the 3D app and the data pipeline were all written for this
 hackathon. Not ours: the PlayCanvas engine that draws the 3D view, the libraries listed in `package.json` and
-`data-pipeline/requirements.txt`, the Overpass typeface, and the open data above. Every source is in
+`data-pipeline/requirements.txt`, the Overpass typeface, and the open data: © OpenStreetMap contributors and Overture
+Maps Foundation (ODbL), elevation and lidar courtesy of the U.S. Geological Survey, © ESA WorldCover project 2021 /
+contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0), weather radar from
+NOAA, town names from GeoNames (CC BY 4.0) and world terrain from Mapzen Terrain Tiles. Every source is in
 [docs/SOURCES.md](⟨REPO⟩/blob/main/docs/SOURCES.md).
 
 **Use of AI.** This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions.
