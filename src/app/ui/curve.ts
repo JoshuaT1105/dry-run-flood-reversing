@@ -10,7 +10,7 @@ export interface CurveStep { cost: number; saved: number; count: number }
 export function curve(steps: CurveStep[], most: number, other: CurveStep[] = [], thumb = 9): { root: HTMLElement; mark: (i: number, budget: number) => void } {
   const W = 368, H = 112, top = 20, foot = H - 22, x0 = thumb, x1 = W - thumb, high = Math.max(...[...steps, ...other].map((q) => q.saved), 1);
   const x = (v: number) => x0 + (v / most) * (x1 - x0), y = (v: number) => foot - (Math.max(v, 0) / high) * (foot - top);
-  const stairs = (l: CurveStep[]) => `M${x(0)} ${y(l[0].saved)}${l.slice(1).map((q) => `H${x(q.cost).toFixed(1)}V${y(q.saved).toFixed(1)}`).join('')}H${x1}`, line = stairs(steps);
+  const stairs = (l: CurveStep[]) => `M${x(0)} ${y(l[0].saved)}${l.slice(1).filter((q) => q.cost <= most + 1).map((q) => `H${x(q.cost).toFixed(1)}V${y(q.saved).toFixed(1)}`).join('')}H${x1}`, line = stairs(steps);
   const unit = most > 24e6 ? 10e6 : most > 12e6 ? 5e6 : 2e6, ticks = Array.from({ length: Math.floor(most / unit) + 1 }, (_, i) => i * unit);
   const stem = s('line', { stroke: '#13252a', 'stroke-width': 1.5 }), word = s('text', { class: 'strong' });
   const dot = s('circle', { r: 5.5, fill: '#00739e', stroke: '#eef2f0', 'stroke-width': 2 });

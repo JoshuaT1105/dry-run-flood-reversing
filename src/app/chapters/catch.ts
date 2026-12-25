@@ -126,6 +126,7 @@ export function catchChapter(app: App): Chapter {
   const verdict = rival.lead > 5e4 ? `For the same money or less, Dry Run avoids at least ${usd(rival.lead)} more than each of these rules.` : rival.lag > 5e4 ? `Here a simpler rule did better: "${rival.name}" avoids ${usd(rival.lag)} more for no more money.` : `"${rival.name}" does about as well as Dry Run here.`;
   // The same comparison with half the money, where choosing well matters more.
   const theirs = P.rival?.half, early = theirs ? ` With half the money, Dry Run avoids ${usd(base.damage - under(spent.cost / 2))} and "${P.rival!.name}" ${usd(Math.max(0, base.damage - theirs.damage))}.` : '';
+  const W = app.tunnel, avoided = (v: number) => ({ value: Math.max(0, base.damage - v), text: million(base.damage - v) });
   const change = Math.round(100 * (1 - T.after / T.before));
   const test = change >= 1 ? `cut the model's damage by ${change}%, from ${words(T.before)} to ${words(T.after)}` : change <= -1 ? `made the model's damage ${-change}% worse` : 'made almost no difference';
   const tops = (year: 2016 | 2018) => P.ponds.filter((p) => p.over[year] > 0.05).length, high = P.ponds.map((p) => p.height), size = Math.min(...high) === Math.max(...high) ? `${high[0]} m` : `${Math.min(...high)} to ${Math.max(...high)} m`;
@@ -152,6 +153,17 @@ export function catchChapter(app: App): Chapter {
         h('h3', {}, 'Or let the car parks soak it up?'),
         h('p', {}, `The same backward run also prices the ground itself. The best ${(P.soak.area / 1e4).toFixed(1)} hectares of car park, rebuilt with permeable paving for ${words(P.soak.cost)}, would avoid ${usd(Math.max(0, P.soak.saved))} to ${usd(Math.max(0, P.soak.most))} of damage in this storm. That is ${Math.max(0, Math.round((100 * P.soak.saved) / P.soak.cost))} to ${cents(P.soak.most / P.soak.cost)} for each dollar. The first dam avoids ${cents((base.damage - P.steps[1].damage) / P.steps[1].cost)}.`),
         h('p', { class: 'small' }, 'A real gravel bed would take the first 212 mm as fast as it came, and then be full. The low figure lets it fill at a steady 88 mm an hour, the high one lets it take in up to 250 mm an hour for as long as water comes. Permeable paving also cleans the water and works in every small shower, which this sum leaves out.'),
+      ] : []),
+      ...(W ? [
+        h('h3', {}, 'And the tunnel the county is digging?'),
+        h('p', {}, `Howard County is digging a tunnel that can carry ${Math.round(W.capacity)} m³ of water a second from the Hudson Branch to the Patapsco River. We took up to that much water out of the model at the two places where the county says it will go in.`),
+        bars([
+          { name: 'These dams', ...avoided(spent.damage), strong: true, more: `Damage falls from ${words(base.damage)} to ${words(spent.damage)}.` },
+          { name: 'The tunnel', ...avoided(W.tunnel[2016].damage), strong: false, more: `Damage falls from ${words(base.damage)} to ${words(W.tunnel[2016].damage)}. Lower Main Street is ${W.tunnel[2016].depth.toFixed(1)} m deep.` },
+          { name: 'Both', ...avoided(W.both[2016].damage), strong: false, more: `Damage falls from ${words(base.damage)} to ${words(W.both[2016].damage)}. Lower Main Street is ${W.both[2016].depth.toFixed(1)} m deep.` },
+        ], 'Damage avoided in the 2016 storm by the dams, the tunnel and both'),
+        h('p', {}, `Small dams are no substitute for it, which agrees with the county's own studies.${W.tunnel[2016].damage - W.both[2016].damage > 5e4 ? ` Added to the tunnel, these dams avoid another ${usd(W.tunnel[2016].damage - W.both[2016].damage)}.` : ''}`),
+        h('p', { class: 'small' }, 'Our two inlets are plain pits in the stream bed. The county\'s real inlets are more complicated and may catch more or less.'),
       ] : []),
       h('h3', {}, 'Does it work on a storm it never saw?'),
       h('p', {}, `The dams were chosen on the 2016 storm only. In the storm of 27 May 2018 they ${test}.${thin ? ' The model carries too little water in that storm, so take this as a rough answer.' : ''}`),

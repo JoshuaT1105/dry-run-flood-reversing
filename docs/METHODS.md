@@ -126,6 +126,13 @@ part of the plan that costs no more than the rule does.
 **Dams that overflow.** In the model, water that tops a dam runs over it and the dam holds. A real bank of earth can wash
 out, and that could be worse than having no dam. The Catch chapter says how many of the dams are topped in each storm.
 
+**The county's tunnel.** `tools/tunnel.ts` puts the North Tunnel in the model, alone and with the dams. The county says it will
+carry 26,000 gallons (98 m³) a second and take water in by Frederick Road at Papillon Drive and at Parking Lot F. The real inlets
+are not in any open data we found, so each is a pit 20 m square and 4 m deep in the stream bed, from which water leaves the
+model. The two share the 98 m³ a second by the land that drains to each. The water is not added to the Patapsco River. In the
+2016 storm this cuts the damage from $25.2 million to $15.3 million. An earlier try that let each pit take 98 m³ a second gave
+$13.4 million, which was too kind to the tunnel.
+
 **Car parks.** The backward run also gives the price of letting the ground soak up more water. The app takes the car park
 cells where that is worth most, up to a million dollars at $202 per m², and runs the storm again. A real gravel bed would
 take the first 212 mm as fast as it came and then be full. The model has no such memory, so it is run twice: once with

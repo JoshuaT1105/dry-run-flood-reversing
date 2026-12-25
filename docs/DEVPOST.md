@@ -81,7 +81,11 @@ which cost about $290 and $340 per m³. Reports on a third disagree, from about 
 
 **What the county is doing.** Howard County has built three storage ponds above the town since 2022. Its full plan has five
 ponds, wider culverts and a tunnel, which is being dug now. A review of the county's 2017 study says that without tunnels at
-least 4 to 6 ft of water stays on lower Main Street. So dams are one part of an answer, not all of it.
+least 4 to 6 ft of water stays on lower Main Street.
+
+We put the tunnel in the model too. Taking its stated 98 m³ a second out of the stream, at the two places where the county says
+the water will go in, cuts the damage in the 2016 storm from $25.2 million to $15.3 million. That is far more than our small
+dams do. With both, it falls to ⟨BOTH⟩ million. So dams are one part of an answer, and Dry Run says so.
 
 **Would the dams pay for themselves?** We cannot say. The Weather Service puts the chance of rain like that of July 2016 at
 this gauge at 1 in 1,000 or less in any year, and a second such storm came 22 months later. We tested those two storms. We

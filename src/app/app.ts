@@ -61,6 +61,9 @@ export interface PlansFile {
   /** the same dams on the 8 m grid of the live model, as far as they fit there */
   live?: Spot[];
 }
+/** What the county's tunnel does in the model, alone and with the dams (tools/tunnel.ts). */
+export interface TunnelFile { capacity: number; tunnel: Record<string, { damage: number; depth: number }>; both: Record<string, { damage: number; depth: number }> }
+
 export interface ProofFile {
   flows: { name: string; year: number; model: number; seen: number }[];
   depths: { place: string; model: number; seen: number; note: string }[];
@@ -112,6 +115,7 @@ export class App {
   stage!: Stage;
   town!: LoadedTown;
   plans: PlansFile | null = null;
+  tunnel: TunnelFile | null = null;
   proof: ProofFile | null = null;
   player!: Player;
   live!: Live;
