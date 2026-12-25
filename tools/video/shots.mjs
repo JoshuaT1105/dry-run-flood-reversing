@@ -137,6 +137,7 @@ export const shots = {
         void dryrun.stage.rig.fly({ x: p.x - 200, y: p.y, dist: 1900, yaw: 285, pitch: 40 }, 0);
       });
       await t.settle(15);
+      await t.draw();
       const s = await t.run(() => { const r = document.querySelector('canvas').getBoundingClientRect(), q = dryrun.stage.project(window.__dam.x, window.__dam.y, 0); return { x: r.left + q.x, y: r.top + q.y }; });
       t.spot = s;
     },

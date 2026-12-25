@@ -21,7 +21,7 @@ await page.goto(arg('url', 'http://127.0.0.1:5199/'));
 const step = async (ms) => (shot.live ? page.waitForTimeout(ms) : page.clock.runFor(ms));
 for (let i = 0; !(await page.evaluate(() => window.ready === true)); i++) { if (i > 900) throw new Error('the app did not start'); await step(100); await new Promise((r) => setTimeout(r, 100)); }
 // From here on only this program moves the app's clock. Left alone it runs on between two pictures, and the film rushes.
-if (!shot.live) await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+if (!shot.live) await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
 // Draw only the frames that are kept.
 const drawing = (on) => page.evaluate((v) => { dryrun.stage.app.autoRender = v; }, on);
 if (!shot.live) await drawing(false);
@@ -35,11 +35,13 @@ await page.evaluate(() => {
   Object.assign(c.style, { position: 'fixed', left: '0', top: '0', zIndex: 99, pointerEvents: 'none', opacity: 0 });
   document.body.append(c);
 });
+/** Draws one picture that is not kept. Labels and the pointer read the camera of the last picture drawn. */
+const draw = async () => { for (let i = 0; i < 2; i++) { await page.evaluate(() => { dryrun.stage.app.renderNextFrame = true; }); await step(17); } };
 const hand = { x: 900, y: 400, on: false };
 const show = () => page.evaluate(({ x, y, on }) => Object.assign(document.querySelector('#pointer').style, { transform: `translate(${x}px, ${y}px)`, opacity: on ? 1 : 0 }), hand);
 let glide = null;
 const tools = {
-  page, hand,
+  page, hand, draw,
   run: (f, a) => page.evaluate(f, a),
   /** waits in real time while the app's clock ticks slowly: for downloads and unpacking */
   settle: async (n = 20) => { for (let i = 0; i < n; i++) { await step(16); await new Promise((r) => setTimeout(r, 60)); } },
@@ -65,6 +67,7 @@ const tools = {
   },
 };
 await shot.setup?.(tools);
+if (!shot.live) await draw();
 const todo = [...(shot.at ?? [])].sort((a, b) => a[0] - b[0]);
 const total = Math.round(to * fps), t0 = Date.now();
 for (let i = 0; i < total; i++) {
