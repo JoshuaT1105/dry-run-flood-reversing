@@ -12,8 +12,8 @@ export interface TownFile {
   storms: any;
 }
 
-/** The folder of the page. A worker has an address of its own, and once built it lives one folder down, in assets/. */
-const home = typeof document === 'undefined' ? new URL(import.meta.env.DEV ? '/' : '../', location.href) : document.baseURI;
+/** The folder of the page. A worker has an address of its own, and once built it lives one folder down, in assets/. The tests run without any. */
+const home = typeof document === 'undefined' ? new URL(import.meta.env.DEV ? '/' : '../', globalThis.location?.href ?? 'http://localhost/') : document.baseURI;
 export const DATA = new URL('data/', home).href;
 
 export async function gunzip(b: ArrayBuffer | Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
