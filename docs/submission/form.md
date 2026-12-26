@@ -20,7 +20,7 @@ https://github.com/JoshuaT1105/dry-run-flood-reversing
 the YouTube address, once the video is up
 
 **YouTube title**
-Dry Run: a flood, running backwards
+What if you could run a flood backwards? | Dry Run
 
 **YouTube description**
 A flood map shows where the water ends up. Dry Run plays a real flood backwards to show where to catch it, then tests small dams that would cut the damage. Made for the Smart Infrastructure hackathon.
