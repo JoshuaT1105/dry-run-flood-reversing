@@ -30,17 +30,18 @@ Map data © OpenStreetMap contributors and Overture Maps Foundation (ODbL). Elev
 Built with Claude Code, an AI coding assistant. The voice is a computer voice (Kokoro).
 
 **Image gallery**
-Everything in the gallery folder, in the order of the numbers. The first one becomes the cover. If it asks for captions:
-0. (none)
-1. The price map: the darker the ground, the more damage one more bucket of rain does there
-2. The storm of 30 July 2016, replayed on the real ground
-3. The backward run: the price climbs the streams from the damaged buildings
-4. Nine dry dams for $19.2 million, and what they avoid
-5. The biggest of the nine dams at the height of the storm
-6. The same money spent by simpler rules
-7. The price map against 62 more runs of the storm
-8. A dam set by hand. The run took 552 seconds: this computer has no graphics card and was busy recording the video
-9. Todmorden, England, built from open maps and priced in the same way (also without a graphics card)
+Unzip devpost-gallery.zip and drag all 11 files in, in the order of the numbers. The first one becomes the cover. If it asks for captions:
+1. (none)
+2. A flood, running backwards: the damage climbs from Main Street up the valley
+3. The price map: the darker the ground, the more damage a little extra rain does there
+4. The storm of 30 July 2016, replayed on the real ground
+5. The backward run: the price climbs the streams from the damaged buildings
+6. Nine dry dams for $19.2 million, and what they avoid
+7. The biggest of the nine dams at the height of the storm
+8. The same money spent by simpler rules
+9. The price map against 62 more runs of the storm
+10. A dam set by hand. The run took 552 seconds: this computer has no graphics card and was busy recording the video
+11. Todmorden, England, built from open maps and priced in the same way (also without a graphics card)
 
 **Tracks, if the form asks**
 Civil & Structural Engineering, and Smart Cities & Urban Planning
