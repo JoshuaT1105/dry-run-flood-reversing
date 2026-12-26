@@ -149,4 +149,5 @@ view is drawn with the [PlayCanvas](https://playcanvas.com) engine. The typeface
 Everything else is listed in [docs/SOURCES.md](docs/SOURCES.md).
 
 This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions. It wrote most
-of the code and the text. The voice in the video is Kokoro, an open voice model.
+of the code and the text. The voice in the video is a computer voice, made with the open models Pocket TTS and
+Supertonic 3.

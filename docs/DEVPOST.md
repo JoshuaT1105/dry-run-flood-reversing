@@ -123,8 +123,8 @@ list](https://github.com/JoshuaT1105/dry-run-flood-reversing/blob/main/docs/SOUR
 
 **Use of AI.** This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions.
 It wrote most of the code and the text, looked up the sources and ran the checks. The voice in the video is a computer
-voice (Kokoro, an open model). The numbers do not come from a language model: they come from the flood model and the
-sources listed, and anyone can run the checks again.
+voice (made with two open models, Pocket TTS and Supertonic 3). The numbers do not come from a language model: they come
+from the flood model and the sources listed, and anyone can run the checks again.
 
 ## Challenges we ran into
 

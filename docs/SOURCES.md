@@ -48,7 +48,7 @@ machine the project was built on. Extracts were cross-checked against a second s
 ## Typeface and voice
 
 - The lettering in the app is [Overpass](https://github.com/RedHatOfficial/Overpass), SIL Open Font License 1.1.
-- The voice in the video is Kokoro, an open voice model, Apache License 2.0.
+- The voice in the video is a computer voice. It was spoken by [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) (Kyutai, CC BY 4.0) in a stock voice of [Supertonic 3](https://github.com/supertone-inc/supertonic) (Supertone, OpenRAIL-M), then made a little lower and slower.
 
 ## Money
 
