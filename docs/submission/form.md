@@ -27,7 +27,7 @@ A flood map shows where the water ends up. Dry Run plays a real flood backwards 
 Try it: https://joshuat1105.github.io/dry-run-flood-reversing/
 Code and sources: https://github.com/JoshuaT1105/dry-run-flood-reversing
 Map data © OpenStreetMap contributors and Overture Maps Foundation (ODbL). Elevation and lidar courtesy of the U.S. Geological Survey. © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0). Weather radar: NOAA. Town names: GeoNames (CC BY 4.0). World terrain: Mapzen Terrain Tiles.
-Built with Claude Code, an AI coding assistant. The voice is a computer voice (Pocket TTS by Kyutai, CC BY 4.0, and Supertonic 3).
+Built with Claude Code, an AI coding assistant. The voice is a computer voice (Kokoro).
 
 **Image gallery**
 Unzip devpost-gallery.zip and drag all 11 files in, in the order of the numbers. The first one becomes the cover. If it asks for captions:
