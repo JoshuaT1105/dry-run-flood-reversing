@@ -2,8 +2,8 @@
 
 **Rehearse the flood before the rain does.**
 
-[Open the live demo](https://joshuat1105.github.io/hackathon-project-completion/). It needs a browser with WebGL 2.
-There is nothing to install.
+[Open the live demo](https://joshuat1105.github.io/dry-run-flood-reversing/). It needs a browser with WebGL 2. There is
+nothing to install.
 
 ![Dry Run. The flooded main street of Ellicott City in the storm, with the price of the water climbing the streams in pink](docs/images/cover.jpg)
 

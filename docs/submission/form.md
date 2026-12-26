@@ -3,8 +3,8 @@
 **Project name**
 Dry Run
 
-**Elevator pitch** (125 of 200 characters)
-Runs a flood backwards to find where one more bucket of rain does the most damage, then looks for small dams that would help.
+**Elevator pitch** (155 of 200 characters)
+A flood map shows where the water ends up. Dry Run plays a real flood backwards to show where to catch it, then tests small dams that would cut the damage.
 
 **About the project**
 Paste all of story.md.
@@ -13,8 +13,8 @@ Paste all of story.md.
 typescript, webgl, playcanvas, glsl, vite, c, python, html5, css3, lidar, openstreetmap, overture-maps, nexrad, github-pages
 
 **"Try it out" links**
-https://joshuat1105.github.io/hackathon-project-completion/
-https://github.com/JoshuaT1105/hackathon-project-completion
+https://joshuat1105.github.io/dry-run-flood-reversing/
+https://github.com/JoshuaT1105/dry-run-flood-reversing
 
 **Video demo link**
 the YouTube address, once the video is up
@@ -23,9 +23,9 @@ the YouTube address, once the video is up
 Dry Run: a flood, running backwards
 
 **YouTube description**
-Dry Run runs a flood backwards to find where one more bucket of rain does the most damage, then looks for small dams that would help. Made for the Smart Infrastructure hackathon.
-Try it: https://joshuat1105.github.io/hackathon-project-completion/
-Code and sources: https://github.com/JoshuaT1105/hackathon-project-completion
+A flood map shows where the water ends up. Dry Run plays a real flood backwards to show where to catch it, then tests small dams that would cut the damage. Made for the Smart Infrastructure hackathon.
+Try it: https://joshuat1105.github.io/dry-run-flood-reversing/
+Code and sources: https://github.com/JoshuaT1105/dry-run-flood-reversing
 Map data © OpenStreetMap contributors and Overture Maps Foundation (ODbL). Elevation and lidar courtesy of the U.S. Geological Survey. © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0). Weather radar: NOAA. Town names: GeoNames (CC BY 4.0). World terrain: Mapzen Terrain Tiles.
 Built with Claude Code, an AI coding assistant. The voice is a computer voice (Kokoro).
 

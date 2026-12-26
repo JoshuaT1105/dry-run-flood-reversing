@@ -4,9 +4,9 @@
 
 Tracks: Civil & Structural Engineering (main), Smart Cities & Urban Planning
 
-- Live demo: https://joshuat1105.github.io/hackathon-project-completion/ (needs a browser with WebGL 2; nothing to
-  install, no account)
-- Code: https://github.com/JoshuaT1105/hackathon-project-completion
+- Live demo: https://joshuat1105.github.io/dry-run-flood-reversing/ (needs a browser with WebGL 2; nothing to install,
+  no account)
+- Code: https://github.com/JoshuaT1105/dry-run-flood-reversing
 
 When a town floods, the rain that does the most damage may have fallen somewhere else. Dry Run finds out where, by
 running the flood backwards.
@@ -20,7 +20,7 @@ the valley. Two likely reasons, which we have not tested apart: rain that falls 
 streams peak, and it passes fewer damaged buildings on its way. That is the price of the next bucket, not a share of the
 blame for the whole flood.
 
-![The valley above Ellicott City. The darker the ground, the more damage one more bucket of rain does there](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/price-map.jpg)
+![The valley above Ellicott City. The darker the ground, the more damage one more bucket of rain does there](https://raw.githubusercontent.com/JoshuaT1105/dry-run-flood-reversing/main/docs/images/price-map.jpg)
 
 ## What it found
 
@@ -63,8 +63,7 @@ We searched for earlier work on 24 December 2026. We found flood models that run
 that do not. The closest is Deluge, another student project: it runs a flood in the browser, puts a dollar figure on
 damaged buildings and has an Ellicott City scene, but we found no backward run in it. We found none that does both and
 puts a dollar price on the rain for every cell of a real town. To our knowledge Dry Run is the first. [The
-sources](https://github.com/JoshuaT1105/hackathon-project-completion/blob/main/docs/SOURCES.md) list the work it builds
-on.
+sources](https://github.com/JoshuaT1105/dry-run-flood-reversing/blob/main/docs/SOURCES.md) list the work it builds on.
 
 ## The problem
 
@@ -81,9 +80,9 @@ Dry Run is a web page. **Flood and Rewind** replay the 2016 storm in 3D on the r
 run it backwards. Pink dye starts at the damaged buildings, climbs the streams and leaves a price on every patch of
 land.
 
-![The storm of 30 July 2016 on lower Main Street. Damaged buildings turn pink](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/flood.jpg)
+![The storm of 30 July 2016 on lower Main Street. Damaged buildings turn pink](https://raw.githubusercontent.com/JoshuaT1105/dry-run-flood-reversing/main/docs/images/flood.jpg)
 
-![Dams on the price map, with the budget and the damage they avoid](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/dams.jpg)
+![Dams on the price map, with the budget and the damage they avoid](https://raw.githubusercontent.com/JoshuaT1105/dry-run-flood-reversing/main/docs/images/dams.jpg)
 
 **Catch and Build** turn the prices into dry dams: banks of earth across a stream, with a pipe at the bottom, that stay
 empty until a storm brings more water than the pipe can carry. The prices say where to look, and a full run of the storm
@@ -91,7 +90,7 @@ decides. Set a budget and see which dams it buys, what they avoid, and how they 
 the same money. Then set your own, change the storm, and run the flood model yourself in the browser. A link carries
 your dams to anyone you send it to, and a button saves them as a map file for QGIS.
 
-![A dam set by hand in Build, after the flood model ran in the browser](https://raw.githubusercontent.com/JoshuaT1105/hackathon-project-completion/main/docs/images/build.jpg)
+![A dam set by hand in Build, after the flood model ran in the browser](https://raw.githubusercontent.com/JoshuaT1105/dry-run-flood-reversing/main/docs/images/build.jpg)
 
 **Anywhere and Proof** open it up. Type a town's name and Dry Run builds a rough model of it from open maps, ready for
 the same questions. Proof puts the model beside the records of both floods and shows where it is wrong. In the 2016
@@ -102,7 +101,7 @@ just outside, and the water at ten doors on Main Street is 0.5 m off on average.
 ## Methodology and technical implementation
 
 The full method is in [the technical
-report](https://github.com/JoshuaT1105/hackathon-project-completion/blob/main/docs/METHODS.md). In short:
+report](https://github.com/JoshuaT1105/dry-run-flood-reversing/blob/main/docs/METHODS.md). In short:
 
 - **The flood model** solves the full shallow-water equations on lidar ground, with the valley's 2,900 or so buildings
   as solid blocks. Rain comes from weather radar, matched to the town's rain gauge.
@@ -216,10 +215,10 @@ hackathon. Not ours: the PlayCanvas engine that draws the 3D view, the libraries
 Maps Foundation (ODbL), elevation and lidar courtesy of the U.S. Geological Survey, © ESA WorldCover project 2021 /
 contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0), weather radar from
 NOAA, town names from GeoNames (CC BY 4.0) and world terrain from Mapzen Terrain Tiles. Every source is in
-[docs/SOURCES.md](https://github.com/JoshuaT1105/hackathon-project-completion/blob/main/docs/SOURCES.md).
+[docs/SOURCES.md](https://github.com/JoshuaT1105/dry-run-flood-reversing/blob/main/docs/SOURCES.md).
 
 **Use of AI.** This project was built with Claude Code, an AI coding assistant, working from the entrant's instructions.
 It wrote most of the code and the text, looked up the sources and ran the checks. The voice in the video is a computer
 voice (Kokoro, an open model). The numbers do not come from a language model: they come from the flood model and the
 sources listed, and anyone can run the checks again with the commands in the
-[README](https://github.com/JoshuaT1105/hackathon-project-completion#readme).
+[README](https://github.com/JoshuaT1105/dry-run-flood-reversing#readme).

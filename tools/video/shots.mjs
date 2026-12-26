@@ -279,7 +279,7 @@ export const shots = {
         Object.assign(name.style, { fontSize: '76px', margin: '0 0 14px' });
         Object.assign(line.style, { fontSize: '25px', lineHeight: 1.3 });
         const url = document.createElement('p');
-        url.innerHTML = 'Try it in your browser:<br><b>joshuat1105.github.io<br>/hackathon-project-completion</b>';
+        url.innerHTML = 'Try it in your browser:<br><b>joshuat1105.github.io<br>/dry-run-flood-reversing</b>';
         Object.assign(url.style, { fontSize: '20px', lineHeight: 1.35, margin: '34px 0 0' });
         body.append(name, line, url);
       });
